@@ -1,0 +1,176 @@
+# PROGRESS — build journal
+
+> Purpose: durable record so this build can be **continued or paused** at any point, even if a session stalls.
+> Rules for whoever resumes (human or AI):
+> 1. Read this file top-to-bottom before doing anything; the "Resume here" section is authoritative.
+> 2. Append to the log after every meaningful step — never rewrite history.
+> 3. Update "Resume here" and the phase checkboxes as you go.
+> 4. Safety rule (SPEC FR-10 / NFR-7): never stop, restart, or swap the live Strata Desktop server
+>    (the one serving active agent sessions). Read-only probes only against it.
+
+## Resume here
+
+- **Current position:** **Phase 0 COMPLETE.** OQ-1/2/3/4 answered and recorded in SPEC.md. Environment restored.
+- **Next action:** start **Phase 1** (cross-platform core + profile registry + protection) per PLAN.md.
+- **Spike artifacts kept** at `~\.lmstudio\extensions\backends\strata-spike-win-x86_64-0.0.1\` (not selected;
+  delete or reuse as Phase 1 reference). C# engine source `spike-engine.cs` compiles with the built-in
+  `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`.
+- **Waiting on user:** D5 — Forgejo repo *name*/URL under `[private-forgejo-host]` + collaborator access.
+- **Last updated:** 2026-12-12 23:30 ET
+
+## Phase status
+
+- [x] SPEC v0.2 + PLAN drafted and amended (standalone package, generic profiles, self-protection)
+- [x] GUFO typo fixed (was GUFOI) in SPEC.md and PLAN.md
+- [ ] **Phase 0** — Recon & feasibility spikes
+  - [x] 0.1 Install uv — DONE via winget (D1 approved); exe at `%LOCALAPPDATA%\microsoft\WinGet\Packages\astral-sh.uv_*\uv.exe`
+  - [x] 0.2 Clone upstream as reference (`upstream/` in repo); inventory of OS touchpoints: see findings F5
+  - [x] 0.3 Read-only probe of live Strata server (OQ-1) — DONE, see findings F1–F4
+  - [x] 0.4 Headless launch discovered from process cmdline (OQ-2/OQ-9) — see finding F6
+  - [x] 0.5 Stub-engine spike — **DONE, SUCCESS** (see F12–F16); environment restored afterwards
+  - [x] 0.6 Record OQ answers in SPEC — DONE (OQ-1/2/3/4 marked ANSWERED in SPEC.md §7)
+- [ ] **Phase 1** — Cross-platform core + profile registry + protection
+- [ ] **Phase 2** — Windows installer + standalone packaging
+- [ ] **Phase 3** — Strata integration polish
+- [ ] **Phase 4a** — Same-machine pretend-remote dry-run (protected mode)
+- [ ] **Phase 4b** — Real remote-host validation (when second machine available)
+- [ ] **Phase 5** — macOS port (deferred)
+
+## Phase 0 findings (2026-12-12)
+
+- **F1 — Live Strata server identified:** `127.0.0.1:18500`, pid 11872, serving `qwen4-35b-a3b-ud-q4_k_xl`
+  (this is the PROTECTED server running the current chat). `/health` (no auth) returns:
+  `{"status":"ok","max_context":131072,"model":"...","family":"qwen4","images":true,"api_key":true,"image_generation":false,"loaded":true,"service":"strata"}`
+  — richer than the Linux bridge expects; has every field FR-4 needs (`model`, `loaded`, `status`).
+- **F2 — OQ-1 ANSWERED: `/props` exists** (requires API key; 401 without). Returns `default_generation_settings.n_ctx`
+  (131072), `total_slots` (1), `model_alias`, full `chat_template` — the exact keys the upstream bridge reads.
+  No props synthesis needed for Strata on Windows.
+- **F3 — `/v1/models` already includes `created` + `owned_by:"strata"`** — the upstream FR-7 patch is already
+  built into Strata 0.1.78. **Skip FR-7** (keep code path as optional no-op).
+- **F4 — Auth:** server enforces `Authorization: Bearer <api_key>` on everything except `/health`. Key lives in
+  the instance config (`api_key` field). Bridge must read it from there at install time (same-machine, same-user —
+  acceptable); never log it. Upstream bridge already supports per-model `api_key` passthrough.
+- **F5 — Upstream cloned** to `upstream/` (reference only). OS touchpoints confirmed as per SPEC §6 (fcntl, /proc,
+  signals, bash installers).
+- **F6 — OQ-2 ANSWERED (headless launch):** live server was started as:
+  `%LOCALAPPDATA%\Strata\components\control\0.1.78\python\python.exe -m serve.server --engine strata --config <instance.json> --host 127.0.0.1 --port <port> --ready-file <path>`
+  with cwd = the control dir. Per-model run configs = `~\.strata\data\native-instances\<uuid>.json` with
+  `model_name`, `args` (full engine argv incl. `--vision`, mmproj paths), `port`, `api_key`, `engine_ready_s` (960),
+  `log`, vision block. A second instance on a spare port is structurally plausible (copy json, change port) —
+  OQ-9 GPU-feasibility still open.
+- **F7 — Model storage:** packs + GGUFs under `D:\AI\strata\models\{packs,models}\...` (not under `~\.strata`).
+  Installer must read paths from instance configs, not guess. All 4 instance jsons currently describe the same
+  model on port 18500.
+- **F8 — Spike backend built** at `~\.lmstudio\extensions\backends\strata-spike-win-x86_64-0.0.1\`:
+  `backend-manifest.json` (subset of the real cuda12-2.83.0 manifest; `engine_protocol_server.executable_relative_path`
+  = `spike-engine.cmd`), `engine-protocol-server-artifacts.json`, `display-data` not needed, `spike_engine.py`
+  (logs argv + requests; answers /health, /props, echoes chat), `spike-engine.cmd` (logs `%*` then runs Store
+  Python 3.13). Plus fake model `~\.lmstudio\models\strata-spike\spike-model\spike.gguf` (284-byte hand-written
+  GGUF v3 header, general.architecture=llama).
+- **F9 — Not picked up:** running LM Studio / `lms runtime ls` do NOT see the folder;
+  `lms runtime select strata-spike-win-x86_64` → "No installed runtime extensions found matching".
+  No rejection errors in `%APPDATA%\LM Studio\logs\main.log` or `~\.lmstudio\server-logs\`. Hypothesis:
+  backends folder is scanned only at app start. **Test = restart LM Studio.**
+- **F10 — Restore target recorded:** real current selection is in `~\.lmstudio\.internal\backend-preferences-v2.json`
+  = `llama.cpp-win-x86_64-nvidia-cuda13-avx2` @ 2.86.1 (v1 file was stale). Backup of v1 saved as
+  `backend-preferences-v1.json.bak-prespike`. Restore = `lms runtime select llama.cpp-win-x86_64-nvidia-cuda13-avx2`.
+- **F11 — Windows launcher facts:** `useLlamaCppEngineProtocolRuntime3` already `true` in settings.json. No
+  gcc/cl/cargo/dotnet/cargo on PATH, but `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe` EXISTS
+  (fallback: compile a tiny C# engine exe). node.exe at `C:\Program Files\nodejs\`. Store Python 3.13.13 at
+  `%LOCALAPPDATA%\Microsoft\WindowsApps\PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0\python.exe`.
+  Bionic process NOT running during spike (safe window). LM Studio app logs also show LM Link peer
+  connections being used (keepalive errors to two peer ids) — useful context for topology B.
+
+## Decisions pending (asked / answered)
+
+| # | Decision | Options | Status |
+| --- | --- | --- | --- |
+| D1 | Install uv (winget/PowerShell installer) to pin Python 3.12? | yes / no | **DONE** (winget, 2026-12-12) |
+| D2 | Stub-engine spike now? It selects the bridge as LM Studio's GGUF engine temporarily (other GGUF models won't load until reverted; Strata itself is untouched). | now / defer to end of Phase 0 / skip | **approved — in progress** |
+| D3 | OQ-6: standalone repo (default) vs fork/PR of upstream? | standalone / fork | **DONE — standalone**, sync to Forgejo (URL/access pending → D5) |
+| D4 | Which Strata pack to validate with on 16 GB VRAM (e.g. Qwen4-35B-A3B Compact 11.5 GB vs Balanced 22.6 GB)? | pick later in Phase 4a | pending |
+| D5 | Forgejo repo URL + access for mikeomni, shrapnelrp, justinaquino | provide URL/credentials | **asked, awaiting** |
+| D6 | Restart LM Studio now to complete the spike? (Bionic not running; models will unload) | user restarts / agent restarts / defer | **DONE — spike succeeded (F12–F16)** |
+
+## Environment facts (verified 2026-12-12)
+
+- Windows; LM Studio at `C:\Users\mikeomni\.lmstudio` with CUDA12/CUDA13 llama.cpp backends (win-x86_64); `lms` CLI present; `useLlamaCppEngineProtocolRuntime3` and `modelLoadingGuardrails` keys present in settings.json.
+- Strata desktop app: `%LOCALAPPDATA%\Programs\Strata` (strata-desktop.exe) + `~\.strata\{data,models,q4lite-usage}`. No `strata` CLI on PATH yet.
+- GPU: NVIDIA RTX 5080 Laptop 16 GB (+ AMD 890M iGPU). Python 3.13.14 on PATH; **uv not installed**; git 2.53 present.
+- **PROTECTED:** the Strata server process serving this chat session (Qwen4-35B-A3B via Strata Desktop). Do not touch.
+
+## Log
+
+### 2026-12-12 21:51–21:56 ET — spec & plan drafted
+- Probed machine (LM Studio, Strata layout, GPU, tooling). Web research: upstream Linux bridge design, LM Link docs, Strata README.
+- Wrote `SPEC.md` v0.1 and `PLAN.md`. Presented to user.
+
+### 2026-12-12 22:01–22:05 ET — spec & plan amended to v0.2 (user feedback)
+- Added: standalone package (G6/FR-11), generic OpenAI-upstream profiles (G7/FR-9), protected-server
+  self-protection (G8/FR-10, NFR-7), same-machine pretend-remote dry-run (AC-8, Phase 4a), real-remote goal
+  (AC-11), new OQ-7/8/9, risk-register updates. Presented to user.
+
+### 2026-12-12 22:05–22:10 ET — user corrections + continuation request
+- Fixed GUFOI → GUFO everywhere (11 occurrences; grep confirms none left).
+- Created this journal. Starting Phase 0.
+
+### 2026-12-12 22:10–22:20 ET — Phase 0 recon (steps 0.2–0.4 complete)
+- Cloned upstream to `upstream/` (read-only reference).
+- Identified live Strata server: 127.0.0.1:18500, pid 11872 (PROTECTED — serving this chat).
+- Probed (read-only): `/health` OK unauthenticated; `/props` + `/v1/models` OK with API key from instance config.
+- Findings F1–F7 recorded above; OQ-1 and OQ-2 effectively answered; FR-7 patch unnecessary.
+- Asked user decisions D1–D3.
+
+### 2026-12-12 22:20–22:55 ET — decisions D1–D3 answered; spike built, restart needed
+- D1: uv installed via winget (D1 approved). D2 approved ("run it now"). D3: standalone + Forgejo sync (need URL → D5).
+- Read real backend manifest + `lms runtime ls`/select flow from upstream (`lmstudio_backend.py`).
+- Built spike backend + fake GGUF (F8). Running app doesn't see it (F9); restore target recorded (F10);
+  launcher options inventoried (F11). Backed up runtime prefs.
+- Asked user D6 (LM Studio restart) — spike test pending on that.
+
+### 2026-12-12 23:00–23:20 ET — user restarted LM Studio; spike still not indexed; root-caused
+- Forgejo server URL received: `[private-forgejo-host]` (repo name still needed → D5).
+- After restart, `lms runtime ls` still did not show `strata-spike-win-x86_64`. Investigations:
+  - Found `~\.lmstudio\.internal\internal-engine-index.json` — built at app start (24 entries, one per
+    backend folder; spike absent). `lms` does NOT read this file directly (patching it changed nothing;
+    backup restored). It queries the running app.
+  - No `lms` command rescans (`runtime update`/`survey` don't). Restart is the only known trigger.
+  - Key timeline insight: the restart's scan ran while the manifest was still my *minimal* version.
+    The exact-clone manifest was swapped in AFTER the scan. So "manifest rejected" is not yet proven.
+- Current staged state for next scan: full clone manifest (name/version changed, `executable_relative_path`
+  = `spike-engine.cmd`), hardlinked `llama-server.exe` + `llm_engine_cuda12.node` +
+  `liblmstudio_bindings_cuda12.node` present in spike folder, artifacts json → spike-engine.cmd.
+- Also noted: `~\.lmstudio\apps\bionic` and `apps\bionic.new` each have their own `.internal` engine
+  index + backend-preferences — Bionic keeps a separate home. Relevant when bridging to Bionic.
+- Next: user restarts LM Studio again → check `lms runtime ls` → select/load/verify → restore
+  selection to cuda13-avx2 2.86.1.
+
+### 2026-12-12 23:20–23:30 ET — SPIKE SUCCESS; OQ-3/OQ-4 answered; environment restored
+User approved agent-driven LM Studio restarts ("You do it this time"). Sequence and results:
+
+- **F12 — OQ-4 ANSWERED (manifest acceptance):** LM Studio accepts a hand-placed backend folder if the
+  manifest is a full valid one (exact clone of a real llama.cpp manifest works; my earlier minimal subset
+  did NOT — scan happens only at app start, into `internal-engine-index.json`). With the full manifest +
+  referenced files present, the folder indexed and appeared in `lms runtime ls`.
+- **F13 — `.cmd` launchers CANNOT be engines:** LM Studio (Electron/Node) `child_process.spawn` throws
+  `spawn EINVAL` for `.bat`/`.cmd` (Node security fix ≥18.20). Error seen in `%APPDATA%\LM Studio\logs\main.log`
+  (`[LMSExternal] ... startRuntimeAttempt ... spawn EINVAL`). **Windows engines must be real `.exe` files.**
+- **F14 — C# exe engine works end-to-end:** compiled `spike-engine.cs` with built-in
+  `Framework64\v4.0.30319\csc.exe` (zero dependencies). LM Studio: launched it with full llama-server-style
+  argv (`--model <gguf> --host --port <random> --api-key <random> --verbosity 3 --no-webui --jinja
+  --chat-template-file <tmp.jinja> --ctx-size --n-gpu-layers --parallel --mmproj ...`), polled `/health`,
+  read `/props`, then reported the model **loaded/IDLE** (7.25 GB, ctx 8192, parallel 4).
+- **F15 — request forwarding works:** with the LM Studio server running, `POST /v1/chat/completions`
+  reached the stub engine (LM Studio rewrites to `stream:true` + adds sampling params, `chat_template_kwargs`).
+  Reply was empty only because the stub answered non-streaming to a streaming request — production bridge
+  must speak SSE (upstream bridge already does).
+- **F16 — OQ-3 ANSWERED (termination):** `lms unload` **terminated spike-engine.exe** (process gone within
+  seconds, no orphan). Windows process management via engine-protocol runtime 3 behaves.
+- Restored: engine selection = `llama.cpp-win-x86_64-nvidia-cuda13-avx2@2.86.1` (note: `lms runtime select`
+  needs the `name@version` form when several versions are installed), server stopped, fake model dir removed.
+  Oddity observed: after the first agent-driven restart the ✓ selection had flipped to vulkan@2.86.1 —
+  possibly an auto-migration; not investigated further since we restored cuda13 deliberately.
+- `lms` CLI quirks learned: it queries the running app (not the index file); `runtime update/survey` do not
+  rescan; backend folder changes require an LM Studio restart.
+
+<!-- append new entries below; never delete old ones -->

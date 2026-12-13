@@ -1,0 +1,10 @@
+# reference clone of upstream (re-clone on demand)
+upstream/
+# build artifacts
+*.exe
+*.obj
+spike-invocations.log
+spike-requests.log
+__pycache__/
+*.pyc
+.managed/

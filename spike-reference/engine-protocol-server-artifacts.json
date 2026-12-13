@@ -1,0 +1,15 @@
+{
+    "schema_version":  1,
+    "runtime_kind":  "llama-server",
+    "executable_relative_path":  "spike-engine.exe",
+    "files":  [
+                  {
+                      "executable":  true,
+                      "relative_path":  "spike-engine.exe"
+                  },
+                  {
+                      "executable":  false,
+                      "relative_path":  "spike_engine.py"
+                  }
+              ]
+}
