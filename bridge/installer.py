@@ -175,6 +175,22 @@ def selected_gguf(home: Path) -> str | None:
     return None
 
 
+def models_root(home: Path) -> Path:
+    """Where LM Studio keeps its models: the configured downloadsFolder, else <home>/models.
+
+    LM Studio writes the chosen store into settings.json ("downloadsFolder"); linking into the
+    default folder instead would leave the model invisible to the app's scanner.
+    """
+    try:
+        s = json.loads((home / "settings.json").read_text(encoding="utf-8-sig"))
+        d = s.get("downloadsFolder")
+        if d and Path(d).is_dir():
+            return Path(d)
+    except (OSError, ValueError):
+        pass
+    return home / "models"
+
+
 def version_key(d: Path) -> list[int]:
     return [int(x) for x in d.name.rsplit("-", 1)[-1].split(".") if x.isdigit()]
 
@@ -441,7 +457,7 @@ def install(a) -> None:
 
     wanted = set()
     for x in models:
-        folder = home / "models" / "strata" / x["name"]
+        folder = models_root(home) / "strata" / x["name"]
         print(f"model {x['name']} -> {x['url']}\n  ({x['config']}; "
               + (f"started with {x['start']['from']})" if x["start"] else "Strata started by you)"))
         parts = shards(Path(x["gguf"]))
@@ -501,7 +517,7 @@ def patch_strata(strata_arg: str | None) -> None:
 
 def prune_models(home: Path, keep: set[Path]) -> None:
     """Remove the model links (only links) under models/strata/ that are not wanted, and emptied folders."""
-    root = home / "models" / "strata"
+    root = models_root(home) / "strata"
     if not root.is_dir():
         return
     for folder in sorted(p for p in root.iterdir() if p.is_dir()):
@@ -668,7 +684,7 @@ def status(a) -> None:
         print(f"Strata           {mode}"
               + (f"; running: pid {m['pid']} for {m['model']} (started by the bridge)" if m else ""))
         for x in cfg["models"]:
-            link_dir = home / "models" / "strata" / x["name"]
+            link_dir = models_root(home) / "strata" / x["name"]
             try:
                 with urllib.request.urlopen(x["url"] + "/health", timeout=2) as r:
                     h = json.loads(r.read())

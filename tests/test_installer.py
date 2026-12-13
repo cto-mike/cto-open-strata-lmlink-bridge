@@ -115,6 +115,19 @@ def test_instance_config_with_bom(tmp_path):
     assert run_install(home, [cfg], tmp_path) > 0
 
 
+def test_links_into_configured_downloads_folder(tmp_path):
+    # LM Studio stores models wherever settings.json says; links must follow, not guess <home>/models.
+    home, _ = make_home(tmp_path)
+    store = tmp_path / "my-model-store"
+    store.mkdir()
+    (home / "settings.json").write_text(json.dumps({"downloadsFolder": str(store)}))
+    cfg, gguf = make_instance(tmp_path)
+    run_install(home, [cfg], tmp_path)
+    linked = store / "strata" / "test-strata" / gguf.name
+    assert linked.is_file()
+    assert not (home / "models" / "strata").exists()
+
+
 def test_protect_port_flag(tmp_path):
     home, _ = make_home(tmp_path)
     cfg, _ = make_instance(tmp_path, port=59997)

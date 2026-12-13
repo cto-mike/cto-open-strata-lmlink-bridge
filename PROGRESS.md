@@ -10,7 +10,7 @@
 
 ## Resume here
 
-- **Current position:** **Phase 2 COMPLETE** (installer + engine exe + packaging + AC-10 fresh-copy dry run).
+- **Current position:** **Phase 4a core path verified** (Phase 2 complete + released as v0.1.0).
   `engine/strata-bridge.cs` — full C# port of `bridge/core.py`
   (strict D7, BCL only, built-in csc.exe, C# 5) — compiles clean to `engine/strata-bridge.exe` (42 KB) and
   **passes all 4 smoke-drive checks against a real process** (health, props, streaming chat, tool forwarding),
@@ -18,16 +18,19 @@
   (the levels were swapped in the first draft; new `tests/test_config.py` covers all match rules, **46 tests
   green**). **Real-machine round-trip with the real exe PASSED** (25 changes incl. the linked exe; doctor's
   engine warning cleared; uninstall clean). Installer core was already done and verified earlier (see log).
-- **Next action:** v0.1.0 tagged + released (zip asset on Forgejo). Awaiting user's call on order:
-  **Phase 3** (Strata integration polish: mmproj discovery from instance args, `/v1/models` merge,
-  GPU budget checks, tune `wait_for_strata_s`/lock timeout/log rotation) vs. **Phase 4a** first
-  (same-machine pretend-remote end-to-end: load the served model through LM Studio via the bridge,
-  chat from LM Studio and Bionic, verify AC-8).
+- **Current position:** **Phase 4a core path verified** (see log): model loads through LM Studio via the
+  bridge, streaming + tool calls work, protected server (pid 11872/18500) never touched. Installer
+  bug fixed: models now link into LM Studio's configured `downloadsFolder` (this box: D:\AI\lmstudio\
+  models), not the default `<home>/models`.
+- **Next action:** user tests a chat from **Bionic** (LM Link, this device online) to close AC-8; then
+  commit the `models_root` fix; then Phase 3 (mmproj discovery from `vision` config fields — needed for
+  this model's images, `/v1/models` merge, GPU budget checks, tuning). Known caveat: LM Studio runtime
+  selection may revert across restarts — re-select + doctor warns.
 - **Spike artifacts kept** at `~\.lmstudio\extensions\backends\strata-spike-win-x86_64-0.0.1\` (not selected;
   delete or reuse as Phase 1 reference). C# engine source `spike-engine.cs` compiles with the built-in
   `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`.
 - **Collaborators RESOLVED:** `shrapnelrp` (id 3) and `justinaquino` (id 2) exist and were added to the repo (invite fix: PUT with empty JSON body `{}`); `mikeomni` (id 4) added too. Repo is public.
-- **Last updated:** 2026-12-13 02:20 ET
+- **Last updated:** 2026-12-13 02:50 ET
 
 ## Phase status
 
@@ -339,5 +342,39 @@ User approved agent-driven LM Studio restarts ("You do it this time"). Sequence 
   `-Form`; used `curl.exe -F` for the multipart upload.
 - **Phase 2 fully closed.** Open decision for the user: proceed to Phase 3 (integration polish) or jump
   to Phase 4a (same-machine pretend-remote end-to-end through LM Studio/Bionic) first.
+
+### 2026-12-13 02:20–02:50 ET — Phase 4a (same-machine pretend-remote): core path VERIFIED
+
+User chose Phase 4a before Phase 3. Live config identified by matching the running process command
+line: `096188ae-f417-4d16-8002-8e0af4a5b6b5.json` (port 18500, pid 11872, model qwen4-35b-a3b-ud-q4_k_xl,
+GGUF `D:\AI\strata\models\models\qwen4-35b-a3b\trunk40.gguf` 24.1 GB, `--pack` + vision fields present).
+
+- Installed with `--protect-port 18500 --no-patch-strata`; doctor shows upstream "[protected]",
+  `managed: false`. Runtime selected + LM Studio restarted.
+- **BUG FOUND + FIXED:** the installer linked models into `<lmstudio-home>/models`, but this machine's
+  LM Studio stores models at `D:\AI\lmstudio\models` (`settings.json` → `downloadsFolder`). LM Studio
+  never saw the model (and a pointless 24 GB copy landed on C:). Fix: `models_root(home)` reads
+  `downloadsFolder` from settings.json (fallback `<home>/models`); used by install/prune/status.
+  New test `test_links_into_configured_downloads_folder`. **48 tests green.** Orphaned C: copy removed
+  after verifying same size as the D: source; reinstall hardlinked on D: (same volume, instant).
+- **Runtime selection does not reliably survive an LM Studio restart** on this box: after the second
+  restart the ✓ had reverted to `llama.cpp-...cuda13-avx2@2.86.1` (and `.internal/backend-preferences-v1.json`
+  still listed the old cuda12@2.67.0 — two competing stores). Re-running `lms runtime select
+  strata-windows-x86_64@0.1.0` took effect live (no restart needed). **Caveat for users: after a
+  restart, re-check selection (doctor warns).** First load attempt with the wrong runtime failed as
+  expected with a llama.cpp tensor error (`per_layer_token_embd.weight not found`) — good evidence the
+  fallback/runtime path is real.
+- **Loaded `qwen4-35b-a3b-ud` through LM Studio via the bridge** (engine exe pid 30568 from the backend
+  folder; context 131072). Chat via LM Studio server API (port 1234):
+  - non-streaming: "BRIDGE-OK" ✓ (finish_reason stop)
+  - streaming: 28 SSE chunks incl. reasoning_content; aggregated "1..5" ✓
+  - tool calls: `get_weather {"city":"Paris"}`, finish_reason tool_calls ✓
+- **Protected server untouched throughout:** pid 11872, start time 2026-12-12 18:19:15, still LISTENING
+  on 18500 after load + all chats. Live session unaffected.
+- LM Link: this device (HPL-StrixPoint) Online; all peer devices disconnected.
+- Deferred (VRAM risk to the live session): loading a *different* GGUF model to watch the fallback
+  engage — the 16 GB GPU already holds the served model; a second big load would thrash it. Protected
+  refusal + fallback routing are unit-tested meanwhile.
+- Remaining for AC-8: a chat from **Bionic** (user-side, via LM Link) — everything server-side is green.
 
 <!-- append new entries below; never delete old ones -->
