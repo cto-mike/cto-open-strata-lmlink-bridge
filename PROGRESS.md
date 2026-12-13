@@ -42,7 +42,12 @@
 - **Repo moved to `mikeomni` (2026-12-13):** transferred via Forgejo Web UI from `[redacted-account]` to `mikeomni`.
   New canonical URL: [private-repo-url]
   (local `origin` updated; old `[redacted-account]` URL returns 301 but git does not follow it — use the new URL).
-- **Last updated:** 2026-12-13 00:36 (machine local time)
+- **Phase 5 kickoff brief shipped (2026-12-13):** `docs/PHASE5-BRIEF.md` for the external macOS tester
+  (**shrapnelrp**, repo collaborator from D5 — collaborator lists survive the ownership transfer; verify in
+  Settings -> Collaborators if a push is rejected). Brief covers scope, FR-10 safety rules, conventions,
+  exit criteria (AC-1/AC-5 via AC-7), first steps, and a paste-in prompt for the tester's local agent.
+  Tester works on branch `phase5-macos` via PR. Details in the journal below.
+- **Last updated:** 2026-12-13 00:44 (machine local time)
 
 ## Phase status
 
@@ -527,3 +532,32 @@ User transferred the repo via the Forgejo Web UI (Settings → Transfer ownershi
 - No code or README references the old URL (only the historical D5 row in the decisions table above, which
   stays as-is per append-only rule). Collaborators, issues/wiki, tags and public visibility moved with the
   repo; `mikeomni` was already a collaborator and is now the owner.
+
+### 2026-12-13 00:44 — Phase 5 kickoff brief for the external macOS tester (shrapnelrp)
+
+User will hand Phase 5 (macOS port) to a separate tester, **shrapnelrp**, who will run their local
+Strata agent through it on their Apple Silicon Mac. New doc: **`docs/PHASE5-BRIEF.md`** (ships with the
+repo; ASCII-only, no BOM), covering:
+
+- **Access:** public clone URL (no login needed to read); shrapnelrp pushes as a repo collaborator
+  (added back in D5; collaborator lists survive Forgejo ownership transfer — note to verify in
+  Settings -> Collaborators if a push is rejected). Workflow: branch `phase5-macos` -> PR; no direct
+  pushes to main.
+- **Safety section (FR-10/NFR-7):** never stop/restart/swap a live Strata server serving an active
+  session — including the tester's own assistant; keep `managed: false` during exploration; destructive
+  lifecycle tests only on spare instances/mocks (OQ-9 pattern); no bulk unload.
+- **Scope from PLAN Phase 5:** shim macOS branch (psutil, `fcntl` lock, real signals, `run-*.sh` or
+  app CLI for Strata, Mach-O `llama-server` fallback), installer adaptation, engine entry point choice,
+  macOS docs, macOS shim tests.
+- **Exit criteria:** AC-7 = AC-1..AC-5 on macOS; results into a new `docs/VALIDATION.md` + journal.
+- **Conventions carried over from the Windows build:** conventional commits, append-only PROGRESS.md,
+  ASCII CLI output, `utf-8-sig` reads / BOM-free writes, venv/uv workflow.
+- **First steps for the tester's agent:** branch -> baseline `pytest` run (73 tests, record pass/fail
+  before changes) -> read README/SPEC §8/PLAN/PROGRESS -> read-only probe of local Strata
+  (`config probe` / `/health`) -> incremental implementation -> VALIDATION.md + PR.
+- **Repo map table** so the agent can orient quickly (`bridge/`, `engine/`, `tests/`, `upstream/`
+  read-only reference, `config/bridge.example.json`).
+
+Collaborator access could not be re-verified from this machine (Git Credential Manager holds the
+Forgejo credential interactively; `git credential fill` returned nothing non-interactively) — left as a
+verify-in-UI note in the brief. PLAN.md Phase 5 section updated with the brief/tester note.

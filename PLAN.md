@@ -122,6 +122,10 @@ Exit: AC-2 and AC-3 demonstrated and logged on real hardware.
 
 - Same shim, macOS branch: psutil everywhere, `fcntl` lock, real signals, `run-*.sh` or app CLI for Strata,
   Mach-O `llama-server` fallback. Test on any Apple Silicon machine with Strata + LM Studio.
+- **Kickoff brief shipped (2026-12-13):** `docs/PHASE5-BRIEF.md` — scope, safety rules (FR-10/NFR-7),
+  conventions, exit criteria, first steps, and a paste-in prompt for the tester's local agent.
+  Tester: **shrapnelrp** (repo collaborator, added pre-transfer); work lands on branch `phase5-macos`
+  via PR.
 
 Exit: AC-1/AC-5 on macOS.
 
