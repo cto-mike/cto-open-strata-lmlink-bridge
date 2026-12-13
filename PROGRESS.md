@@ -47,7 +47,7 @@
   Settings -> Collaborators if a push is rejected). Brief covers scope, FR-10 safety rules, conventions,
   exit criteria (AC-1/AC-5 via AC-7), first steps, and a paste-in prompt for the tester's local agent.
   Tester works on branch `phase5-macos` via PR. Details in the journal below.
-- **Last updated:** 2026-12-13 00:57 (machine local time)
+- **Last updated:** 2026-12-13 01:02 (machine local time)
 
 ## Phase status
 
@@ -588,3 +588,12 @@ development.
 - **Logging arrangement (standing):** `PROGRESS.md` remains the step-by-step build journal
   (append-only, updated every meaningful step); `CHANGELOG.md` is the user-facing history,
   updated at each release (and for notable unreleased changes). Both ship in the repo/zip.
+
+### 2026-12-13 01:02 — README: collaborators + standard disclaimers
+
+User asked for collaborator names and standard disclaimers in the main README.
+
+- New `## Collaborators` section: **mikeomni** (Windows — build, engine, installer, tooling) and
+  **shrapnelrp** (macOS — port and validation, Phase 5). Matches the Phase 5 brief's tester.
+- New `## Disclaimers` section after License, consistent with the MIT license: no warranty
+  ("as is"), no liability, no trademark rights, no explicit patent grant (unlike Apache 2.0).

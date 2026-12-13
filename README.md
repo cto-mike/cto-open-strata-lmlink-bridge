@@ -110,6 +110,24 @@ toolchain — uses the C# compiler that ships with Windows):
 powershell -ExecutionPolicy Bypass -File engine\build.ps1
 ```
 
+## Collaborators
+
+- **mikeomni** — Windows: build, Windows engine (`engine/`), installer and tooling.
+- **shrapnelrp** — macOS: port and validation (Phase 5).
+
 ## License
 
 MIT — see LICENSE. Upstream reference: StephenGenusa/strata-lmstudio-bridge.
+
+## Disclaimers
+
+Consistent with the MIT license above:
+
+- **No warranty:** the original author isn't responsible if the software breaks or causes damage.
+  The software is provided "as is", without warranty of any kind, express or implied.
+- **No liability:** the author generally disclaims liability arising from use of the software —
+  any claim, damages or other liability, whether in an action of contract, tort or otherwise.
+- **No trademark rights:** you don't automatically get permission to use the project's name,
+  logo, or trademarks.
+- **No explicit patent grant:** unlike Apache 2.0, MIT doesn't contain an explicit patent
+  license — an important distinction for some commercial projects.

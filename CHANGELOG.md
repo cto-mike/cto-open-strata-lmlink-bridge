@@ -25,6 +25,8 @@ Work after the v0.1.0 tag (2026-12-12).
 - `docs/PHASE5-BRIEF.md` — kickoff brief for the external macOS tester (scope, FR-10 safety
   rules, conventions, exit criteria, first steps, paste-in prompt).
 - This changelog; dedication in the package docstring, README, SPEC and engine source.
+- README: `## Collaborators` (mikeomni — Windows; shrapnelrp — macOS) and `## Disclaimers`
+  (MIT-consistent: no warranty, no liability, no trademark rights, no explicit patent grant).
 
 ### Changed
 
