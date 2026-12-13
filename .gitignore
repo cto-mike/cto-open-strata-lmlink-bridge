@@ -4,6 +4,7 @@ upstream/
 *.exe
 !engine/strata-bridge.exe
 *.obj
+dist/
 spike-invocations.log
 spike-requests.log
 __pycache__/

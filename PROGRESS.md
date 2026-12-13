@@ -10,21 +10,22 @@
 
 ## Resume here
 
-- **Current position:** **Phase 2, engine exe DONE.** `engine/strata-bridge.cs` — full C# port of `bridge/core.py`
+- **Current position:** **Phase 2 COMPLETE** (installer + engine exe + packaging + AC-10 fresh-copy dry run).
+  `engine/strata-bridge.cs` — full C# port of `bridge/core.py`
   (strict D7, BCL only, built-in csc.exe, C# 5) — compiles clean to `engine/strata-bridge.exe` (42 KB) and
   **passes all 4 smoke-drive checks against a real process** (health, props, streaming chat, tool forwarding),
   alongside the Python engine. `tools/smoke_drive.py` now drives both. Also fixed: `find_entry` folder rule
   (the levels were swapped in the first draft; new `tests/test_config.py` covers all match rules, **46 tests
   green**). **Real-machine round-trip with the real exe PASSED** (25 changes incl. the linked exe; doctor's
   engine warning cleared; uninstall clean). Installer core was already done and verified earlier (see log).
-- **Next action:** Phase 2 remainder — packaging: standalone zip with the committed exe, README install
-  steps, version tag + release artifact; verify install→uninstall from a fresh copy. Then Phase 3
-  (Strata integration polish: mmproj discovery from instance args, `/v1/models` merge, GPU budget checks).
+- **Next action:** tag `v0.1.0` + push, then **Phase 3** — Strata integration polish: mmproj discovery
+  from instance args, `/v1/models` merge, GPU budget checks, tune `wait_for_strata_s`/lock timeout/log
+  rotation. (Phase 4a same-machine pretend-remote dry run follows.)
 - **Spike artifacts kept** at `~\.lmstudio\extensions\backends\strata-spike-win-x86_64-0.0.1\` (not selected;
   delete or reuse as Phase 1 reference). C# engine source `spike-engine.cs` compiles with the built-in
   `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`.
 - **Collaborators RESOLVED:** `shrapnelrp` (id 3) and `justinaquino` (id 2) exist and were added to the repo (invite fix: PUT with empty JSON body `{}`); `mikeomni` (id 4) added too. Repo is public.
-- **Last updated:** 2026-12-13 01:55 ET
+- **Last updated:** 2026-12-13 02:10 ET
 
 ## Phase status
 
@@ -38,10 +39,10 @@
   - [x] 0.5 Stub-engine spike — **DONE, SUCCESS** (see F12–F16); environment restored afterwards
   - [x] 0.6 Record OQ answers in SPEC — DONE (OQ-1/2/3/4 marked ANSWERED in SPEC.md §7)
 - [x] **Phase 1** — Cross-platform core + profile registry + protection (DONE 2026-12-12: 27 tests + smoke drive green)
-- [ ] **Phase 2** — Windows installer + standalone packaging
+- [x] **Phase 2** — Windows installer + standalone packaging (DONE 2026-12-13)
   - [x] 2.1 Installer core ported (`bridge/installer.py` + `bridge/strata_server_patch.py`), 12 new tests, real-machine round-trip green
   - [x] 2.2 Engine exe build (`engine/strata-bridge.exe`, D7: C# on Windows) — DONE 2026-12-13, smoke drive green on both engines
-  - [ ] 2.3 Packaging + README + commit/push milestone
+  - [x] 2.3 Packaging + README + commit/push milestone — DONE 2026-12-13 (zip + AC-10 fresh-copy dry run green)
 - [ ] **Phase 3** — Strata integration polish
 - [ ] **Phase 4a** — Same-machine pretend-remote dry-run (protected mode)
 - [ ] **Phase 4b** — Real remote-host validation (when second machine available)
@@ -308,5 +309,23 @@ User approved agent-driven LM Studio restarts ("You do it this time"). Sequence 
   remain (engine not selected; load-guardrail note for the toy model). Uninstall: 4 changes, backend +
   model links removed, both paths verified gone; fixture temp dir removed. PROTECTED server untouched;
   LM Studio not restarted; engine selection unchanged.
+
+### 2026-12-13 01:55–02:10 ET — Packaging: release zip + AC-10 fresh-copy dry run PASSED
+
+- **README rewritten** (Windows-first quick start: unzip → `install.ps1` → `lms runtime select` → restart;
+  status/doctor/uninstall; `--manage`/`--protect-port` flags; generic-openai profile snippet for
+  GUFO/Halogen/remote peers; Linux note; engine rebuild note).
+- **`tools/make_release.ps1`**: builds `dist/strata-lmlink-bridge-<version>.zip` from an explicit include
+  list (bridge/, engine/ incl. the committed exe, config/, tests/, tools/, entry scripts + .ps1 wrappers,
+  pyproject, docs), strips caches/venvs. First zip: **106 KB**. `dist/` gitignored.
+- **AC-10 dry run** (fresh copy of the zip in `%TEMP%\bridge-fresh-010`, throwaway instance config +
+  100-byte GGUF, dead port 59997, `--no-patch-strata`): install 25 changes → second run **"Nothing to
+  change."** (exit 0) → status/doctor/uninstall all exit 0 → backend + model links verified gone.
+  Doctor shows only the two documented opt-in warnings. Fixture + fresh folder removed afterwards.
+  PROTECTED server untouched; LM Studio not restarted.
+- One transient: the first piped install invocation reported exit 1 while writing correct output
+  (PowerShell pipeline/stderr artifact); the re-run with redirected output exited 0 and confirmed
+  idempotency. Not a code issue.
+- **Phase 2 COMPLETE.** Next: Phase 3 (Strata integration polish) or the version tag + release artifact.
 
 <!-- append new entries below; never delete old ones -->
