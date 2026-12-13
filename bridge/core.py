@@ -26,6 +26,7 @@ from . import shim
 from .config import load_config, find_entry, port_of
 
 HERE = os.path.dirname(os.path.realpath(sys.argv[0]))
+MAX_LOG_BYTES = 5 * 1024 * 1024          # strata-bridge.log keeps one rotated copy past this size
 
 
 def parse_args(args):
@@ -67,6 +68,8 @@ class Engine:
 
         log_dir = CFG.get("log_dir") or HERE
         os.makedirs(log_dir, exist_ok=True)
+        self.lock_timeout = float(self.CFG.get("lock_timeout_s", 300))
+        shim.rotate_log(os.path.join(log_dir, "strata-bridge.log"), MAX_LOG_BYTES)
         self.LOG = open(os.path.join(log_dir, "strata-bridge.log"), "a", buffering=1, encoding="utf-8")
         self.log(f"start: model={self.model} -> {self.url.geturl()} name={self.name} port={opt('--port')}")
 
@@ -183,31 +186,37 @@ class Engine:
         """Make the upstream serve this model: use it, start it, or swap it."""
         if not self.entry.get("start"):  # not managed: whoever runs the upstream chooses the model
             return
-        with shim.acquire_lock(self.managed_lock_path):
-            up, serving, _ = self.upstream_health()
-            if up and serving == self.name:
-                return
-            m = self.managed()
-            if m and m["model"] == self.name:  # we started it a moment ago; it is still loading
-                return
-            pid = shim.listener_pid(self.port) or (m or {}).get("pid")
-            if pid:
-                if not self.is_upstream(pid):
-                    self.give_up(f"port {self.port} is used by another program (pid {pid}), not by the upstream")
-                self.check_protected(pid, f"LM Studio loads {self.name}, upstream serves "
-                                          f"{serving or (m or {}).get('model') or '?'}")
-                self.stop(pid, f"LM Studio loads {self.name}, upstream serves "
-                               f"{serving or (m or {}).get('model') or '?'}")
-            self.start()
+        try:
+            with shim.acquire_lock(self.managed_lock_path, self.lock_timeout):
+                up, serving, _ = self.upstream_health()
+                if up and serving == self.name:
+                    return
+                m = self.managed()
+                if m and m["model"] == self.name:  # we started it a moment ago; it is still loading
+                    return
+                pid = shim.listener_pid(self.port) or (m or {}).get("pid")
+                if pid:
+                    if not self.is_upstream(pid):
+                        self.give_up(f"port {self.port} is used by another program (pid {pid}), not by the upstream")
+                    self.check_protected(pid, f"LM Studio loads {self.name}, upstream serves "
+                                              f"{serving or (m or {}).get('model') or '?'}")
+                    self.stop(pid, f"LM Studio loads {self.name}, upstream serves "
+                                   f"{serving or (m or {}).get('model') or '?'}")
+                self.start()
+        except TimeoutError:
+            self.give_up(f"another bridge held the swap lock for {self.lock_timeout:.0f} s")
 
     def on_unload(self):
         """LM Studio unloads the model: stop the upstream the bridge started for it (not one
         started by hand). POSIX only — see shim.install_signal_handlers."""
         if self.entry.get("start") and self.CFG.get("stop_on_unload", True):
-            with shim.acquire_lock(self.managed_lock_path):
-                m = self.managed()
-                if m and m["model"] == self.name:
-                    self.stop(m["pid"], f"LM Studio unloaded {self.name}")
+            try:
+                with shim.acquire_lock(self.managed_lock_path, self.lock_timeout):
+                    m = self.managed()
+                    if m and m["model"] == self.name:
+                        self.stop(m["pid"], f"LM Studio unloaded {self.name}")
+            except TimeoutError:
+                self.log("swap lock busy for too long; leaving the upstream running")
 
     # ------------------------------------------------------------------------------------- lifecycle watch
     def watch(self):

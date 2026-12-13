@@ -28,7 +28,7 @@ def make_home(tmp):
     return home, fb
 
 
-def make_instance(tmp, name="test-strata", port=59997, vision=None):
+def make_instance(tmp, name="test-strata", port=59997, vision=None, ready_s=None):
     inst = tmp / "instances"
     inst.mkdir(exist_ok=True)
     gguf = tmp / "models" / "test.gguf"
@@ -38,6 +38,8 @@ def make_instance(tmp, name="test-strata", port=59997, vision=None):
          "args": ["--native", str(gguf)], "api_key": "k"}
     if vision is not None:
         c["vision"] = vision
+    if ready_s is not None:
+        c["engine_ready_s"] = ready_s
     cfg = inst / f"{name}.json"
     cfg.write_text(json.dumps(c))
     return cfg, gguf
@@ -262,3 +264,44 @@ def test_patcher_cycle(tmp_path):
 
 def test_patcher_detects_upstream_fix():
     assert patch_mod.state(UPSTREAM_SRC) == "upstream"        # Strata 0.1.78 already lists both fields
+
+
+# --------------------------------------------------------------------------------------------- tuning (Phase 3)
+
+def test_wait_derived_from_measured_load(tmp_path):
+    home, _ = make_home(tmp_path)
+    cfg, _ = make_instance(tmp_path, ready_s=960)
+    run_install(home, [cfg], tmp_path)
+    reg = json.loads((dest(home) / "bridge.json").read_text())
+    assert reg["wait_for_strata_s"] == 960 * 3 // 2 + 120    # measured cold load x 1.5 (1560 s)
+    assert "ready_s" not in reg["models"][0]                 # internal detail, not shipped to the bridge
+    assert reg["lock_timeout_s"] == 300
+
+
+def test_wait_floor_and_explicit_override(tmp_path):
+    home, _ = make_home(tmp_path)
+    cfg, _ = make_instance(tmp_path, ready_s=10)
+    run_install(home, [cfg], tmp_path)
+    reg = json.loads((dest(home) / "bridge.json").read_text())
+    assert reg["wait_for_strata_s"] == 600                   # small measured load: the 600 s floor wins
+    installer.changes = 0
+    installer.main(["install", "--lmstudio-home", str(home), "--fallback", FALLBACK, "--no-patch-strata",
+                    "--engine-exe", str(fake_exe(tmp_path)), "--wait-for-strata", "42", "--config", str(cfg)])
+    reg = json.loads((dest(home) / "bridge.json").read_text())
+    assert reg["wait_for_strata_s"] == 42                    # explicit flag wins over the derivation
+
+
+def test_load_guardrail_rows(tmp_path):
+    home, _ = make_home(tmp_path)
+    gguf = tmp_path / "big.gguf"
+    gguf.write_bytes(b"G" * 4096)
+    models = [{"name": "test-strata", "gguf": str(gguf)}]
+    settings = home / "settings.json"
+    settings.write_text(json.dumps(
+        {"modelLoadingGuardrails": {"mode": "custom", "customThresholdBytes": 8192}}))
+    rows = {name: ok for ok, name, _ in installer.lmstudio_settings(home, models)}
+    assert rows["load guardrail"] is True                    # 4 KiB model under the 8 KiB limit
+    settings.write_text(json.dumps(
+        {"modelLoadingGuardrails": {"mode": "custom", "customThresholdBytes": 1024}}))
+    rows = {name: ok for ok, name, _ in installer.lmstudio_settings(home, models)}
+    assert rows["load guardrail"] is False                   # model bigger than the limit: doctor warns

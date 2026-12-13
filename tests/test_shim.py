@@ -27,6 +27,21 @@ def test_lock_reacquirable_after_release(tmp_path):
         pass
 
 
+# ------------------------------------------------------------------------------------- log rotation
+def test_rotate_log_keeps_one_old_copy(tmp_path):
+    log = tmp_path / "strata-bridge.log"
+    log.write_bytes(b"x" * 10)
+    assert shim.rotate_log(str(log), 50) is False            # under the limit: untouched
+    log.write_bytes(b"x" * 100)
+    assert shim.rotate_log(str(log), 50) is True             # over the limit: rotated away
+    assert not log.exists()
+    assert (tmp_path / "strata-bridge.log.1").read_bytes() == b"x" * 100
+    log.write_bytes(b"y" * 100)
+    assert shim.rotate_log(str(log), 50) is True             # the old .1 is replaced, never piled up
+    assert (tmp_path / "strata-bridge.log.1").read_bytes() == b"y" * 100
+    assert shim.rotate_log(str(tmp_path / "missing.log"), 50) is False   # absent log: no error
+
+
 # ------------------------------------------------------------------------------------- processes
 def test_pid_alive_self_and_dead_child():
     assert shim.pid_alive(os.getpid())

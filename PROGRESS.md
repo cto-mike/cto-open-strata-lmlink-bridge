@@ -10,27 +10,25 @@
 
 ## Resume here
 
-- **Current position:** **Phase 4a COMPLETE** — AC-8 closed with proof (Strata log + canary). Released v0.1.0.
-  `engine/strata-bridge.cs` — full C# port of `bridge/core.py`
-  (strict D7, BCL only, built-in csc.exe, C# 5) — compiles clean to `engine/strata-bridge.exe` (42 KB) and
-  **passes all 4 smoke-drive checks against a real process** (health, props, streaming chat, tool forwarding),
-  alongside the Python engine. `tools/smoke_drive.py` now drives both. Also fixed: `find_entry` folder rule
-  (the levels were swapped in the first draft; new `tests/test_config.py` covers all match rules, **46 tests
-  green**). **Real-machine round-trip with the real exe PASSED** (25 changes incl. the linked exe; doctor's
-  engine warning cleared; uninstall clean). Installer core was already done and verified earlier (see log).
-- **Current position:** **Phase 4a core path verified** (see log): model loads through LM Studio via the
-  bridge, streaming + tool calls work, protected server (pid 11872/18500) never touched. Installer
-  bug fixed: models now link into LM Studio's configured `downloadsFolder` (this box: D:\AI\lmstudio\
-  models), not the default `<home>/models`.
-- **Next action:** **Phase 4a complete (AC-8 closed, proven via Strata log + canary).** Proceed to
-  **Phase 3** polish: mmproj discovery from `vision` config fields (needed for this model's images),
-  `/v1/models` merge, GPU budget checks, tuning. Known caveat: LM Studio runtime selection may revert
-  across restarts — re-select + doctor warns.
+- **Current position:** **Phase 3 COMPLETE** (2026-12-12): mmproj discovery from `vision` config fields,
+  `/v1/models` fields satisfied by upstream Strata (patcher present, state `upstream` — no patch applied),
+  guardrail/status coverage tested (FR-8), and the three tunings done: `wait_for_strata_s` derived from
+  Strata's own measured cold load (`engine_ready_s` × 1.5, floor 600 s — this box measured 960 s, so the
+  old fixed 600 s default would have failed), bounded swap-lock wait (`lock_timeout_s`, default 300 s),
+  and `strata-bridge.log` rotation past 5 MiB (`shim.rotate_log`). **54 tests green.** No Windows Strata
+  update path exists (desktop app self-updates) — that PLAN item is N/A.
+- **Current position (older, still true):** **Phase 4a COMPLETE** — AC-8 closed with proof (Strata log +
+  canary). Released v0.1.0. Model loads through LM Studio via the bridge; streaming + tool calls work;
+  protected server (pid 11872/18500) never touched; user confirmed Bionic chats work.
+- **Next action:** OQ-5/7/8/9 follow-ups, then **Phase 4b** (real remote host, when a second machine is
+  available) and Phase 5 (macOS, deferred). Known caveat: LM Studio runtime selection may revert across
+  restarts — re-select + doctor warns. Phase 3 exit note: "unload stops Strata" on Windows is deferred to
+  stale-managed reaping at next start (no POSIX signals there; see shim docstring) — by design.
 - **Spike artifacts kept** at `~\.lmstudio\extensions\backends\strata-spike-win-x86_64-0.0.1\` (not selected;
   delete or reuse as Phase 1 reference). C# engine source `spike-engine.cs` compiles with the built-in
   `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`.
 - **Collaborators RESOLVED:** `shrapnelrp` (id 3) and `justinaquino` (id 2) exist and were added to the repo (invite fix: PUT with empty JSON body `{}`); `mikeomni` (id 4) added too. Repo is public.
-- **Last updated:** 2026-12-13 03:58 ET
+- **Last updated:** 2026-12-12 23:59 (machine local time)
 
 ## Phase status
 
@@ -48,8 +46,9 @@
   - [x] 2.1 Installer core ported (`bridge/installer.py` + `bridge/strata_server_patch.py`), 12 new tests, real-machine round-trip green
   - [x] 2.2 Engine exe build (`engine/strata-bridge.exe`, D7: C# on Windows) — DONE 2026-12-13, smoke drive green on both engines
   - [x] 2.3 Packaging + README + commit/push milestone — DONE 2026-12-13 (zip + AC-10 fresh-copy dry run green)
-- [ ] **Phase 3** — Strata integration polish
-- [ ] **Phase 4a** — Same-machine pretend-remote dry-run (protected mode)
+- [x] **Phase 3** — Strata integration polish (DONE 2026-12-12: patcher integrated + upstream state; no
+      Windows update path to port; wait/lock/log-rotation tunings; 54 tests green)
+- [x] **Phase 4a** — Same-machine pretend-remote dry-run (protected mode) — DONE 2026-12-12, AC-8 proven
 - [ ] **Phase 4b** — Real remote-host validation (when second machine available)
 - [ ] **Phase 5** — macOS port (deferred)
 
@@ -395,5 +394,33 @@ Evidence chain, all observed:
    loaded with the bridge runtime.
 
 **AC-8 fully satisfied.** Phase 4a complete. Next: Phase 3 polish.
+
+### 2026-12-12 23:58 — Phase 3: tunings + guardrail coverage
+
+- **FR-8 check (GPU budget / status item):** `status` and `doctor` already surface the biggest model size
+  (incl. mmproj) through the "load guardrail" row of `lmstudio_settings` — custom threshold ok/warn,
+  always-allow mode, and off. No code change needed; added `test_load_guardrail_rows` covering both
+  threshold directions.
+- **Tuning (PLAN item 3), three changes:**
+  - `wait_for_strata_s` is now derived from Strata's own measured cold load: the installer reads
+    `engine_ready_s` from each run config and defaults the wait to `max(600, ready_s * 3 // 2 + 120)`.
+    Motivation: this box's live instance measured **960 s** to cold-load, so the old fixed 600 s default
+    would have failed a cold load here. `--wait-for-strata` still overrides; the internal `ready_s` is
+    excluded from the shipped bridge.json (covered by tests).
+  - Swap lock no longer blocks unbounded: `lock_timeout_s` (default 300, new `--lock-timeout` flag,
+    written into bridge.json) bounds `acquire_lock`; on timeout the engine gives up with a clear
+    "another bridge held the swap lock" message, and an unload that cannot get the lock logs and leaves
+    the upstream running instead of failing.
+  - `strata-bridge.log` now rotates: new `shim.rotate_log(path, max_bytes)` renames the log to `.1`
+    (replacing any older copy) once it passes 5 MiB (`core.MAX_LOG_BYTES`); called before opening.
+- **PLAN item 2 (Windows Strata update path):** checked read-only — no `strata` CLI on PATH, no updater
+  artifacts under `%LOCALAPPDATA%\Strata`; the desktop app self-updates. N/A, nothing to port.
+- **PLAN item 1 (/v1/models patch):** already integrated earlier (`strata_server_patch.py`,
+  `--no-patch-strata` flag); state on this machine is `upstream` (Strata 0.1.78+ ships `created` and
+  `owned_by`), so no patch is applied here.
+- **Tests:** 50 → **54 green** (wait derivation, floor + explicit override, guardrail rows, log
+  rotation). Phase 3 exit AC-1 was demonstrated on the Phase 4a core path (streaming + tool calls via
+  LM Studio API); "unload stops Strata" on Windows is deferred to stale-managed reaping at next start by
+  design (no POSIX signals there — shim docstring).
 
 <!-- append new entries below; never delete old ones -->

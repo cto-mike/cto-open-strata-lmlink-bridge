@@ -65,6 +65,18 @@ def acquire_lock(path, timeout=None):
     return FileLock(path, timeout)
 
 
+def rotate_log(path, max_bytes):
+    """Keep at most one old copy of an append-only log: once it grows past max_bytes, rename it to
+    <path>.1 (replacing any older copy). Returns True when a rotation happened."""
+    try:
+        if os.path.getsize(path) <= max_bytes:
+            return False
+        os.replace(path, path + ".1")
+        return True
+    except OSError:
+        return False
+
+
 # ------------------------------------------------------------------------------------- processes
 def pid_alive(pid):
     """True when pid names a running, non-zombie process."""

@@ -347,6 +347,7 @@ def run_configs(paths: list[str], manage: bool, dest: Path, instances: str | Non
         models.append({"name": c["model_name"], "gguf": a[a.index("--native") + 1],
                        "url": f"http://{'127.0.0.1' if host == '0.0.0.0' else host}:{port}",
                        "api_key": c.get("api_key"), "config": str(f), "mmproj": mmproj,
+                       "ready_s": int(c.get("engine_ready_s") or 0),
                        "start": start(f, port) if manage else None, "ready": ready})
     if not models:
         sys.exit(f"no Strata run configs found ({files[0].parent if files else 'the run configs folder'}): "
@@ -436,10 +437,14 @@ def install(a) -> None:
             p = int(x["url"].rsplit(":", 1)[1].rstrip("/"))
             if p not in protected_ports:
                 protected_ports.append(p)
+    # A cold Strata load of a big model can outlast any fixed guess (the live one measured 960 s here),
+    # so default the wait to what Strata itself measured, with a floor.
+    wait = a.wait_for_strata or max([600] + [int(x.get("ready_s") or 0) * 3 // 2 + 120 for x in models])
     cfg = {"version": 1, "fallback_backend": str(fb), "log_dir": str(dest),
-           "wait_for_strata_s": a.wait_for_strata, "stop_on_unload": not a.keep_strata_running,
+           "wait_for_strata_s": wait, "lock_timeout_s": a.lock_timeout,
+           "stop_on_unload": not a.keep_strata_running,
            "managed": bool(a.manage), "protected_ports": protected_ports,
-           "models": [{k: v for k, v in x.items() if k not in ("config", "ready")} for x in models]}
+           "models": [{k: v for k, v in x.items() if k not in ("config", "ready", "ready_s")} for x in models]}
     write(dest / "bridge.json", (json.dumps(cfg, indent=2) + "\n").encode())
     launch = {"version": 1, "managed": bool(a.manage),
               "note": "start/stop recipes for each model; the engine only acts on them when bridge.json "
@@ -791,8 +796,11 @@ def build_parser():
             p.add_argument("--protect-port", type=int, action="append", default=[], metavar="PORT",
                            help="a port the bridge must never stop or swap (repeatable; running upstreams are "
                                 "protected automatically)")
-            p.add_argument("--wait-for-strata", type=int, default=600, metavar="SECONDS",
-                           help="how long a load waits for Strata to be ready before it fails (default 600)")
+            p.add_argument("--wait-for-strata", type=int, default=None, metavar="SECONDS",
+                           help="how long a load waits for Strata to be ready before it fails "
+                                "(default: Strata's own measured load time x 1.5, min 600 s)")
+            p.add_argument("--lock-timeout", type=int, default=300, metavar="SECONDS",
+                           help="how long a bridge waits for the swap lock before it fails (default 300)")
             p.add_argument("--keep-strata-running", action="store_true",
                            help="leave a Strata the bridge started running when LM Studio unloads the model")
             p.add_argument("--no-patch-strata", action="store_true",
