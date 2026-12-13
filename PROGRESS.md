@@ -39,7 +39,10 @@
   delete or reuse as Phase 1 reference). C# engine source `spike-engine.cs` compiles with the built-in
   `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`.
 - **Collaborators RESOLVED:** `shrapnelrp` (id 3) and `justinaquino` (id 2) exist and were added to the repo (invite fix: PUT with empty JSON body `{}`); `mikeomni` (id 4) added too. Repo is public.
-- **Last updated:** 2026-12-13 00:25 (machine local time)
+- **Repo moved to `mikeomni` (2026-12-13):** transferred via Forgejo Web UI from `[redacted-account]` to `mikeomni`.
+  New canonical URL: [private-repo-url]
+  (local `origin` updated; old `[redacted-account]` URL returns 301 but git does not follow it — use the new URL).
+- **Last updated:** 2026-12-13 00:36 (machine local time)
 
 ## Phase status
 
@@ -510,3 +513,17 @@ subcommand, since the installer CLI is already the package's entry point.
   `config add-model`. PLAN Phase 4b gains a "prep DONE" note; 4b proper still awaits a second machine.
 
 <!-- append new entries below; never delete old ones -->
+
+### 2026-12-13 00:36 — Forgejo repo transferred from `[redacted-account]` to `mikeomni`
+
+User transferred the repo via the Forgejo Web UI (Settings → Transfer ownership). Follow-ups done:
+
+- Verified the new URL serves the same history: `git ls-remote
+  [private-repo-url]` → `4ff56ba` (matches local main).
+- **Old `[redacted-account]` URL: HTTP 301 exists but git's smart-HTTP client does not follow it** (`ls-remote` fails with
+  "RPC failed; HTTP 301") — so old-URL clones/fetches are NOT reliable; the new URL is mandatory.
+- Local clone updated: `git remote set-url origin …/mikeomni/cto-open-strata-lmlink-bridge.git`; fetch clean,
+  `main` in sync with `origin/main`.
+- No code or README references the old URL (only the historical D5 row in the decisions table above, which
+  stays as-is per append-only rule). Collaborators, issues/wiki, tags and public visibility moved with the
+  repo; `mikeomni` was already a collaborator and is now the owner.
