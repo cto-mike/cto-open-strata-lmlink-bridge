@@ -11,7 +11,7 @@
 ## Resume here
 
 - **Current position:** **Phase 1 COMPLETE.** 27 tests green on Windows AND `tools/smoke_drive.py` passes: a real engine subprocess (launched with llama-server-style argv against a mock Strata upstream) answers health/props/streaming-chat/tool-call checks over real sockets. `config/bridge.example.json` documents the profile registry (protected live server + generic OpenAI profile).
-- **Next action:** Phase 2 — Windows installer + standalone packaging + C# engine exe shipping strategy (D7). Read PLAN.md Phase 2 tasks; ask user any installer-shape decisions before building.
+- **Next action:** Phase 2 — Windows installer + standalone packaging. **D8/D9 answered (2026-12-12):** PowerShell scripts (install.ps1/uninstall.ps1/doctor.ps1 over a Python core); installer stays additive — it prints the `lms runtime select` command + restart note instead of auto-selecting/restarting. Now: port upstream `lmstudio_backend.py`.
 - **Spike artifacts kept** at `~\.lmstudio\extensions\backends\strata-spike-win-x86_64-0.0.1\` (not selected;
   delete or reuse as Phase 1 reference). C# engine source `spike-engine.cs` compiles with the built-in
   `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`.
@@ -89,9 +89,11 @@
 | D2 | Stub-engine spike now? It selects the bridge as LM Studio's GGUF engine temporarily (other GGUF models won't load until reverted; Strata itself is untouched). | now / defer to end of Phase 0 / skip | **approved — in progress** |
 | D3 | OQ-6: standalone repo (default) vs fork/PR of upstream? | standalone / fork | **DONE — standalone**, sync to Forgejo (URL/access pending → D5) |
 | D4 | Which Strata pack to validate with on 16 GB VRAM (e.g. Qwen4-35B-A3B Compact 11.5 GB vs Balanced 22.6 GB)? | pick later in Phase 4a | pending |
-| D5 | Forgejo repo URL + access for mikeomni, shrapnelrp, justinaquino | provide URL/credentials | **DONE (repo)** — user asked agent to create repo named `cto-open-strata-lmlink-bridge`; created public via API using stored Windows credential (account `[redacted-account]`): [private-repo-url] — pushed. Collaborator invites for shrapnelrp/justinaquino → 422 (users not found on instance); awaiting real usernames. |
+| D5 | Forgejo repo URL + access for mikeomni, shrapnelrp, justinaquino | provide URL/credentials | **DONE (repo)** — user asked agent to create repo named `cto-open-strata-lmlink-bridge`; created public via API using stored Windows credential (account `[redacted-account]`): [private-repo-url] — pushed. Collaborators RESOLVED: shrapnelrp (id 3) + justinaquino (id 2) + mikeomni (id 4) added via API (invite fix: PUT with empty JSON body). |
 | D7 | Engine program language on Windows | C# exe (proven) vs bundled Python | **C# exe on Windows, Python on Linux** (user chose Recommended) |
 | D6 | Restart LM Studio now to complete the spike? (Bionic not running; models will unload) | user restarts / agent restarts / defer | **DONE — spike succeeded (F12–F16)** |
+| D8 | Windows installer shape | PowerShell scripts vs compiled setup.exe | **PowerShell scripts** (install.ps1/uninstall.ps1/doctor.ps1 + Python core) — user chose Recommended, 2026-12-12 |
+| D9 | Post-install behavior | print commands / confirm-prompt restart / fully automatic | **Non-intrusive: print the exact `lms runtime select` command + restart note; never auto-select or restart** — user chose Recommended, 2026-12-12 |
 
 ## Environment facts (verified 2026-12-12)
 
