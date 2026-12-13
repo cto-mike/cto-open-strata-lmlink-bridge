@@ -25,16 +25,21 @@
   fixes shipped (`--host` value in the start recipe, BOM-tolerant bridge.json), commit `7bb5cf9`,
   **56 tests green**. Details in the journal below and SPEC §10 OQ-9. Destructive lifecycle testing no
   longer waits for a second host.
+- **Config helper DONE (2026-12-13, 4b prep):** `config` subcommand (`bridge/configtool.py`, wrappers
+  `config.py`/`config.ps1`) — `validate`/`show`/`add-model`/`remove-model`/`checklist`/`probe` over every
+  project JSON, each file labelled **[SERVER]** (Strata machine) vs **[CLIENT]** (LM Studio/Bionic machine);
+  `checklist` is the split-machine setup guide, `probe` verifies which model an address really serves.
+  README gained a "Two computers" section. **73 tests green.** Details in the journal below.
 - **Next action:** OQ-5/7/8 follow-ups, then **Phase 4b** (real remote host, when a second machine is
-  available) and Phase 5 (macOS, deferred). Known caveat: LM Studio runtime selection may revert across
-  restarts — re-select + doctor warns. Phase 3 exit note: "unload stops Strata" on Windows is deferred to
-  stale-managed reaping at next start (no POSIX signals there; see shim docstring) — by design; OQ-9
-  proved the reuse-on-next-start path live.
+  available — prep tooling now done) and Phase 5 (macOS, deferred). Known caveat: LM Studio runtime
+  selection may revert across restarts — re-select + doctor warns. Phase 3 exit note: "unload stops Strata"
+  on Windows is deferred to stale-managed reaping at next start (no POSIX signals there; see shim
+  docstring) — by design; OQ-9 proved the reuse-on-next-start path live.
 - **Spike artifacts kept** at `~\.lmstudio\extensions\backends\strata-spike-win-x86_64-0.0.1\` (not selected;
   delete or reuse as Phase 1 reference). C# engine source `spike-engine.cs` compiles with the built-in
   `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`.
 - **Collaborators RESOLVED:** `shrapnelrp` (id 3) and `justinaquino` (id 2) exist and were added to the repo (invite fix: PUT with empty JSON body `{}`); `mikeomni` (id 4) added too. Repo is public.
-- **Last updated:** 2026-12-13 00:10 (machine local time)
+- **Last updated:** 2026-12-13 00:25 (machine local time)
 
 ## Phase status
 
@@ -465,5 +470,43 @@ Two real bugs surfaced and were fixed (commit `7bb5cf9`, pushed; suite 54 → **
    `utf-8-sig`; unit test added.
 
 OQ-9 marked ANSWERED in SPEC.md. AC-11 (real remote LM Link networking) still waits for a second machine.
+
+### 2026-12-13 00:25 — Config helper: one CLI for every JSON, labelled SERVER vs CLIENT
+
+User request: *"add a helper script or executable to configure any json. Help the end user distinguish
+between setup needed on the model server (Strata) and client (LM Studio / Bionic) as these may be in
+different computers."* This is **Phase 4b prep** (split-host topology) — delivered as a `config`
+subcommand, since the installer CLI is already the package's entry point.
+
+- **New `bridge/configtool.py`**, wired as `python -m bridge.installer config ...` with root wrappers
+  `config.py` / `config.ps1` (mirroring install.py/install.ps1) and added to `tools/make_release.ps1`:
+  - `validate [PATH...]` — JSON syntax + per-type rules (bridge.json, strata-launch.json,
+    backend-manifest.json, Strata run configs, LM Studio settings); no args = auto-discover this machine's
+    standard locations. **Every file is labelled [SERVER]** (Strata machine — run configs) **or [CLIENT]**
+    (LM Studio machine — everything else). Exit 1 on problems.
+  - `show PATH` — the file plus a reading: run configs print host:port, served model and a split-host note
+    for `0.0.0.0`; bridge.json prints name → url per entry and whether the bridge manages it.
+  - `add-model` / `remove-model` — edit bridge.json without hand-editing: `--url/--api-key/--api-key-env/
+    --gguf/--kind/--match-all/--protected/--unmanaged` plus `--set KEY=VALUE` (JSON-or-string values, dot
+    paths for nesting, e.g. `props.context_length`). Written UTF-8 without BOM; updates in place by name.
+  - `checklist [--side all|server|client]` — the setup guide split by machine: file→side→location table,
+    what the Strata box does (run config, address, firewall/`0.0.0.0` for a split host) vs what the LM
+    Studio/Bionic box does (install, `add-model` for a remote entry, runtime select, LM Link), ending with
+    the probe-verify step and the rule "bridge.json lives on the CLIENT; run configs on the SERVER".
+  - `probe URL [--api-key]` — GET `/health` + `/v1/models` and print the served model ids: the quick way
+    to confirm what a client's bridge.json entry actually points at (answers "how do I know Bionic uses
+    the Strata model"). Warns on loopback URLs ("127.0.0.1 means THIS computer") and hints `--api-key`
+    on a 401.
+- **Tests:** 56 → **73 green** (`tests/test_configtool.py`: side detection, per-type rules, BOM-free
+  writes, add/update/remove, checklist split + side filter, probe against a mock upstream incl. the 401
+  hint, CLI wiring through `installer.main`).
+- **Real-machine smoke (read-only against the live server; pid 11872 untouched):** `config validate`
+  discovered 8 files (4 CLIENT + 4 SERVER run configs), all OK; `config probe http://127.0.0.1:18500`
+  → health `qwen4-35b-a3b-ud-q4_k_xl` loaded=True, and with the run config's api key
+  `serves: qwen4-35b-a3b-ud-q4_k_xl`; add/remove-model exercised on a temp copy — the installed
+  bridge.json untouched and still validating OK.
+- **README:** new "Two computers: Strata on one, LM Studio / Bionic on the other" section (side table +
+  helper commands + probe verification flow); the generic-upstream section now leads with
+  `config add-model`. PLAN Phase 4b gains a "prep DONE" note; 4b proper still awaits a second machine.
 
 <!-- append new entries below; never delete old ones -->

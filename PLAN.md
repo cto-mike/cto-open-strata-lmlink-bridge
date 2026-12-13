@@ -103,6 +103,12 @@ Exit: AC-8 demonstrated; zero disruption to the live session.
 
 ### 4b — Real remote host (when a second machine is available; SPEC AC-11)
 
+0. **Prep DONE (2026-12-13):** `config` helper (`bridge/configtool.py`; `config.ps1` / `python -m bridge.installer
+   config`) — validates/labels every project JSON as **SERVER** (Strata machine: run configs) or **CLIENT** (LM
+   Studio machine: bridge.json et al.), edits bridge.json without hand-editing (`add-model`/`remove-model`),
+   prints the split-machine setup guide (`checklist`), and verifies what an address really serves (`probe`:
+   /health + /v1/models). README "Two computers" section documents the topology. 4b proper still needs the
+   second machine.
 1. On the engine machine: enable LM Link **"Allow loading models on this machine"**; join the second device.
 2. From device 2: load the model via LM Studio/LM Link; chat; verify swap semantics (only when management is
    enabled on a non-protected machine).

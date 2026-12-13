@@ -805,12 +805,18 @@ def build_parser():
                            help="leave a Strata the bridge started running when LM Studio unloads the model")
             p.add_argument("--no-patch-strata", action="store_true",
                            help="leave Strata's serve/server.py alone (the /v1/models patch)")
+    from . import configtool
+    p = sub.add_parser("config", help="inspect, validate and edit the project's JSON configs; each file is "
+                      "labelled SERVER (the Strata machine) or CLIENT (the LM Studio / Bionic machine)")
+    configtool.add_parser(p)
     return ap
 
 
 def main(argv: list[str] | None = None) -> int:
     a = build_parser().parse_args(argv)
-    {"install": install, "uninstall": uninstall, "status": status, "doctor": doctor}[a.cmd](a)
+    from . import configtool
+    {"install": install, "uninstall": uninstall, "status": status, "doctor": doctor,
+     "config": configtool.run}[a.cmd](a)
     if a.cmd in ("install", "uninstall"):
         print(f"{changes} change(s)." if changes else "Nothing to change.")
     return 0

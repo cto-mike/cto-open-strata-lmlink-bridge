@@ -10,8 +10,8 @@ if ($pyproject -match 'version\s*=\s*"([^"]+)"') { $version = $Matches[1] } else
 
 $include = @(
     "bridge", "engine", "config", "tests", "tools",
-    "install.py", "uninstall.py", "status.py", "doctor.py",
-    "install.ps1", "uninstall.ps1", "status.ps1", "doctor.ps1",
+    "install.py", "uninstall.py", "status.py", "doctor.py", "config.py",
+    "install.ps1", "uninstall.ps1", "status.ps1", "doctor.ps1", "config.ps1",
     "pyproject.toml", "README.md", "LICENSE", "SPEC.md", "PLAN.md", "PROGRESS.md"
 )
 $exclude = @("__pycache__", "*.pyc", ".venv", ".managed", ".pytest_cache", "*.egg-info")

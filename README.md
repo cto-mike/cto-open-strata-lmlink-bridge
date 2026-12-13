@@ -39,6 +39,7 @@ Check / troubleshoot:
 ```powershell
 .\status.ps1     # what is installed, what is missing
 .\doctor.ps1     # settings + environment checks with warnings
+.\config.ps1 validate   # check every JSON config (each file labelled SERVER or CLIENT)
 .\uninstall.ps1  # remove everything the install added (idempotent)
 ```
 
@@ -49,7 +50,14 @@ live agent sessions should always be protected); `--no-patch-strata` skips the o
 
 ### Generic OpenAI upstreams (GUFO, Halogen, remote peers)
 
-Add an entry to `bridge.json` in the installed backend folder (or pass your own config):
+Add an entry to `bridge.json` in the installed backend folder — easiest with the config helper
+(or by hand):
+
+```powershell
+.\config.ps1 add-model --name my-remote-model --url http://192.168.1.50:8000 --api-key "..." --gguf "C:\path\to\model.gguf"
+```
+
+which writes:
 
 ```json
 { "name": "my-remote-model", "url": "http://192.168.1.50:8000", "api_key": "...",
@@ -58,6 +66,31 @@ Add an entry to `bridge.json` in the installed backend folder (or pass your own 
 
 `match_all: true` catches every model that is not otherwise listed — handy for pointing LM Studio
 at any OpenAI-compatible server (the engine synthesizes `/props` for upstreams that lack one).
+
+## Two computers: Strata on one, LM Studio / Bionic on the other
+
+The model **server** (Strata) and the **client** (LM Studio / LM Link / Bionic) are often separate
+machines. Every JSON file belongs to one side, and the config helper labels them:
+
+| Side | What lives there | Files |
+|---|---|---|
+| **SERVER** (Strata machine) | the served model + its address | Strata run configs (`%USERPROFILE%\.strata\data\native-instances\*.json`) — written by Strata |
+| **CLIENT** (LM Studio / Bionic machine) | the bridge that forwards to the server | `bridge.json`, `strata-launch.json`, `backend-manifest.json` (backend folder), LM Studio `settings.json` |
+
+```powershell
+.\config.ps1 checklist          # the full setup guide, split by machine
+.\config.ps1 validate           # every config on this machine, each labelled [SERVER]/[CLIENT]
+.\config.ps1 show <file>        # one file, with a reading of it (address, model, managed or not)
+.\config.ps1 add-model ...      # point the registry at a remote server (no hand-editing JSON)
+.\config.ps1 probe http://<server>:<port> [--api-key KEY]
+                                # which model does that address actually serve? (/health + /v1/models)
+```
+
+The `probe` command is the quickest way to confirm what a client really uses: run it with the
+`url` from `bridge.json` (or from the server's run config) and compare the served model id with
+what LM Studio / Bionic shows. Note `127.0.0.1` always means "the machine you are on" — a split
+host needs the server's real address (and its run config must listen on `0.0.0.0`, with a firewall
+rule for the port).
 
 ## Quick start (Linux)
 
