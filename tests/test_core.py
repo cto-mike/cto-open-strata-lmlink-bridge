@@ -32,7 +32,7 @@ class MockUpstream:
         self.loaded = loaded
         self.props = props if props is not None else {"total_slots": 2,
                                                       "default_generation_settings": {"n_ctx": 8192}}
-        self.has_props = props is not None
+        self.has_props = True  # tests that want "upstream has no /props" set this False explicitly
         self.chat_status = None          # when set, answer every chat with this status + JSON error
         self.chat_sse = chat_sse
         self.sse_error_first_count = sse_error_first_count  # first N streams emit an error before any token
@@ -77,12 +77,16 @@ class MockUpstream:
                 body = self._record()
                 path = self.path.split("?")[0]
                 if path == "/v1/chat/completions":
+                    try:
+                        wants_stream = bool(json.loads(body).get("stream"))
+                    except ValueError:
+                        wants_stream = False
                     if outer.chat_fail_first > 0:
                         outer.chat_fail_first -= 1
                         return self._json(503, {"error": {"message": "engine restarting"}})
                     if outer.chat_status is not None:
                         return self._json(outer.chat_status, {"error": {"message": "engine restarting"}})
-                    if outer.chat_sse:
+                    if outer.chat_sse and wants_stream:
                         self.send_response(200)
                         self.send_header("Content-Type", "text/event-stream")
                         self.send_header("Transfer-Encoding", "chunked")

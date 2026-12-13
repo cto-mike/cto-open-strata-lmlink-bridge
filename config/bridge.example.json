@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "fallback_backend": "C:/Users/USER/.lmstudio/extensions/backends/llama.cpp-win-x86_64-nvidia-cuda13-avx2-2.86.1",
+  "log_dir": null,
+  "wait_for_strata_s": 600,
+  "stop_on_unload": true,
+  "protected_ports": [18500],
+  "models": [
+    {
+      "name": "qwen4-35b-a3b-ud-q4_k_xl",
+      "gguf": "C:/Users/USER/.strata/models/qwen4-35b-a3b-ud-q4_k_xl.gguf",
+      "url": "http://127.0.0.1:18500",
+      "api_key_env": "STRATA_API_KEY",
+      "kind": "strata",
+      "protected": true
+    },
+    {
+      "name": "remote-gufo",
+      "url": "http://192.168.1.50:8000",
+      "api_key_env": "GUFO_API_KEY",
+      "kind": "openai",
+      "match_all": true,
+      "props": {
+        "context_length": 32768,
+        "total_slots": 2
+      }
+    }
+  ]
+}

@@ -10,8 +10,8 @@
 
 ## Resume here
 
-- **Current position:** **Phase 1 core COMPLETE (code + tests).** `bridge/` package (shim, config registry, engine core) ported and generalized; **27 tests green on Windows** (`uv run pytest tests`), covering health/props/auth, chat JSON + SSE streaming, tool-call & chat_template_kwargs forwarding, 503 and pre-first-token retry, protected-entry and protected-port refusal (AC-9 basis), generic-profile `/props` synthesis (FR-9), and shim units (lock contention, listener lookup, detach+stop).
-- **Next action:** Phase 1 exit per PLAN.md — write a sample `bridge.json` (incl. the PROTECTED live server 127.0.0.1:18500 as a protected entry) and manually drive the engine with fake LM Studio requests; then Phase 2 (C# Windows engine exe + installer).
+- **Current position:** **Phase 1 COMPLETE.** 27 tests green on Windows AND `tools/smoke_drive.py` passes: a real engine subprocess (launched with llama-server-style argv against a mock Strata upstream) answers health/props/streaming-chat/tool-call checks over real sockets. `config/bridge.example.json` documents the profile registry (protected live server + generic OpenAI profile).
+- **Next action:** Phase 2 — Windows installer + standalone packaging + C# engine exe shipping strategy (D7). Read PLAN.md Phase 2 tasks; ask user any installer-shape decisions before building.
 - **Spike artifacts kept** at `~\.lmstudio\extensions\backends\strata-spike-win-x86_64-0.0.1\` (not selected;
   delete or reuse as Phase 1 reference). C# engine source `spike-engine.cs` compiles with the built-in
   `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`.
@@ -22,14 +22,14 @@
 
 - [x] SPEC v0.2 + PLAN drafted and amended (standalone package, generic profiles, self-protection)
 - [x] GUFO typo fixed (was GUFOI) in SPEC.md and PLAN.md
-- [ ] **Phase 0** — Recon & feasibility spikes
+- [x] **Phase 0** — Recon & feasibility spikes (DONE — OQ-1/2/3/4 answered)
   - [x] 0.1 Install uv — DONE via winget (D1 approved); exe at `%LOCALAPPDATA%\microsoft\WinGet\Packages\astral-sh.uv_*\uv.exe`
   - [x] 0.2 Clone upstream as reference (`upstream/` in repo); inventory of OS touchpoints: see findings F5
   - [x] 0.3 Read-only probe of live Strata server (OQ-1) — DONE, see findings F1–F4
   - [x] 0.4 Headless launch discovered from process cmdline (OQ-2/OQ-9) — see finding F6
   - [x] 0.5 Stub-engine spike — **DONE, SUCCESS** (see F12–F16); environment restored afterwards
   - [x] 0.6 Record OQ answers in SPEC — DONE (OQ-1/2/3/4 marked ANSWERED in SPEC.md §7)
-- [ ] **Phase 1** — Cross-platform core + profile registry + protection
+- [x] **Phase 1** — Cross-platform core + profile registry + protection (DONE 2026-12-12: 27 tests + smoke drive green)
 - [ ] **Phase 2** — Windows installer + standalone packaging
 - [ ] **Phase 3** — Strata integration polish
 - [ ] **Phase 4a** — Same-machine pretend-remote dry-run (protected mode)
@@ -203,5 +203,23 @@ User approved agent-driven LM Studio restarts ("You do it this time"). Sequence 
   unreachable or errors; (c) mock upstream cleanup (keep-alive closes are normal → silence handle_error
   noise; expected give_up SystemExit warning filtered in pyproject).
 - PROTECTED live server (127.0.0.1:18500, pid 11872) untouched throughout — read-only only.
+
+### 2026-12-13 00:10–00:30 ET — Phase 1 exit: sample config + real-process smoke drive
+
+- Added `config/bridge.example.json`: profile registry template — the PROTECTED live server
+  (127.0.0.1:18500, `protected: true`, also listed in `protected_ports`) plus a generic
+  `kind: openai` / `match_all: true` profile with synthesis props (GUFO/Halogen/LM Link shape).
+- Added `tools/smoke_drive.py`: spawns a REAL engine subprocess with llama-server-style argv
+  (`--model --host --port --api-key`) against a mock Strata upstream, then checks /health, /props
+  (model_path + n_ctx merge), streaming chat (SSE passthrough incl. [DONE]) and tool-call +
+  chat_template_kwargs forwarding over real sockets. **All PASS, exit 0.**
+- Two findings from the drive, both fixed: (a) the mock answered JSON to streaming requests — it now
+  honors the request's `stream` flag like a real server; (b) mock `has_props` defaulted False when the
+  default props dict was used, so /props 404'd and the engine correctly passed the 404 through
+  (strata kind) — default is now True; "no props" is opt-in per test.
+- Confirmed live behavior worth keeping: when the upstream served a different model name than the
+  profile, the engine process logged `Strata is serving 'test-model', not 'smoke-model'` and exited —
+  the wrong-model guard works in a real process, not just unit tests.
+- Suite still green: 27 passed. **Phase 1 COMPLETE** → next: Phase 2 (installer + packaging + C# exe).
 
 <!-- append new entries below; never delete old ones -->
