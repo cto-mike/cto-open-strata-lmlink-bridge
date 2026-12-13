@@ -47,7 +47,7 @@
   Settings -> Collaborators if a push is rejected). Brief covers scope, FR-10 safety rules, conventions,
   exit criteria (AC-1/AC-5 via AC-7), first steps, and a paste-in prompt for the tester's local agent.
   Tester works on branch `phase5-macos` via PR. Details in the journal below.
-- **Last updated:** 2026-12-13 00:44 (machine local time)
+- **Last updated:** 2026-12-13 00:55 (machine local time)
 
 ## Phase status
 
@@ -561,3 +561,12 @@ repo; ASCII-only, no BOM), covering:
 Collaborator access could not be re-verified from this machine (Git Credential Manager holds the
 Forgejo credential interactively; `git credential fill` returned nothing non-interactively) — left as a
 verify-in-UI note in the brief. PLAN.md Phase 5 section updated with the brief/tester note.
+
+### 2026-12-13 00:55 — Dedication added
+
+User asked for a dedication in the code and documentation:
+
+> Designed for CTO, 2026. In memory of J.J., N.O. and other absent friends.
+
+Placed in `bridge/__init__.py` (package docstring — travels with the code and the release zip) and
+`README.md` (italic line under the intro). Import sanity-checked (`bridge.__version__` still 0.1.0).

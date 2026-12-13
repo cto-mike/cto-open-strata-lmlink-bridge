@@ -11,6 +11,8 @@ models fall through to the real llama-server, so ordinary models keep working.
 Full design: [`SPEC.md`](SPEC.md) · build plan: [`PLAN.md`](PLAN.md) · build journal:
 [`PROGRESS.md`](PROGRESS.md).
 
+*Designed for CTO, 2026. In memory of J.J., N.O. and other absent friends.*
+
 ## Status
 
 Phase 2 complete: cross-platform core + installer + the compiled Windows engine
