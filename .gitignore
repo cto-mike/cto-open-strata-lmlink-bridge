@@ -1,7 +1,8 @@
 # reference clone of upstream (re-clone on demand)
 upstream/
-# build artifacts
+# build artifacts (except the shipped Windows engine exe — decision: commit the built binary)
 *.exe
+!engine/strata-bridge.exe
 *.obj
 spike-invocations.log
 spike-requests.log

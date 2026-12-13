@@ -15,17 +15,16 @@
   **passes all 4 smoke-drive checks against a real process** (health, props, streaming chat, tool forwarding),
   alongside the Python engine. `tools/smoke_drive.py` now drives both. Also fixed: `find_entry` folder rule
   (the levels were swapped in the first draft; new `tests/test_config.py` covers all match rules, **46 tests
-  green**). Installer core was already done and real-machine round-trip verified (see log below).
-- **Next action:** Phase 2 remainder — (1) real-machine install with the real exe (no `--allow-missing-engine`
-  this time; verify doctor's engine warning clears); (2) packaging (standalone zip, README install steps,
-  version tag, release artifact; verify install→uninstall from a fresh copy); (3) commit + push milestone.
-  Then Phase 3 (Strata integration polish: mmproj discovery from instance args, `/v1/models` merge,
-  GPU budget checks).
+  green**). **Real-machine round-trip with the real exe PASSED** (25 changes incl. the linked exe; doctor's
+  engine warning cleared; uninstall clean). Installer core was already done and verified earlier (see log).
+- **Next action:** Phase 2 remainder — packaging: standalone zip with the committed exe, README install
+  steps, version tag + release artifact; verify install→uninstall from a fresh copy. Then Phase 3
+  (Strata integration polish: mmproj discovery from instance args, `/v1/models` merge, GPU budget checks).
 - **Spike artifacts kept** at `~\.lmstudio\extensions\backends\strata-spike-win-x86_64-0.0.1\` (not selected;
   delete or reuse as Phase 1 reference). C# engine source `spike-engine.cs` compiles with the built-in
   `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`.
 - **Collaborators RESOLVED:** `shrapnelrp` (id 3) and `justinaquino` (id 2) exist and were added to the repo (invite fix: PUT with empty JSON body `{}`); `mikeomni` (id 4) added too. Repo is public.
-- **Last updated:** 2026-12-13 01:45 ET
+- **Last updated:** 2026-12-13 01:55 ET
 
 ## Phase status
 
@@ -295,5 +294,19 @@ User approved agent-driven LM Studio restarts ("You do it this time"). Sequence 
   why it slipped through; the tools/template-kwargs check caught it. After the fix both engines pass all
   4 checks (`tools/smoke_drive.py` now drives the Python engine and, when the exe exists, the C# one).
 - Not yet done: real-machine install with the real exe, packaging, commit/push of this milestone.
+
+### 2026-12-13 01:45–01:55 ET — Real-machine round-trip with the real exe: PASSED
+
+- Decisions: **commit the built exe** (negation added to .gitignore for `engine/strata-bridge.exe`;
+  `build.ps1` kept so it can be rebuilt) and **verify on the real machine before packaging**.
+- Fixture bug found and fixed: Windows `Set-Content -Encoding UTF8` writes a BOM and the installer's
+  `json.loads(f.read_text())` choked on it → `run_configs` now reads with `utf-8-sig` (tolerant of BOM).
+- Throwaway round-trip (instance config + 100-byte GGUF, dead port 59997, real LM Studio home,
+  `--no-patch-strata`, **no** `--allow-missing-engine`): install made **25 changes** — the extra one vs.
+  the earlier dry run is the hardlinked `strata-bridge.exe` (42 KB). Status: `engine program
+  strata-bridge.exe (ok)`. Doctor: engine-missing warning GONE; only the two documented opt-in warnings
+  remain (engine not selected; load-guardrail note for the toy model). Uninstall: 4 changes, backend +
+  model links removed, both paths verified gone; fixture temp dir removed. PROTECTED server untouched;
+  LM Studio not restarted; engine selection unchanged.
 
 <!-- append new entries below; never delete old ones -->

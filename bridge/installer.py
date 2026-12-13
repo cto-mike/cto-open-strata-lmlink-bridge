@@ -314,7 +314,7 @@ def run_configs(paths: list[str], manage: bool, dest: Path, instances: str | Non
         start = lambda f, port: start_command_linux(sdir, f, port)
     models, seen_ports = [], set()
     for f in files:
-        c = json.loads(f.read_text())
+        c = json.loads(f.read_text(encoding="utf-8-sig"))  # tolerate a BOM (Windows tools write one)
         a = c.get("args", [])
         if "--native" not in a or not c.get("model_name"):
             print(f"  skipped   {f} (no --native model or model_name)")

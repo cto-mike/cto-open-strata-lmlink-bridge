@@ -107,6 +107,14 @@ def test_duplicate_port_skipped(tmp_path):
     assert [m["name"] for m in reg["models"]] == ["one"]
 
 
+def test_instance_config_with_bom(tmp_path):
+    # Windows tools (Set-Content -Encoding UTF8) write a BOM; the installer must still read it.
+    home, _ = make_home(tmp_path)
+    cfg, _ = make_instance(tmp_path)
+    cfg.write_bytes(b"\xef\xbb\xbf" + cfg.read_bytes())
+    assert run_install(home, [cfg], tmp_path) > 0
+
+
 def test_protect_port_flag(tmp_path):
     home, _ = make_home(tmp_path)
     cfg, _ = make_instance(tmp_path, port=59997)
