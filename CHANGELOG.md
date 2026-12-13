@@ -52,6 +52,9 @@ Work after the v0.1.0 tag (2026-12-12).
 - Forgejo repo transferred from `[redacted-account]` to `mikeomni`. Canonical URL:
   [private-repo-url]
   (the old `[redacted-account]` URL returns a 301 that git does not follow — use the new URL).
+- Planned (not yet live): a public GitHub mirror at
+  https://github.com/cto-mike/cto-open-strata-lmlink-bridge, synced from Forgejo. When it goes
+  live, the README will carry the mirror link; development stays on the Forgejo remote.
 
 ## [0.1.0] - 2026-12-12
 

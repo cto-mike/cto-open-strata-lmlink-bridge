@@ -47,7 +47,11 @@
   Settings -> Collaborators if a push is rejected). Brief covers scope, FR-10 safety rules, conventions,
   exit criteria (AC-1/AC-5 via AC-7), first steps, and a paste-in prompt for the tester's local agent.
   Tester works on branch `phase5-macos` via PR. Details in the journal below.
-- **Last updated:** 2026-12-13 01:02 (machine local time)
+- **GitHub mirror PLANNED (2026-12-13, not started):** user will mirror the Forgejo repo to
+  https://github.com/cto-mike/cto-open-strata-lmlink-bridge as the public-access version.
+  Mechanism + link policy recorded in the journal entry below (2026-12-13 01:08); do the
+  flip commit when the GitHub repo exists.
+- **Last updated:** 2026-12-13 01:08 (machine local time)
 
 ## Phase status
 
@@ -597,3 +601,43 @@ User asked for collaborator names and standard disclaimers in the main README.
   **shrapnelrp** (macOS — port and validation, Phase 5). Matches the Phase 5 brief's tester.
 - New `## Disclaimers` section after License, consistent with the MIT license: no warranty
   ("as is"), no liability, no trademark rights, no explicit patent grant (unlike Apache 2.0).
+
+### 2026-12-13 01:08 — PLANNED: GitHub public mirror (not started; no GitHub repo yet)
+
+User plans to mirror the Forgejo repo to GitHub as the public-access version:
+`https://github.com/cto-mike/cto-open-strata-lmlink-bridge`. Question asked: do the Forgejo
+pointing links in the docs need superseding at mirror time, and how?
+
+**Where Forgejo URLs currently live (grep audit):**
+- `PROGRESS.md` (journal entries + D5 record) — historical record; append-only rule says do NOT
+  rewrite these.
+- `CHANGELOG.md` Notes — historical note about the [redacted-account] -> mikeomni transfer; keep, add a new
+  entry at mirror time.
+- `docs/PHASE5-BRIEF.md` (repo URL, clone command, transfer note) — navigation for the tester, but
+  shrapnelrp collaborates on **Forgejo** (collaborator list lives there), so these stay unless the
+  user decides collaboration moves to GitHub.
+- `README.md` / `SPEC.md` — no Forgejo URLs (README has none; SPEC has only the repo name).
+- Local `.git/config` origin — not shipped; stays Forgejo.
+
+**Conclusion:** almost nothing needs superseding. The Forgejo URLs are records, not navigation.
+At mirror time the change is one small commit: README gains a "Public mirror" line pointing at
+GitHub; CHANGELOG gains a mirror note; a journal entry is appended here.
+
+**Mirror mechanism (recommended):** Forgejo built-in push mirror — repo Settings -> Mirrors ->
+add push mirror -> `https://github.com/cto-mike/cto-open-strata-lmlink-bridge.git`, auth with a
+GitHub PAT (fine-grained: Contents read/write on that repo). One-way, syncs branches + tags on
+every push (or on a schedule). Fallback: manual second remote (`git remote add github ...` then
+`git push github main --tags`). Create the GitHub repo **empty** (no README/license init) so the
+first mirror push is clean.
+
+**Before going public (checklist):**
+1. Secret scrub: confirm no API keys/tokens in the tree or history (bridge.json examples use
+   placeholders; Strata run configs are NOT in the repo). A `git log -p` scan for key-like
+   strings, or gitleaks, is enough.
+2. Eyeball PROGRESS.md for public exposure — it contains machine-local paths, ports and pids
+   (harmless-looking, but it becomes public). Decide if that is acceptable.
+3. Decide GitHub posture: read-only mirror (simplest; collaboration stays on Forgejo) vs accepting
+   PRs/issues there too (then branch protection + collaborator setup needed on GitHub as well).
+
+**Next action (when the GitHub repo exists):** set up the push mirror, verify GitHub receives
+main + tags, then the one flip commit (README mirror line + CHANGELOG note + journal entry).
