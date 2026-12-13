@@ -18,14 +18,16 @@
   (the levels were swapped in the first draft; new `tests/test_config.py` covers all match rules, **46 tests
   green**). **Real-machine round-trip with the real exe PASSED** (25 changes incl. the linked exe; doctor's
   engine warning cleared; uninstall clean). Installer core was already done and verified earlier (see log).
-- **Next action:** tag `v0.1.0` + push, then **Phase 3** — Strata integration polish: mmproj discovery
-  from instance args, `/v1/models` merge, GPU budget checks, tune `wait_for_strata_s`/lock timeout/log
-  rotation. (Phase 4a same-machine pretend-remote dry run follows.)
+- **Next action:** v0.1.0 tagged + released (zip asset on Forgejo). Awaiting user's call on order:
+  **Phase 3** (Strata integration polish: mmproj discovery from instance args, `/v1/models` merge,
+  GPU budget checks, tune `wait_for_strata_s`/lock timeout/log rotation) vs. **Phase 4a** first
+  (same-machine pretend-remote end-to-end: load the served model through LM Studio via the bridge,
+  chat from LM Studio and Bionic, verify AC-8).
 - **Spike artifacts kept** at `~\.lmstudio\extensions\backends\strata-spike-win-x86_64-0.0.1\` (not selected;
   delete or reuse as Phase 1 reference). C# engine source `spike-engine.cs` compiles with the built-in
   `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`.
 - **Collaborators RESOLVED:** `shrapnelrp` (id 3) and `justinaquino` (id 2) exist and were added to the repo (invite fix: PUT with empty JSON body `{}`); `mikeomni` (id 4) added too. Repo is public.
-- **Last updated:** 2026-12-13 02:10 ET
+- **Last updated:** 2026-12-13 02:20 ET
 
 ## Phase status
 
@@ -327,5 +329,15 @@ User approved agent-driven LM Studio restarts ("You do it this time"). Sequence 
   (PowerShell pipeline/stderr artifact); the re-run with redirected output exited 0 and confirmed
   idempotency. Not a code issue.
 - **Phase 2 COMPLETE.** Next: Phase 3 (Strata integration polish) or the version tag + release artifact.
+
+### 2026-12-13 02:10–02:20 ET — Tagged v0.1.0, published release with zip artifact
+
+- Commit `17eb153` (README quick start, `tools/make_release.ps1`, `dist/` ignored, journal) pushed;
+  annotated tag **v0.1.0** created and pushed.
+- Forgejo release **v0.1.0** created (id 1) via API with stored credentials; `strata-lmlink-bridge-
+  0.1.0.zip` uploaded as asset (108,882 bytes). Note: Windows PowerShell 5.1 `Invoke-RestMethod` has no
+  `-Form`; used `curl.exe -F` for the multipart upload.
+- **Phase 2 fully closed.** Open decision for the user: proceed to Phase 3 (integration polish) or jump
+  to Phase 4a (same-machine pretend-remote end-to-end through LM Studio/Bionic) first.
 
 <!-- append new entries below; never delete old ones -->
