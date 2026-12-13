@@ -10,7 +10,7 @@
 
 ## Resume here
 
-- **Current position:** **Phase 4a core path verified** (Phase 2 complete + released as v0.1.0).
+- **Current position:** **Phase 4a COMPLETE** — AC-8 closed with proof (Strata log + canary). Released v0.1.0.
   `engine/strata-bridge.cs` — full C# port of `bridge/core.py`
   (strict D7, BCL only, built-in csc.exe, C# 5) — compiles clean to `engine/strata-bridge.exe` (42 KB) and
   **passes all 4 smoke-drive checks against a real process** (health, props, streaming chat, tool forwarding),
@@ -22,15 +22,15 @@
   bridge, streaming + tool calls work, protected server (pid 11872/18500) never touched. Installer
   bug fixed: models now link into LM Studio's configured `downloadsFolder` (this box: D:\AI\lmstudio\
   models), not the default `<home>/models`.
-- **Next action:** user tests a chat from **Bionic** (LM Link, this device online) to close AC-8; then
-  commit the `models_root` fix; then Phase 3 (mmproj discovery from `vision` config fields — needed for
-  this model's images, `/v1/models` merge, GPU budget checks, tuning). Known caveat: LM Studio runtime
-  selection may revert across restarts — re-select + doctor warns.
+- **Next action:** **Phase 4a complete (AC-8 closed, proven via Strata log + canary).** Proceed to
+  **Phase 3** polish: mmproj discovery from `vision` config fields (needed for this model's images),
+  `/v1/models` merge, GPU budget checks, tuning. Known caveat: LM Studio runtime selection may revert
+  across restarts — re-select + doctor warns.
 - **Spike artifacts kept** at `~\.lmstudio\extensions\backends\strata-spike-win-x86_64-0.0.1\` (not selected;
   delete or reuse as Phase 1 reference). C# engine source `spike-engine.cs` compiles with the built-in
   `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`.
 - **Collaborators RESOLVED:** `shrapnelrp` (id 3) and `justinaquino` (id 2) exist and were added to the repo (invite fix: PUT with empty JSON body `{}`); `mikeomni` (id 4) added too. Repo is public.
-- **Last updated:** 2026-12-13 02:50 ET
+- **Last updated:** 2026-12-13 03:58 ET
 
 ## Phase status
 
@@ -376,5 +376,24 @@ GGUF `D:\AI\strata\models\models\qwen4-35b-a3b\trunk40.gguf` 24.1 GB, `--pack` +
   engage — the 16 GB GPU already holds the served model; a second big load would thrash it. Protected
   refusal + fallback routing are unit-tested meanwhile.
 - Remaining for AC-8: a chat from **Bionic** (user-side, via LM Link) — everything server-side is green.
+
+### 2026-12-12 23:55 ET — AC-8 closed: proven the Bionic/LM Studio traffic is served by Strata
+
+User asked how to verify the answers really come from Strata (LM Studio/Bionic only show "Trunk40").
+Evidence chain, all observed:
+1. **llama.cpp cannot load this GGUF at all** (observed failure: `check_tensor_dims: tensor
+   'per_layer_token_embd.weight' not found`). Any successful trunk40 completion must therefore be
+   Strata-served via the bridge.
+2. **Strata server log** (`%LOCALAPPDATA%\Strata\install\strata-qwen4-35b-a3b-ud-q4_k_xl.log`) shows
+   `strata serve:` request-processing lines correlated with the user's Bionic chat (e.g. `prompt 7817
+   tokens … 97 generated` ≈ the Bionic greeting exchange) and this session (33k–37k-token prompts).
+3. **Canary test:** sent a request via LM Studio API (port 1234) with `max_tokens=7`; the Strata log
+   immediately gained `prompt 24 tokens = 0 reused + 24 read …, 7 generated` — exact shape match.
+4. User's three screenshots (LM Studio, Bionic, Strata UI) arrived in `~\.strata\data\uploads\` —
+   this very chat runs on the Strata server.
+5. User confirmed: Bionic chat works (model picker shows Trunk40 selected); LM Studio shows the model
+   loaded with the bridge runtime.
+
+**AC-8 fully satisfied.** Phase 4a complete. Next: Phase 3 polish.
 
 <!-- append new entries below; never delete old ones -->
