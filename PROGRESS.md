@@ -20,15 +20,21 @@
 - **Current position (older, still true):** **Phase 4a COMPLETE** — AC-8 closed with proof (Strata log +
   canary). Released v0.1.0. Model loads through LM Studio via the bridge; streaming + tool calls work;
   protected server (pid 11872/18500) never touched; user confirmed Bionic chats work.
-- **Next action:** OQ-5/7/8/9 follow-ups, then **Phase 4b** (real remote host, when a second machine is
+- **Newest position (2026-12-13):** **OQ-9 ANSWERED** — full Windows lifecycle proven live on a spare
+  Strata instance (load/chat, hard-kill orphan + reuse, alias swap, protected refusal against 18500); two
+  fixes shipped (`--host` value in the start recipe, BOM-tolerant bridge.json), commit `7bb5cf9`,
+  **56 tests green**. Details in the journal below and SPEC §10 OQ-9. Destructive lifecycle testing no
+  longer waits for a second host.
+- **Next action:** OQ-5/7/8 follow-ups, then **Phase 4b** (real remote host, when a second machine is
   available) and Phase 5 (macOS, deferred). Known caveat: LM Studio runtime selection may revert across
   restarts — re-select + doctor warns. Phase 3 exit note: "unload stops Strata" on Windows is deferred to
-  stale-managed reaping at next start (no POSIX signals there; see shim docstring) — by design.
+  stale-managed reaping at next start (no POSIX signals there; see shim docstring) — by design; OQ-9
+  proved the reuse-on-next-start path live.
 - **Spike artifacts kept** at `~\.lmstudio\extensions\backends\strata-spike-win-x86_64-0.0.1\` (not selected;
   delete or reuse as Phase 1 reference). C# engine source `spike-engine.cs` compiles with the built-in
   `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`.
 - **Collaborators RESOLVED:** `shrapnelrp` (id 3) and `justinaquino` (id 2) exist and were added to the repo (invite fix: PUT with empty JSON body `{}`); `mikeomni` (id 4) added too. Repo is public.
-- **Last updated:** 2026-12-12 23:59 (machine local time)
+- **Last updated:** 2026-12-13 00:10 (machine local time)
 
 ## Phase status
 
@@ -422,5 +428,42 @@ Evidence chain, all observed:
   rotation). Phase 3 exit AC-1 was demonstrated on the Phase 4a core path (streaming + tool calls via
   LM Studio API); "unload stops Strata" on Windows is deferred to stale-managed reaping at next start by
   design (no POSIX signals there — shim docstring).
+
+### 2026-12-13 00:10 — OQ-9: Windows lifecycle proven end-to-end on a spare Strata instance
+
+User chose the "spare Strata instance" option for destructive lifecycle testing. Setup: copy of the spare
+run config (`strata-inkling-2-mini-sq-20.json`, Inkling-2-Mini-SQv2-20, 19.4 GB) with conservative flags —
+`--vram-experts-gb 0 --ram-experts-gb 24 --max-context 8192`, no vision — because the live server held
+~12.9/16.3 GB VRAM at test time; the spare ran RAM-only and never touched the GPU. Test dir
+`%LOCALAPPDATA%\Temp\oq9-lifecycle` with its own bridge.json (ports 18600/18601 upstream, 18700+ engines,
+`protected_ports: [18500]`). Engines driven as plain Python processes with `argv[0]` pointing into the temp
+dir (same `HERE` mechanism the exe uses). Evidence, all from `strata-bridge.log`:
+
+- **00:03:46–00:04:37 — managed start:** engine A launched the spare via the installer's start recipe;
+  upstream pid 33632 bound 18600 and reported ready in ~50 s ("ready: upstream serves inkling-2-mini-sq-20").
+  Chat round-trip through the bridge on 18700 returned generated text (BRIDGE-…, 16-token cap).
+- **Hard-kill (LM Studio unload sim):** engine process force-killed; the spare **survived** and kept serving
+  (no signals exist on Windows — this is the documented orphan case; cleanup is reuse-or-reap at next start).
+- **00:05:23 — reuse:** engine B (same model) logged ready immediately with **no** start line — it reused
+  orphan pid 33632; only two serve.server processes existed (protected 11872 + spare). Chat forwarded.
+- **00:06:07–00:06:52 — swap:** engine C (alias entry, marker gguf) found 18600 serving the wrong model,
+  logged "stopping upstream (pid 33632)", started the alias instance (pid 32200, port 18601), ready in 43 s;
+  chat returned SWAP-OK. managed.json updated atomically under the swap lock.
+- **00:07:20 — protected refusal:** engine D (entry pointing at 18500 under a fake name) exited 1 with
+  "giving up: pid 11872 listens on a protected port: refusing to stop it (LM Studio loads fake-protected,
+  upstream serves qwen4-35b-a3b-ud-q4_k_xl)" — refusal fired **before** any stop. Live server verified
+  intact afterwards: pid 11872, start time unchanged (2026-12-12 18:19:15), /health loaded=True.
+- **Cleanup:** all test processes stopped, test ports free, only 11872 remains; temp dir removed.
+
+Two real bugs surfaced and were fixed (commit `7bb5cf9`, pushed; suite 54 → **56 green**):
+
+1. `start_command_win` passed a bare `--host` before `--port`; serve.server's `--host` takes a value
+   (the live app passes `--host 127.0.0.1`), so argparse would eat `--port` and every managed launch would
+   die before binding. Now `--host 127.0.0.1`; unit test pins the argv shape. (Latent until now: earlier
+   real-machine round-trips used `managed: false`, which never executes a start recipe.)
+2. `load_config` choked on a UTF-8 BOM (PowerShell 5.1 `Set-Content -Encoding utf8` writes one); now reads
+   `utf-8-sig`; unit test added.
+
+OQ-9 marked ANSWERED in SPEC.md. AC-11 (real remote LM Link networking) still waits for a second machine.
 
 <!-- append new entries below; never delete old ones -->

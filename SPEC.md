@@ -315,9 +315,22 @@ third-party dependency (uv-managed). Upstream's "stdlib only" property is relaxe
 - **OQ-8.** LM Link addressing for topology B: over LM Link's mesh, is a remote engine's port reachable directly
   (Tailscale-style IP:port), or must the remote hop go through that machine's LM Studio? Determines whether
   generic profiles point at `http://<peer>:<port>` or at the peer's LM Studio server URL.
-- **OQ-9.** Second Strata instance on a spare port (for destructive lifecycle testing without touching the
+- **OQ-9.** ~~Second Strata instance on a spare port (for destructive lifecycle testing without touching the
   protected desktop server): does Strata support a second concurrent server instance, and does the 16 GB GPU allow
-  two loaded models? If not, lifecycle-management testing waits for the real second host (AC-11).
+  two loaded models? If not, lifecycle-management testing waits for the real second host (AC-11).~~
+  **ANSWERED (2026-12-13, live test):** Strata **does** support a second concurrent instance — a spare
+  Inkling-2-Mini-SQv2-20 (19.4 GB) was launched headless on port 18600 through the bridge's managed-start
+  recipe while the live server (pid 11872, port 18500) kept serving untouched. The 16 GB GPU does **not** hold
+  two loaded models (the live one uses ~12.9/16.3 GB), so the spare ran RAM-only placement
+  (`--vram-experts-gb 0 --ram-experts-gb 24`, max-context 8192) and cold-loaded in ~50 s. The full Windows
+  lifecycle was then proven end to end: load → chat round-trip; **hard-kill of the engine** (what LM Studio
+  does on unload — no signals exist there) left the spare running as an orphan, and relaunching the same model
+  **reused** it (no second start); loading an alias entry **swapped** (old instance stopped, new one started,
+  ready in 43 s, chat OK); and an entry pointing at port 18500 was **refused** ("pid 11872 listens on a
+  protected port"), live server verified intact afterwards. Destructive lifecycle testing no longer waits for
+  a second host; AC-11 (real remote LM Link networking) remains open. The test also exposed a real bug —
+  the Windows start recipe passed a bare `--host` before `--port`, which argparse rejects — fixed with a unit
+  test (commit `7bb5cf9`).
 
 ## 11. References
 
