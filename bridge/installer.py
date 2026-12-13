@@ -341,7 +341,8 @@ def run_configs(paths: list[str], manage: bool, dest: Path, instances: str | Non
             continue
         seen_ports.add(port)
         host = c.get("host") or "127.0.0.1"
-        mmproj = a[a.index("--mmproj") + 1] if "--mmproj" in a else None
+        mmproj = (a[a.index("--mmproj") + 1] if "--mmproj" in a
+                  else (c.get("vision") or {}).get("mmproj"))   # Strata keeps it in the vision block too
         ready = str(dest / "run" / f"{c['model_name']}.ready") if manage else None
         models.append({"name": c["model_name"], "gguf": a[a.index("--native") + 1],
                        "url": f"http://{'127.0.0.1' if host == '0.0.0.0' else host}:{port}",
@@ -469,14 +470,15 @@ def install(a) -> None:
         wanted.add(folder)
         for p in parts:
             (share_model if IS_WINDOWS else link)(folder / p.name, p)
+        proj_name = None
         if x.get("mmproj"):                # LM Studio takes images for a model with an mmproj-*.gguf next to it
             proj = Path(x["mmproj"])
             if proj.is_file():
-                (share_model if IS_WINDOWS else link)(
-                    folder / (proj.name if proj.name.startswith("mmproj") else "mmproj-" + proj.name), proj)
+                proj_name = proj.name if proj.name.startswith("mmproj") else "mmproj-" + proj.name
+                (share_model if IS_WINDOWS else link)(folder / proj_name, proj)
             else:
                 print(f"  skipped   {proj}: missing, so LM Studio will not send this model images")
-        keep = {q.name for q in parts} | ({Path(x["mmproj"]).name} if x.get("mmproj") else set())
+        keep = {q.name for q in parts} | ({proj_name} if proj_name else set())
         for p in folder.iterdir():         # a link that is no longer wanted (a dropped vision projector)
             if p.name not in keep:
                 p.unlink()

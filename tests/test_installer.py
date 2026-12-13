@@ -28,15 +28,18 @@ def make_home(tmp):
     return home, fb
 
 
-def make_instance(tmp, name="test-strata", port=59997):
+def make_instance(tmp, name="test-strata", port=59997, vision=None):
     inst = tmp / "instances"
     inst.mkdir(exist_ok=True)
     gguf = tmp / "models" / "test.gguf"
     gguf.parent.mkdir(exist_ok=True)
     gguf.write_bytes(b"G" * 100)
+    c = {"model_name": name, "port": port, "host": "127.0.0.1",
+         "args": ["--native", str(gguf)], "api_key": "k"}
+    if vision is not None:
+        c["vision"] = vision
     cfg = inst / f"{name}.json"
-    cfg.write_text(json.dumps({"model_name": name, "port": port, "host": "127.0.0.1",
-                               "args": ["--native", str(gguf)], "api_key": "k"}))
+    cfg.write_text(json.dumps(c))
     return cfg, gguf
 
 
@@ -126,6 +129,30 @@ def test_links_into_configured_downloads_folder(tmp_path):
     linked = store / "strata" / "test-strata" / gguf.name
     assert linked.is_file()
     assert not (home / "models" / "strata").exists()
+
+
+def test_vision_mmproj_linked_from_config(tmp_path):
+    # Strata keeps the projector path in the config's vision block, not necessarily as a --mmproj arg.
+    home, _ = make_home(tmp_path)
+    proj = tmp_path / "models" / "mmproj-BF16.gguf"
+    proj.parent.mkdir(exist_ok=True)
+    proj.write_bytes(b"P" * 50)
+    cfg, _ = make_instance(tmp_path, vision={"mmproj": str(proj), "gpu": False})
+    run_install(home, [cfg], tmp_path)
+    linked = home / "models" / "strata" / "test-strata" / "mmproj-BF16.gguf"
+    assert linked.is_file()
+    assert os.path.samefile(linked, proj) or linked.read_bytes() == proj.read_bytes()
+
+
+def test_renamed_projector_survives_prune(tmp_path):
+    # A projector not named mmproj-* gets linked as mmproj-<name>; the prune step must keep that link.
+    home, _ = make_home(tmp_path)
+    proj = tmp_path / "models" / "projector.gguf"
+    proj.parent.mkdir(exist_ok=True)
+    proj.write_bytes(b"P" * 50)
+    cfg, _ = make_instance(tmp_path, vision={"mmproj": str(proj)})
+    run_install(home, [cfg], tmp_path)
+    assert (home / "models" / "strata" / "test-strata" / "mmproj-projector.gguf").is_file()
 
 
 def test_protect_port_flag(tmp_path):
