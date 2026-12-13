@@ -10,13 +10,20 @@
 
 ## Resume here
 
-- **Current position:** **Phase 1 COMPLETE.** 27 tests green on Windows AND `tools/smoke_drive.py` passes: a real engine subprocess (launched with llama-server-style argv against a mock Strata upstream) answers health/props/streaming-chat/tool-call checks over real sockets. `config/bridge.example.json` documents the profile registry (protected live server + generic OpenAI profile).
-- **Next action:** Phase 2 — Windows installer + standalone packaging. **D8/D9 answered (2026-12-12):** PowerShell scripts (install.ps1/uninstall.ps1/doctor.ps1 over a Python core); installer stays additive — it prints the `lms runtime select` command + restart note instead of auto-selecting/restarting. Now: port upstream `lmstudio_backend.py`.
+- **Current position:** **Phase 2, installer core DONE.** `bridge/installer.py` (cross-platform port of upstream
+  `lmstudio_backend.py`) + `bridge/strata_server_patch.py` ported, 39 tests green, and the **real-machine
+  install→status→doctor→uninstall round-trip passed** (24 changes first run, "Nothing to change." second run,
+  uninstall cleaned everything; real CUDA fallback DLLs hardlinked, no copies). Entry scripts
+  `install.py/uninstall.py/status.py/doctor.py` + `.ps1` wrappers (D8) exist.
+- **Next action:** Phase 2 remainder — (1) build the real Windows engine exe (`engine/strata-bridge.exe` from
+  the C# spike source via `csc.exe`, or decide Python-exe route per D7); (2) packaging (zipapp/venv bundle,
+  README install steps); (3) commit + push this milestone. Then Phase 3 (Strata integration polish:
+  mmproj discovery from instance args, `/v1/models` merge, GPU budget checks).
 - **Spike artifacts kept** at `~\.lmstudio\extensions\backends\strata-spike-win-x86_64-0.0.1\` (not selected;
   delete or reuse as Phase 1 reference). C# engine source `spike-engine.cs` compiles with the built-in
   `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`.
 - **Collaborators RESOLVED:** `shrapnelrp` (id 3) and `justinaquino` (id 2) exist and were added to the repo (invite fix: PUT with empty JSON body `{}`); `mikeomni` (id 4) added too. Repo is public.
-- **Last updated:** 2026-12-12 23:55 ET
+- **Last updated:** 2026-12-13 01:10 ET
 
 ## Phase status
 
@@ -31,6 +38,9 @@
   - [x] 0.6 Record OQ answers in SPEC — DONE (OQ-1/2/3/4 marked ANSWERED in SPEC.md §7)
 - [x] **Phase 1** — Cross-platform core + profile registry + protection (DONE 2026-12-12: 27 tests + smoke drive green)
 - [ ] **Phase 2** — Windows installer + standalone packaging
+  - [x] 2.1 Installer core ported (`bridge/installer.py` + `bridge/strata_server_patch.py`), 12 new tests, real-machine round-trip green
+  - [ ] 2.2 Engine exe build (`engine/strata-bridge.exe`, D7: C# on Windows)
+  - [ ] 2.3 Packaging + README + commit/push milestone
 - [ ] **Phase 3** — Strata integration polish
 - [ ] **Phase 4a** — Same-machine pretend-remote dry-run (protected mode)
 - [ ] **Phase 4b** — Real remote-host validation (when second machine available)
@@ -223,5 +233,36 @@ User approved agent-driven LM Studio restarts ("You do it this time"). Sequence 
   profile, the engine process logged `Strata is serving 'test-model', not 'smoke-model'` and exited —
   the wrong-model guard works in a real process, not just unit tests.
 - Suite still green: 27 passed. **Phase 1 COMPLETE** → next: Phase 2 (installer + packaging + C# exe).
+
+### 2026-12-13 00:40–01:10 ET — Phase 2: installer core ported, real-machine round-trip green
+
+- Ported upstream `lmstudio_backend.py` → **`bridge/installer.py`** (cross-platform, uses `shim`):
+  install/uninstall/status/doctor subcommands; idempotent (`write`/`share_lib`/`share_model` compare before
+  acting); backend manifest cloned from the selected/fallback llama.cpp manifest with name/version/engine-protocol
+  rewritten (the spike-proven template); fallback `llama-server.exe` + all runtime DLLs/.node shared in as
+  hardlinks with copy fallback; `bridge.json` + `strata-launch.json` generated from Strata run configs
+  (Windows: `~\.strata\data\native-instances\*.json`; Linux: `strata-*.json`); `managed: false` default (FR-10,
+  D9 non-intrusive: prints the `lms runtime select` command + restart note, never auto-selects); auto-protect
+  for ports with a running upstream + `--protect-port`; prune-on-uninstall removes only our links/symlinks;
+  settings inspection (engine-protocol toggle, load guardrail vs model size, LM Link, JIT unload) as warnings.
+- Ported upstream patcher → **`bridge/strata_server_patch.py`** (MIT): adds `created`/`owned_by` to `/v1/models`
+  when missing; Windows resolves the newest `components\control\<ver>\serve\server.py`; states
+  applied/missing/upstream/unknown; compile-guarded writes; idempotent apply/revert. On this machine Strata
+  0.1.78 reports **upstream** (already has the fields — F3), so no patch is needed here.
+- Entry scripts `install.py`/`uninstall.py`/`status.py`/`doctor.py` + thin `.ps1` wrappers (D8).
+- `tests/test_installer.py` (12 tests): fake LM Studio home — install twice → "Nothing to change."; artifacts +
+  manifest point at the engine; model hardlink; duplicate-port dedup; `--protect-port`; auto-protect against a
+  live mock upstream; Windows engine-exe-missing refusal; uninstall round-trip (idempotent); status/doctor run;
+  version_key/as_alias; patcher cycle incl. upstream-detection. Fixture bug fixed (synthetic server.py needed a
+  closed dict for the compile guard). **Suite: 39 passed.**
+- **Real-machine dry run** (throwaway instance config + 100-byte GGUF, dead port 59997, `--allow-missing-engine`
+  since the exe isn't built yet, `--no-patch-strata`): install made 24 changes (manifest, display-data,
+  artifacts, bridge.json, strata-launch.json, 18 fallback DLLs hardlinked from cuda13-avx2-2.86.1 incl. the
+  193 MB ggml-cuda.dll — zero copies), second run "Nothing to change."; status + doctor clean apart from the
+  three expected warnings (engine exe missing, engine not selected, load-guardrail note for the toy model);
+  uninstall removed backend + model links and left both paths gone. PROTECTED server untouched; LM Studio not
+  restarted; environment as found. Fixture temp dir removed afterwards.
+- Note: `lms` currently reports the selected engine as `llama.cpp-win-x86_64-nvidia-cuda12-avx2@2.67.0`
+  (doctor line) — the machine's real selection; nothing was changed by this work.
 
 <!-- append new entries below; never delete old ones -->

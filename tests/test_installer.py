@@ -1,0 +1,213 @@
+"""Installer tests: idempotent install/uninstall against a fake LM Studio home (no real LM Studio needed)."""
+import json
+import os
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import pytest
+
+from bridge import installer
+from bridge import strata_server_patch as patch_mod
+
+FALLBACK = ("llama.cpp-win-x86_64-nvidia-cuda13-avx2-9.9.9" if installer.IS_WINDOWS
+            else "llama.cpp-linux-x86_64-nvidia-cuda12-avx2-9.9.9")
+
+
+def make_home(tmp):
+    home = tmp / "lmstudio"
+    (home / "extensions" / "backends").mkdir(parents=True)
+    fb = home / "extensions" / "backends" / FALLBACK
+    fb.mkdir()
+    (fb / "backend-manifest.json").write_text(json.dumps({
+        "engine": "llama.cpp", "manifest_version": "4", "name": FALLBACK.rsplit("-", 1)[0],
+        "platform": "win" if installer.IS_WINDOWS else "linux",
+        "engine_protocol_server": {"runtime_kind": "llama-server", "executable_relative_path": "llama-server"},
+    }, indent=2))
+    (fb / installer.SERVER_EXE).write_bytes(b"\x00" * 8192)
+    (fb / ("lmstudiocore.dll" if installer.IS_WINDOWS else "libllama.so")).write_bytes(b"dll-bytes")
+    return home, fb
+
+
+def make_instance(tmp, name="test-strata", port=59997):
+    inst = tmp / "instances"
+    inst.mkdir(exist_ok=True)
+    gguf = tmp / "models" / "test.gguf"
+    gguf.parent.mkdir(exist_ok=True)
+    gguf.write_bytes(b"G" * 100)
+    cfg = inst / f"{name}.json"
+    cfg.write_text(json.dumps({"model_name": name, "port": port, "host": "127.0.0.1",
+                               "args": ["--native", str(gguf)], "api_key": "k"}))
+    return cfg, gguf
+
+
+def fake_exe(tmp):
+    exe = tmp / "strata-bridge.exe"
+    exe.write_bytes(b"E" * 2048)
+    return exe
+
+
+def run_install(home, cfgs, tmp, extra=()):
+    installer.changes = 0
+    argv = ["install", "--lmstudio-home", str(home), "--fallback", FALLBACK, "--no-patch-strata",
+            "--engine-exe", str(fake_exe(tmp)), *extra]
+    for c in cfgs:
+        argv += ["--config", str(c)]
+    installer.main(argv)
+    return installer.changes
+
+
+def dest(home):
+    return home / "extensions" / "backends" / f"{installer.NAME}-{installer.VERSION}"
+
+
+# --------------------------------------------------------------------------------------------- install
+
+def test_install_then_nothing_to_change(tmp_path):
+    home, _ = make_home(tmp_path)
+    cfg, _ = make_instance(tmp_path)
+    assert run_install(home, [cfg], tmp_path) > 0
+    assert run_install(home, [cfg], tmp_path) == 0          # exit criterion: second run changes nothing
+
+
+def test_install_artifacts(tmp_path):
+    home, _ = make_home(tmp_path)
+    cfg, gguf = make_instance(tmp_path)
+    run_install(home, [cfg], tmp_path)
+    d = dest(home)
+    m = json.loads((d / "backend-manifest.json").read_text())
+    assert m["name"] == installer.NAME
+    assert m["engine_protocol_server"]["executable_relative_path"] == installer.ENGINE
+    reg = json.loads((d / "bridge.json").read_text())
+    assert reg["models"][0]["name"] == "test-strata"
+    assert reg["models"][0]["gguf"] == str(gguf)
+    assert reg["managed"] is False                          # FR-10: disabled until --manage
+    launch = json.loads((d / "strata-launch.json").read_text())
+    assert launch["managed"] is False and launch["models"]["test-strata"]
+    assert (d / installer.ENGINE).is_file()                 # engine program shared in
+    assert (d / installer.FALLBACK_EXE).is_file()           # fallback server shared in
+    lib = "lmstudiocore.dll" if installer.IS_WINDOWS else "libllama.so"
+    assert (d / lib).is_file()
+
+
+def test_model_linked_same_content(tmp_path):
+    home, _ = make_home(tmp_path)
+    cfg, gguf = make_instance(tmp_path)
+    run_install(home, [cfg], tmp_path)
+    linked = home / "models" / "strata" / "test-strata" / gguf.name
+    assert linked.is_file()
+    assert os.path.samefile(linked, gguf) or linked.read_bytes() == gguf.read_bytes()
+
+
+def test_duplicate_port_skipped(tmp_path):
+    home, _ = make_home(tmp_path)
+    c1, _ = make_instance(tmp_path, name="one", port=59997)
+    c2, _ = make_instance(tmp_path, name="two", port=59997)   # same port: only the first wins
+    run_install(home, [c1, c2], tmp_path)
+    reg = json.loads((dest(home) / "bridge.json").read_text())
+    assert [m["name"] for m in reg["models"]] == ["one"]
+
+
+def test_protect_port_flag(tmp_path):
+    home, _ = make_home(tmp_path)
+    cfg, _ = make_instance(tmp_path, port=59997)
+    run_install(home, [cfg], tmp_path, ["--protect-port", "59997"])
+    reg = json.loads((dest(home) / "bridge.json").read_text())
+    assert 59997 in reg["protected_ports"]
+
+
+def test_windows_requires_engine_exe(tmp_path):
+    if not installer.IS_WINDOWS:
+        pytest.skip("Windows-only check")
+    home, _ = make_home(tmp_path)
+    cfg, _ = make_instance(tmp_path)
+    installer.changes = 0
+    with pytest.raises(SystemExit):
+        installer.main(["install", "--lmstudio-home", str(home), "--fallback", FALLBACK,
+                        "--config", str(cfg), "--no-patch-strata"])   # no --engine-exe, no engine/ exe
+
+
+def test_auto_protect_running_upstream(tmp_path):
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = json.dumps({"model": "test-strata", "loaded": True}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        home, _ = make_home(tmp_path)
+        cfg, _ = make_instance(tmp_path, port=srv.server_address[1])
+        run_install(home, [cfg], tmp_path)
+        reg = json.loads((dest(home) / "bridge.json").read_text())
+        assert reg["models"][0]["protected"] is True          # FR-10: a running upstream is protected
+        assert srv.server_address[1] in reg["protected_ports"]
+    finally:
+        srv.shutdown()
+
+
+# --------------------------------------------------------------------------------------------- uninstall / status
+
+def test_uninstall_roundtrip(tmp_path):
+    home, _ = make_home(tmp_path)
+    cfg, _ = make_instance(tmp_path)
+    run_install(home, [cfg], tmp_path)
+    installer.changes = 0
+    installer.main(["uninstall", "--lmstudio-home", str(home), "--fallback", FALLBACK])
+    assert installer.changes > 0
+    assert not dest(home).exists()
+    assert not (home / "models" / "strata" / "test-strata").exists()
+    installer.changes = 0
+    installer.main(["uninstall", "--lmstudio-home", str(home), "--fallback", FALLBACK])
+    assert installer.changes == 0                             # uninstall is idempotent too
+
+
+def test_status_and_doctor_run(tmp_path):
+    home, _ = make_home(tmp_path)
+    cfg, _ = make_instance(tmp_path)
+    run_install(home, [cfg], tmp_path)
+    installer.main(["status", "--lmstudio-home", str(home), "--fallback", FALLBACK])
+    installer.main(["doctor", "--lmstudio-home", str(home), "--fallback", FALLBACK])
+
+
+# --------------------------------------------------------------------------------------------- units
+
+def test_version_key_and_alias():
+    from pathlib import Path
+    assert installer.version_key(Path("x-1.2.3")) == [1, 2, 3]
+    assert installer.as_alias(f"{installer.NAME}-0.1.0") == f"{installer.NAME}@0.1.0"
+
+
+MISSING_SRC = ('class S:\n'
+               '    def __init__(self):\n'
+               '        self.started_at = 1.0\n'
+               '    def models(self):\n'
+               '        if path == "/v1/models":\n'
+               '            model = {"id": svc.model, "object": "model", "status": {"value": "loaded"},\n'
+               '                     "other": 1}\n'
+               '            return [model]\n')
+UPSTREAM_SRC = ('if path == "/v1/models":\n'
+                '    model = {"id": svc.model, "object": "model", "created": 1, "owned_by": "strata",\n'
+                '             "status": {"value": "loaded"},\n')
+
+
+def test_patcher_cycle(tmp_path):
+    p = tmp_path / "server.py"
+    p.write_text(MISSING_SRC)
+    assert patch_mod.state(p.read_text()) == "missing"
+    assert patch_mod.apply(p) == "patched"
+    assert patch_mod.apply(p) == "unchanged"                  # idempotent
+    assert patch_mod.state(p.read_text()) == "applied"
+    assert patch_mod.revert(p) == "reverted"
+    assert patch_mod.revert(p) == "unchanged"
+    assert p.read_text() == MISSING_SRC                       # fully restored
+
+
+def test_patcher_detects_upstream_fix():
+    assert patch_mod.state(UPSTREAM_SRC) == "upstream"        # Strata 0.1.78 already lists both fields
