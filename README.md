@@ -9,7 +9,7 @@ GUFO, Halogen, remote LM Link peers — declared as a profile in `bridge.json`).
 models fall through to the real llama-server, so ordinary models keep working.
 
 Full design: [`SPEC.md`](SPEC.md) · build plan: [`PLAN.md`](PLAN.md) · build journal:
-[`PROGRESS.md`](PROGRESS.md).
+[`PROGRESS.md`](PROGRESS.md) · release history: [`CHANGELOG.md`](CHANGELOG.md).
 
 *Designed for CTO, 2026. In memory of J.J., N.O. and other absent friends.*
 

@@ -3,6 +3,8 @@
 //
 //     strata-bridge.exe --model <gguf> --host 127.0.0.1 --port <p> --api-key <k> [--...]
 //
+// Designed for CTO, 2026. In memory of J.J., N.O. and other absent friends.
+//
 // For a model listed in bridge.json (next to this exe) it answers LM Studio's engine protocol
 // (GET /health, GET /props, POST /v1/chat/completions, proxy everything else) by forwarding to
 // the upstream declared there. Any other model is handed to the fallback llama-server.

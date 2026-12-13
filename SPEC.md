@@ -5,6 +5,8 @@ v0.2 amendments: standalone package goal, generic OpenAI-upstream profiles (Stra
 remote hosts later), same-machine "pretend remote" dry-run, and harness self-protection (never disturb the Strata
 server instance an active agent session is running on).
 
+*Designed for CTO, 2026. In memory of J.J., N.O. and other absent friends.*
+
 ## 1. Purpose
 
 Make models served by the **Strata** inference engine visible to **LM Studio's Bionic** agent as if they were

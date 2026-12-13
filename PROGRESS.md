@@ -47,7 +47,7 @@
   Settings -> Collaborators if a push is rejected). Brief covers scope, FR-10 safety rules, conventions,
   exit criteria (AC-1/AC-5 via AC-7), first steps, and a paste-in prompt for the tester's local agent.
   Tester works on branch `phase5-macos` via PR. Details in the journal below.
-- **Last updated:** 2026-12-13 00:55 (machine local time)
+- **Last updated:** 2026-12-13 00:57 (machine local time)
 
 ## Phase status
 
@@ -570,3 +570,21 @@ User asked for a dedication in the code and documentation:
 
 Placed in `bridge/__init__.py` (package docstring — travels with the code and the release zip) and
 `README.md` (italic line under the intro). Import sanity-checked (`bridge.__version__` still 0.1.0).
+
+### 2026-12-13 00:57 — Dedication widened; CHANGELOG.md started as the release history
+
+User asked for the dedication in more essential places and a durable log/history of the
+development.
+
+- **Dedication added to:** `SPEC.md` (under the status/amendments header — it is the design doc,
+  and the dedication says "Designed for CTO") and `engine/strata-bridge.cs` (comment header; no
+  exe rebuild needed — comments do not change the binary). Already present: `bridge/__init__.py`,
+  `README.md`. New `CHANGELOG.md` carries it too.
+- **New `CHANGELOG.md`** (Keep a Changelog format, seeded from git history): `[0.1.0] - 2026-12-12`
+  (tag `v0.1.0`, commit `17eb153` — core, registry + protection, Windows installer, C# engine,
+  release zip, tests) and `[Unreleased]` for everything after the tag (config helper, mmproj
+  discovery, Phase 3 tunings, the `--host`/BOM fixes, AC-8 + OQ-9 verification, the repo transfer
+  note, Phase 5 brief, this dedication). README's doc-link line now includes the changelog.
+- **Logging arrangement (standing):** `PROGRESS.md` remains the step-by-step build journal
+  (append-only, updated every meaningful step); `CHANGELOG.md` is the user-facing history,
+  updated at each release (and for notable unreleased changes). Both ship in the repo/zip.
