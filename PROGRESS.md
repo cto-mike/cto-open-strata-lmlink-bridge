@@ -10,20 +10,22 @@
 
 ## Resume here
 
-- **Current position:** **Phase 2, installer core DONE.** `bridge/installer.py` (cross-platform port of upstream
-  `lmstudio_backend.py`) + `bridge/strata_server_patch.py` ported, 39 tests green, and the **real-machine
-  install→status→doctor→uninstall round-trip passed** (24 changes first run, "Nothing to change." second run,
-  uninstall cleaned everything; real CUDA fallback DLLs hardlinked, no copies). Entry scripts
-  `install.py/uninstall.py/status.py/doctor.py` + `.ps1` wrappers (D8) exist.
-- **Next action:** Phase 2 remainder — (1) build the real Windows engine exe (`engine/strata-bridge.exe` from
-  the C# spike source via `csc.exe`, or decide Python-exe route per D7); (2) packaging (zipapp/venv bundle,
-  README install steps); (3) commit + push this milestone. Then Phase 3 (Strata integration polish:
-  mmproj discovery from instance args, `/v1/models` merge, GPU budget checks).
+- **Current position:** **Phase 2, engine exe DONE.** `engine/strata-bridge.cs` — full C# port of `bridge/core.py`
+  (strict D7, BCL only, built-in csc.exe, C# 5) — compiles clean to `engine/strata-bridge.exe` (42 KB) and
+  **passes all 4 smoke-drive checks against a real process** (health, props, streaming chat, tool forwarding),
+  alongside the Python engine. `tools/smoke_drive.py` now drives both. Also fixed: `find_entry` folder rule
+  (the levels were swapped in the first draft; new `tests/test_config.py` covers all match rules, **46 tests
+  green**). Installer core was already done and real-machine round-trip verified (see log below).
+- **Next action:** Phase 2 remainder — (1) real-machine install with the real exe (no `--allow-missing-engine`
+  this time; verify doctor's engine warning clears); (2) packaging (standalone zip, README install steps,
+  version tag, release artifact; verify install→uninstall from a fresh copy); (3) commit + push milestone.
+  Then Phase 3 (Strata integration polish: mmproj discovery from instance args, `/v1/models` merge,
+  GPU budget checks).
 - **Spike artifacts kept** at `~\.lmstudio\extensions\backends\strata-spike-win-x86_64-0.0.1\` (not selected;
   delete or reuse as Phase 1 reference). C# engine source `spike-engine.cs` compiles with the built-in
   `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`.
 - **Collaborators RESOLVED:** `shrapnelrp` (id 3) and `justinaquino` (id 2) exist and were added to the repo (invite fix: PUT with empty JSON body `{}`); `mikeomni` (id 4) added too. Repo is public.
-- **Last updated:** 2026-12-13 01:10 ET
+- **Last updated:** 2026-12-13 01:45 ET
 
 ## Phase status
 
@@ -39,7 +41,7 @@
 - [x] **Phase 1** — Cross-platform core + profile registry + protection (DONE 2026-12-12: 27 tests + smoke drive green)
 - [ ] **Phase 2** — Windows installer + standalone packaging
   - [x] 2.1 Installer core ported (`bridge/installer.py` + `bridge/strata_server_patch.py`), 12 new tests, real-machine round-trip green
-  - [ ] 2.2 Engine exe build (`engine/strata-bridge.exe`, D7: C# on Windows)
+  - [x] 2.2 Engine exe build (`engine/strata-bridge.exe`, D7: C# on Windows) — DONE 2026-12-13, smoke drive green on both engines
   - [ ] 2.3 Packaging + README + commit/push milestone
 - [ ] **Phase 3** — Strata integration polish
 - [ ] **Phase 4a** — Same-machine pretend-remote dry-run (protected mode)
@@ -264,5 +266,34 @@ User approved agent-driven LM Studio restarts ("You do it this time"). Sequence 
   restarted; environment as found. Fixture temp dir removed afterwards.
 - Note: `lms` currently reports the selected engine as `llama.cpp-win-x86_64-nvidia-cuda12-avx2@2.67.0`
   (doctor line) — the machine's real selection; nothing was changed by this work.
+
+- **Decision confirmed (2026-12-13 01:20 ET):** for the Windows engine program, user chose the **full C# port**
+  (strict D7) over a C# launcher + bundled Python. `engine/strata-bridge.cs` will implement the whole
+  `bridge/core.py` contract with BCL only (compiled by the built-in csc.exe); `tools/smoke_drive.py` is the
+  language-agnostic acceptance test (it drives any exe by argv).
+
+### 2026-12-13 01:25–01:45 ET — C# engine built; find_entry folder rule fixed and tested
+
+- **`find_entry` folder rule fixed:** the first draft of rule 3 had the two path levels swapped
+  (`os.path.split` returns `(parent_dir, last_component)`), so a model under
+  `.../strata/<name>/` never matched. Correct rule: last component == entry name AND its parent
+  directory is named `strata`. The C# port was written correctly from the start (only Python had the bug).
+  New `tests/test_config.py` (7 tests): exact match, match_all, folder rule, negative folder cases
+  (wrong parent / wrong grandparent), first-entry-wins, `port_of` defaults. Installer test that relied on
+  the repo's `engine/` being empty now points `--engine-exe` at an explicit missing path instead. **46 passed.**
+- **C# engine written and compiled** (`engine/strata-bridge.cs`, ~1100 lines; `engine/build.ps1`): full port of
+  `bridge/core.py` per D7 — C# 5 / .NET Framework 4.x BCL only, built by the OS-shipped csc.exe (no extra
+  toolchain, 42 KB exe). Implements: bridge.json loading + 3-rule model matching, HttpListener server with
+  auth, /health, /props (incl. generic-openai synthesis for GUFO/Halogen), chat with SSE holdback+commit,
+  retry-before-first-token, wrong-model refusal, watch thread, managed upstream start/stop with the
+  protection guard (FR-10), stale-managed reaping, fallback llama-server hand-off, WMI cmdline queries,
+  netstat-based listener_pid, LockFileEx file lock, CreateProcess detached spawn with inherited log handle.
+  Deliberate divergences documented in the file header (MiniJson instead of System.Text.Json; no signals;
+  chunked responses instead of hand-written SSE framing; malformed upstream /props treated as unreachable).
+- **Bug found by the smoke drive and fixed:** MiniJson advanced only 4 chars over `"false"` (it is 5), so any
+  request containing `false` failed to parse ("bad JSON"). The streaming smoke body only had `true`, which is
+  why it slipped through; the tools/template-kwargs check caught it. After the fix both engines pass all
+  4 checks (`tools/smoke_drive.py` now drives the Python engine and, when the exe exists, the C# one).
+- Not yet done: real-machine install with the real exe, packaging, commit/push of this milestone.
 
 <!-- append new entries below; never delete old ones -->

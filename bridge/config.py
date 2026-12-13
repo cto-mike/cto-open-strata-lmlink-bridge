@@ -42,7 +42,16 @@ def load_config(path):
 
 
 def find_entry(CFG, model_path):
-    """The config entry for the model file LM Studio is loading, or None (-> fallback llama-server)."""
+    """The config entry for the model file LM Studio is loading, or None (-> fallback llama-server).
+
+    A model matches when (in entry order):
+      1. it has ``match_all`` (generic profiles catch anything),
+      2. its realpath equals the entry's gguf realpath (symlinks resolve, so the Linux
+         models/strata/<name>/ links work), or
+      3. it sits under ``.../strata/<entry name>/`` — the folder the installer links/copies into.
+         Windows hard links and cross-volume copies do NOT resolve to the original path, so
+         without this rule a hardlinked or copied model would fall through to llama-server.
+    """
     if not model_path:
         return None
     real = os.path.realpath(model_path)
@@ -51,6 +60,9 @@ def find_entry(CFG, model_path):
             return m
         gguf = m.get("gguf")
         if gguf and os.path.realpath(gguf) == real:
+            return m
+        parent, last = os.path.split(os.path.dirname(real))
+        if last == m.get("name") and os.path.basename(parent) == "strata":
             return m
     return None
 

@@ -122,8 +122,11 @@ def test_windows_requires_engine_exe(tmp_path):
     cfg, _ = make_instance(tmp_path)
     installer.changes = 0
     with pytest.raises(SystemExit):
+        # Point at an explicitly missing exe (the repo's own engine/strata-bridge.exe may or may
+        # not be built; the check must hold either way).
         installer.main(["install", "--lmstudio-home", str(home), "--fallback", FALLBACK,
-                        "--config", str(cfg), "--no-patch-strata"])   # no --engine-exe, no engine/ exe
+                        "--config", str(cfg), "--no-patch-strata",
+                        "--engine-exe", str(tmp_path / "no-such-engine.exe")])
 
 
 def test_auto_protect_running_upstream(tmp_path):
