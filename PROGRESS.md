@@ -10,15 +10,13 @@
 
 ## Resume here
 
-- **Current position:** **Phase 0 COMPLETE.** OQ-1/2/3/4 answered and recorded in SPEC.md. Environment restored.
-- **Next action:** start **Phase 1** (cross-platform core + profile registry + protection) per PLAN.md.
+- **Current position:** **Phase 1 core COMPLETE (code + tests).** `bridge/` package (shim, config registry, engine core) ported and generalized; **27 tests green on Windows** (`uv run pytest tests`), covering health/props/auth, chat JSON + SSE streaming, tool-call & chat_template_kwargs forwarding, 503 and pre-first-token retry, protected-entry and protected-port refusal (AC-9 basis), generic-profile `/props` synthesis (FR-9), and shim units (lock contention, listener lookup, detach+stop).
+- **Next action:** Phase 1 exit per PLAN.md — write a sample `bridge.json` (incl. the PROTECTED live server 127.0.0.1:18500 as a protected entry) and manually drive the engine with fake LM Studio requests; then Phase 2 (C# Windows engine exe + installer).
 - **Spike artifacts kept** at `~\.lmstudio\extensions\backends\strata-spike-win-x86_64-0.0.1\` (not selected;
   delete or reuse as Phase 1 reference). C# engine source `spike-engine.cs` compiles with the built-in
   `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`.
-- **Waiting on user:** collaborator accounts `shrapnelrp` / `justinaquino` do not resolve on the Forgejo
-  (invite → 422, user lookup → 403). Need their actual account names on [private-forgejo-host], or they must
-  register first.
-- **Last updated:** 2026-12-12 23:50 ET
+- **Collaborators RESOLVED:** `shrapnelrp` (id 3) and `justinaquino` (id 2) exist and were added to the repo (invite fix: PUT with empty JSON body `{}`); `mikeomni` (id 4) added too. Repo is public.
+- **Last updated:** 2026-12-12 23:55 ET
 
 ## Phase status
 
@@ -175,5 +173,35 @@ User approved agent-driven LM Studio restarts ("You do it this time"). Sequence 
   possibly an auto-migration; not investigated further since we restored cuda13 deliberately.
 - `lms` CLI quirks learned: it queries the running app (not the index file); `runtime update/survey` do not
   rescan; backend folder changes require an LM Studio restart.
+
+### 2026-12-12 23:50–00:10 ET — Phase 1: core ported behind the shim; 27 tests green on Windows
+
+- Scaffolded the package: `pyproject.toml` (hatchling, dep `psutil`, dev `pytest`), `bridge/` package
+  (`__init__.py`, `shim.py`, `config.py`, `core.py`), `tests/` (`test_shim.py`, `test_core.py`).
+  `uv sync --extra dev` works (needed a `README.md` to exist first — hatchling validates it; added a stub
+  README + upstream MIT `LICENSE` at repo root). `.venv/` added to `.gitignore`; `uv.lock` committed.
+- `bridge/shim.py`: flock (fcntl vs msvcrt LK_NBLCK poll), pid_alive (/proc vs psutil), proc_cmdline,
+  listener_pid (psutil net_connections), spawn_detached (start_new_session vs CREATE_NEW_PROCESS_GROUP),
+  stop_pid (SIGTERM→killpg→SIGKILL vs psutil terminate/kill), signal wiring (no-op on Windows per F16).
+- `bridge/config.py`: `bridge.json` profile registry — models[] with name/gguf/url/api_key/kind
+  (`strata`|`openai`)/protected/start/match_all/props; api_key_env expansion; protected_ports[].
+- `bridge/core.py`: full port of the upstream engine semantics (health/props/chat/proxy, SSE holdback +
+  commit, retry before first token, wrong-model refusal, stale-managed reaping) refactored onto the shim
+  with the profile registry; `kind: openai` profiles get synthesized `/props` when the upstream has none
+  (FR-9 — GUFO/Halogen path); every stop/swap path checks `protected` + `protected_ports` first (FR-10).
+- Tests: **27 passed on Windows in ~3.4 s**. Shim units (15): lock exclusion/reacquire, pid liveness,
+  cmdline, real-socket listener lookup, detach+stop, signal no-op. Core (12) against a mock OpenAI
+  upstream: health ok/loading/wrong-model, 401 auth, props merge + defaults, chat JSON forward with
+  model rewrite, SSE stream passthrough, tools + chat_template_kwargs forwarding, 503 retry,
+  stream-error-before-first-token retry, proxy passthrough, protected-entry refusal, protected-port
+  refusal (would SIGTERM the test process itself if the guard failed — surviving is the assertion),
+  generic-profile synth props, sse_kind units.
+- Bugs found & fixed while getting green: (a) test harness — `Engine.serve()` runs `serve_forever()`;
+  tests needed a new `Engine.start_serving_async()` (added to core, used by tests only); (b) core
+  `/props` had an inverted condition — a 200 upstream props response missing `model_path` must still get
+  the bridge's default merge, and `kind: openai` synthesis must also trigger when upstream `/props` is
+  unreachable or errors; (c) mock upstream cleanup (keep-alive closes are normal → silence handle_error
+  noise; expected give_up SystemExit warning filtered in pyproject).
+- PROTECTED live server (127.0.0.1:18500, pid 11872) untouched throughout — read-only only.
 
 <!-- append new entries below; never delete old ones -->

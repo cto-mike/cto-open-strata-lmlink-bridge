@@ -7,4 +7,5 @@ spike-invocations.log
 spike-requests.log
 __pycache__/
 *.pyc
+.venv/
 .managed/
