@@ -47,11 +47,12 @@
   Settings -> Collaborators if a push is rejected). Brief covers scope, FR-10 safety rules, conventions,
   exit criteria (AC-1/AC-5 via AC-7), first steps, and a paste-in prompt for the tester's local agent.
   Tester works on branch `phase5-macos` via PR. Details in the journal below.
-- **GitHub mirror PLANNED (2026-12-13, not started):** user will mirror the Forgejo repo to
-  https://github.com/cto-mike/cto-open-strata-lmlink-bridge as the public-access version.
-  Mechanism + link policy recorded in the journal entry below (2026-12-13 01:08); do the
-  flip commit when the GitHub repo exists.
-- **Last updated:** 2026-12-13 01:08 (machine local time)
+- **GitHub mirror READY (2026-12-13):** the public-copy redaction pipeline is built and
+  dry-run verified — secret scrub of tree + history clean; Forgejo URL/host/account/commit
+  identities all redacted; mirror tooling excluded from the copy. Waiting on the user to create
+  the empty GitHub repo `cto-mike/cto-open-strata-lmlink-bridge`; then run
+  `tools\make_public_mirror.ps1 -GithubUrl <url>` (details: journal 2026-12-13 01:28).
+- **Last updated:** 2026-12-13 01:28 (machine local time)
 
 ## Phase status
 
@@ -641,3 +642,54 @@ first mirror push is clean.
 
 **Next action (when the GitHub repo exists):** set up the push mirror, verify GitHub receives
 main + tags, then the one flip commit (README mirror line + CHANGELOG note + journal entry).
+
+### 2026-12-13 01:28 — Mirror prep: secret scrub done; redaction pipeline built + dry-run verified
+
+User decisions: (a) do checklist #1 (secret scrub) and #2 (PROGRESS/Forgejo exposure); (b) the
+Forgejo URL must NOT be public on the GitHub copy — knowledge of the instance is for the main
+developer/testers only; (c) asked how to keep the GitHub repo read-only.
+
+**#1 Secret scrub — DONE, clean.** Scanned the working tree and full history (`git log -p --all`)
+for key-like patterns (`sk-`, `ghp_`, `github_pat_`, `AKIA`, PEM headers, `password=`, Bearer
+tokens): zero real secrets. Only hit was a false positive — "ri**sk-register** updates" in
+PROGRESS.md matches `sk-[A-Za-z0-9]{8,}`. The one real finding: every commit's identity is
+`[redacted-account] <[redacted-account]@[redacted-domain]>` (the private Forgejo account) — handled by the mailmap below.
+
+**#2 Redaction pipeline — BUILT, dry-run verified.** New tooling (committed):
+
+- `tools/redact.rules` — literal replacements across ALL history (content + commit messages):
+  the three Forgejo URL forms -> `[private-repo-url]`; bare host -> `[private-forgejo-host]`;
+  `[redacted-account]` -> `[redacted-account]`; `[redacted-domain]` -> `[redacted-domain]`.
+- `tools/redact.mailmap` — remaps the sole history identity to
+  `cto-mike <cto-mike@users.noreply.github.com>` (neutral placeholder; edit the left-hand side
+  for a different public identity). Syntax per gitmailmap: `Proper Name <proper@x> <commit@y>`.
+- `tools/make_public_mirror.ps1` — clones the committed state to temp, runs git-filter-repo
+  (rules + messages + mailmap), EXCLUDES the mirror tooling itself from the copy (path-glob +
+  --invert-paths), then VERIFIES that `[redacted]|[redacted]|[redacted-account]|[redacted-domain]` appears nowhere in
+  content, messages or identities — and only then `git push github --mirror` (or stops with
+  `-DryRun`). Idempotent: every run re-clones and re-redacts. git-filter-repo 2.47.0 installed
+  in `.venv` via uv (`uv pip install git-filter-repo --python .venv\Scripts\python.exe`).
+
+**Dry-run result (01:28):** clean — no `[redacted]`/`[redacted]`/`[redacted-account]`/`[redacted-domain]` anywhere in
+the rewritten history (content, messages, identities); all authors show as
+`cto-mike <cto-mike@users.noreply.github.com>`; PROGRESS/CHANGELOG/brief URLs render as
+`[private-repo-url]`. (Two earlier iterations fixed: mailmap syntax per the gitmailmap spec,
+and the script's own pattern-strings no longer leaking because the tooling is excluded.)
+
+**Decisions / notes:**
+
+- The word "Forgejo" stays in public docs (generic tool name — what is redacted is the
+  instance's URL, host, account and identities). If the user wants even the word gone, add a
+  rule.
+- PROGRESS.md machine paths/ports/pids remain in the mirror (they ship in the release zip
+  anyway). To exclude the file entirely: add `--path-glob PROGRESS.md --invert-paths` to the
+  filter call.
+- GitHub read-only: no explicit switch — owner-only repo with no collaborators is effectively
+  read-only (visitors can clone/fork only); harden via Settings -> General -> Features ->
+  uncheck Issues/Wikis/Discussions. Forks remain possible (GitHub-wide) but grant no write
+  access to the original. The mirror push is `--mirror` (force-sync), so manual GitHub edits
+  would be overwritten — keep GitHub hands-off.
+
+**Next action:** user creates the empty GitHub repo `cto-mike/cto-open-strata-lmlink-bridge` ->
+run `tools\make_public_mirror.ps1 -GithubUrl <url>` (no `-DryRun`) -> confirm on GitHub ->
+one flip commit (README mirror line + CHANGELOG note + journal entry).
