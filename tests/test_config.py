@@ -60,6 +60,15 @@ def test_first_entry_wins():
     assert config.find_entry({"models": [a, b]}, "any.gguf") is a
 
 
+def test_load_config_tolerates_bom(tmp_path):
+    # Windows tools (e.g. PowerShell 5.1 Set-Content -Encoding utf8) write a BOM; a hand-edited
+    # bridge.json must still load.
+    p = tmp_path / "bridge.json"
+    p.write_bytes(b"\xef\xbb\xbf" + b'{"version": 1, "models": [{"name": "m"}]}')
+    CFG = config.load_config(str(p))
+    assert CFG["models"][0]["name"] == "m"
+
+
 def test_port_of():
     assert config.port_of({"url": "http://127.0.0.1:18500"}) == 18500
     assert config.port_of({"url": "http://127.0.0.1"}) == 80

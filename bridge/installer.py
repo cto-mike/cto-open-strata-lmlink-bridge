@@ -294,7 +294,7 @@ def start_command_win(cfg: Path, port: int) -> dict | None:
         return None
     cdir, py = cc
     return {"argv": [str(py), "-m", "serve.server", "--engine", "strata", "--config", str(cfg),
-                     "--host", "--port", str(port)],
+                     "--host", "127.0.0.1", "--port", str(port)],
             "cwd": str(cdir), "from": "built (Strata control component)"}
 
 

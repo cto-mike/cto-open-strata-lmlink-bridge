@@ -305,3 +305,16 @@ def test_load_guardrail_rows(tmp_path):
         {"modelLoadingGuardrails": {"mode": "custom", "customThresholdBytes": 1024}}))
     rows = {name: ok for ok, name, _ in installer.lmstudio_settings(home, models)}
     assert rows["load guardrail"] is False                   # model bigger than the limit: doctor warns
+
+
+def test_start_command_win_host_takes_a_value(tmp_path, monkeypatch):
+    # serve.server's --host takes a value ("--host 127.0.0.1", like the live app passes); a bare
+    # "--host" would make argparse eat "--port" and the launch would die before binding.
+    cc = tmp_path / "control-component"
+    monkeypatch.setattr(installer, "control_component", lambda: (cc, cc / "python" / "python.exe"))
+    cmd = installer.start_command_win(tmp_path / "strata-x.json", 18600)
+    argv = cmd["argv"]
+    i = argv.index("--host")
+    assert argv[i + 1] == "127.0.0.1"
+    assert argv[i + 2:i + 4] == ["--port", "18600"]
+    assert cmd["cwd"] == str(cc)

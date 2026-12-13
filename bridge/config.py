@@ -32,7 +32,7 @@ from urllib.parse import urlsplit
 
 
 def load_config(path):
-    with open(path, encoding="utf-8") as f:
+    with open(path, encoding="utf-8-sig") as f:  # utf-8-sig: tolerate a BOM from hand-edited configs
         CFG = json.load(f)
     for m in CFG.get("models", []):
         if not m.get("api_key") and m.get("api_key_env"):
