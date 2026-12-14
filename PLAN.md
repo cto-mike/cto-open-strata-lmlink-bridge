@@ -109,6 +109,12 @@ Exit: AC-8 demonstrated; zero disruption to the live session.
    prints the split-machine setup guide (`checklist`), and verifies what an address really serves (`probe`:
    /health + /v1/models). README "Two computers" section documents the topology. 4b proper still needs the
    second machine.
+   **Proposed incremental test (2026-12-14, mikeomni):** a *second Windows 11 host* joined to the LM Link
+   mesh running **only Bionic**, reaching the model served from the Mac (LM Studio + Strata). Context:
+   mikeomni's own Phase 0–4a tests were all single-host (Strata + LM Studio + Bionic on one Windows box);
+   the Phase 5 cross-host test ran Bionic on a separate Windows 11 laptop against the Mac. This test adds
+   multi-device mesh discovery without the bridge in the loop — full 4b still adds the bridge on a remote
+   host (steps 1–4 below).
 1. On the engine machine: enable LM Link **"Allow loading models on this machine"**; join the second device.
 2. From device 2: load the model via LM Studio/LM Link; chat; verify swap semantics (only when management is
    enabled on a non-protected machine).

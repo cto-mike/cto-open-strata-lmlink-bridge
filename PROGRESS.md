@@ -69,12 +69,18 @@
   two diagrams answering "does the Strata host need LM Studio/LM Link?" — no (headless OK), but
   some mesh machine must run LM Studio (it is the only LM Link endpoint; the bridge is an
   engine inside it, not a standalone service). Split-host and macOS single-host topologies drawn.
-- **Next action:** OQ-5/7/8 follow-ups; **Phase 4b** — the bridge's own remote-host topology
-  still needs a second machine (the Mac test proved Bionic↔LM Link cross-machine, but without
-  the bridge in the loop); **GitHub mirror** — redaction pipeline ready, waiting on the empty
-  GitHub repo; macOS perf notes (above) are candidates for a `docs/` guidance page. Known
-  caveat: LM Studio runtime selection may revert across restarts — re-select + doctor warns.
-- **Last updated:** 2026-12-14 07:34 (machine local time)
+- **GitHub repo created (2026-12-14):** `https://github.com/cto-mike/cto-open-strata-lmlink-bridge`
+  (empty). Identity map: mikeomni=cto-mike (covered); shrapnelrp→`cto-shrapnelrp` **placeholder**
+  in the mailmap (his GitHub account is being set up; retroactive attribution once it exists).
+- **Proposed next test (mikeomni, PLAN 4b):** Bionic on a **second Windows 11 host** joined to the
+  LM Link mesh, reaching the Mac-served model (multi-device mesh, no bridge). Clarification: the
+  Phase 5 cross-host test used a *separate* Windows 11 laptop for Bionic; mikeomni's own earlier
+  tests were single-host (Strata + LM Studio + Bionic on one box).
+- **Next action:** run the mirror for real (repo now exists); OQ-5/7/8 follow-ups; **Phase 4b** —
+  the bridge's own remote-host topology still needs a second machine; macOS perf notes (above) are
+  candidates for a `docs/` guidance page. Known caveat: LM Studio runtime selection may revert
+  across restarts — re-select + doctor warns.
+- **Last updated:** 2026-12-14 07:45 (machine local time)
 
 ## Phase status
 
@@ -783,6 +789,31 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-14 07:45 — Topology clarification, identity mapping, mirror unblocked
+
+**Clarification from mikeomni (recorded in MAC-FINDINGS §6 + README architecture caption):**
+the Phase 5 cross-host test ran Bionic on a **separate Windows 11 laptop**, which saw the
+model loaded from the Mac (LM Studio + Strata). mikeomni's own Phase 0–4a tests were all
+**single-host**: Strata + LM Studio + Bionic on one Windows 11 machine. MAC-FINDINGS §6's
+open item ("Bionic actually selecting the model over LM Link") is now closed with this
+distinction recorded.
+
+**Proposed new test (mikeomni, added to PLAN 4b):** run Bionic from a **second Windows 11
+host** joined to the LM Link mesh, reaching the Mac-served model — multi-device mesh
+discovery without the bridge in the loop. Full 4b still adds the bridge on a remote host.
+
+**GitHub mirror unblocked:** mikeomni created the empty repo
+`https://github.com/cto-mike/cto-open-strata-lmlink-bridge`. Identity mapping confirmed:
+Forgejo **mikeomni** = GitHub **cto-mike** (mailmap already covered his `[redacted-account]@[redacted-domain]`
+commit email); Forgejo **shrapnelrp** will request GitHub handle **cto-shrapnelrp** (account
+setup still in progress) — `tools/redact.mailmap` updated to map his `shrapnelrp@localhost`
+commits to `cto-shrapnelrp@users.noreply.github.com` as a **placeholder**; once the account
+exists with that noreply email, past commits attribute retroactively. README Collaborators
+now lists both GitHub handles.
+
+Next: run `tools\make_public_mirror.ps1` against the new repo (real push), then the flip
+commit (README mirror line + CHANGELOG). Result in the next journal entry.
 
 ### 2026-12-14 07:34 — README: architecture section (LM Link topology clarification)
 

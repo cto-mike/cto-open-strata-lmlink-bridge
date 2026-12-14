@@ -131,7 +131,9 @@ requirement is unchanged, the *mesh side* is always LM Studio.
 
 Here the Strata host and the mesh endpoint are deliberately the same machine, because what must
 be registered is *LM Studio's library* — see [`mac-platform/MAC-FINDINGS.md`](mac-platform/MAC-FINDINGS.md)
-finding 3 ("LM Link exposes LM Studio-indexed models only").
+finding 3 ("LM Link exposes LM Studio-indexed models only"). In the verification run Bionic ran on
+a **separate** Windows 11 laptop (mikeomni's own earlier tests were single-host: Strata + LM
+Studio + Bionic on one Windows machine).
 
 ## Two computers: Strata on one, LM Studio / Bionic on the other
 
@@ -189,8 +191,9 @@ powershell -ExecutionPolicy Bypass -File engine\build.ps1
 ## Collaborators
 
 - **mikeomni** — Windows: build, Windows engine (`engine/`), installer and tooling.
+  (GitHub: `cto-mike`.)
 - **shrapnelrp** — macOS: Phase 5 delivered — StrataBridge app, platform findings and
-  cross-host validation (`mac-platform/`).
+  cross-host validation (`mac-platform/`). (GitHub: `cto-shrapnelrp` — account pending.)
 
 ## License
 

@@ -88,8 +88,10 @@ Completeness signal: every finished Strata shard carries a sibling `.done` marke
 | App launch smoke test | ✅ process runs, menu renders |
 | State at handoff | **Bridge ON**, `selected=qwen4-35b-a3b`, 3 symlinks live |
 
-**Not yet verified (needs the Windows laptop):** Bionic actually selecting the model
-over LM Link. Everything on the Mac side is proven.
+**Closed 2026-12-14 (mikeomni):** Bionic selecting the model over LM Link — verified on a
+**separate** Windows 11 laptop: Bionic ran there and saw the model loaded from the Mac
+(LM Studio + Strata); Qwen4 35B UD-Q4_K_XL ran through LM Link (perf: prefer smaller
+quants on 24 GB — see §8 and PROGRESS.md). Everything on the Mac side was already proven.
 
 ## 7. Re-verification commands
 
