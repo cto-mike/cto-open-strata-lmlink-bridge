@@ -69,11 +69,13 @@
   two diagrams answering "does the Strata host need LM Studio/LM Link?" — no (headless OK), but
   some mesh machine must run LM Studio (it is the only LM Link endpoint; the bridge is an
   engine inside it, not a standalone service). Split-host and macOS single-host topologies drawn.
-- **GitHub mirror LIVE (2026-12-14):** `https://github.com/cto-mike/cto-open-strata-lmlink-bridge`
-  — public, read-only, redacted snapshot (41 commits + v0.1.0 tag), re-run after each flip.
-  Identity map: mikeomni=cto-mike (covered); shrapnelrp→`cto-shrapnelrp` **placeholder** in the
-  mailmap (retroactive attribution once his account exists). Pitfall: GitHub's new-repo preview
-  can create **SHA-256** repos — this mirror destination must stay SHA-1 (recreated once).
+- **GitHub mirror pushed (2026-12-14):** `https://github.com/cto-mike/cto-open-strata-lmlink-bridge`
+  — redacted snapshot (41 commits + v0.1.0 tag), verify clean; **kept private for now** until
+  shrapnelrp's GitHub account is set up — flip to public later (mikeomni decision 2026-12-14).
+  Forgejo remains the canonical repo. Identity map: mikeomni=cto-mike (covered); shrapnelrp→
+  `cto-shrapnelrp` **placeholder** in the mailmap (retroactive attribution once his account
+  exists). Pitfall: GitHub's new-repo preview can create **SHA-256** repos — the mirror
+  destination must stay SHA-1 (recreated once). Re-run the mirror after each flip.
 - **Proposed next test (mikeomni, PLAN 4b):** Bionic on a **second Windows 11 host** joined to the
   LM Link mesh, reaching the Mac-served model (multi-device mesh, no bridge). Clarification: the
   Phase 5 cross-host test used a *separate* Windows 11 laptop for Bionic; mikeomni's own earlier
@@ -82,7 +84,7 @@
   needs a second machine (proposed incremental test: Bionic on a second Windows 11 host, above);
   macOS perf notes are candidates for a `docs/` guidance page. Known caveat: LM Studio runtime
   selection may revert across restarts — re-select + doctor warns.
-- **Last updated:** 2026-12-14 07:59 (machine local time)
+- **Last updated:** 2026-12-14 08:27 (machine local time)
 
 ## Phase status
 
@@ -820,6 +822,13 @@ inside a clone, never in the canonical CWD.
 
 **Flip:** README carries the public-mirror note; CHANGELOG records the mirror; the mirror was
 re-run afterwards so the public copy carries the same note.
+
+**Visibility (mikeomni decision, 08:27):** the destination repo is kept **private** until
+shrapnelrp has a GitHub ID; Forgejo remains the main repository and the GitHub mirror is
+intended for public sharing later. Verified consistent with private: anonymous access to the
+repo page / raw / API 404s while authenticated git push works. The pushed content is already
+verified clean; flipping visibility needs no re-push (a mirror re-run at flip time refreshes
+the snapshot).
 
 ### 2026-12-14 07:45 — Topology clarification, identity mapping, mirror unblocked
 
