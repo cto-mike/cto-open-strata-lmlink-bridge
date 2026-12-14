@@ -685,12 +685,13 @@ PROGRESS.md matches `sk-[A-Za-z0-9]{8,}`. The one real finding: every commit's i
   for a different public identity). Syntax per gitmailmap: `Proper Name <proper@x> <commit@y>`.
 - `tools/make_public_mirror.ps1` — clones the committed state to temp, runs git-filter-repo
   (rules + messages + mailmap), EXCLUDES the mirror tooling itself from the copy (path-glob +
-  --invert-paths), then VERIFIES that `[redacted]|[redacted]|[redacted-account]|[redacted-domain]` appears nowhere in
-  content, messages or identities — and only then `git push github --mirror` (or stops with
+  --invert-paths), then VERIFIES that none of the four private tokens (host, account, domain —
+  exact rules in `tools/redact.rules`) appear anywhere in content, messages or identities — and
+  only then `git push github --mirror` (or stops with
   `-DryRun`). Idempotent: every run re-clones and re-redacts. git-filter-repo 2.47.0 installed
   in `.venv` via uv (`uv pip install git-filter-repo --python .venv\Scripts\python.exe`).
 
-**Dry-run result (01:28):** clean — no `[redacted]`/`[redacted]`/`[redacted-account]`/`[redacted-domain]` anywhere in
+**Dry-run result (01:28):** clean — no private host/account/domain token anywhere in
 the rewritten history (content, messages, identities); all authors show as
 `cto-mike <cto-mike@users.noreply.github.com>`; PROGRESS/CHANGELOG/brief URLs render as
 `[private-repo-url]`. (Two earlier iterations fixed: mailmap syntax per the gitmailmap spec,
