@@ -69,18 +69,20 @@
   two diagrams answering "does the Strata host need LM Studio/LM Link?" — no (headless OK), but
   some mesh machine must run LM Studio (it is the only LM Link endpoint; the bridge is an
   engine inside it, not a standalone service). Split-host and macOS single-host topologies drawn.
-- **GitHub repo created (2026-12-14):** `https://github.com/cto-mike/cto-open-strata-lmlink-bridge`
-  (empty). Identity map: mikeomni=cto-mike (covered); shrapnelrp→`cto-shrapnelrp` **placeholder**
-  in the mailmap (his GitHub account is being set up; retroactive attribution once it exists).
+- **GitHub mirror LIVE (2026-12-14):** `https://github.com/cto-mike/cto-open-strata-lmlink-bridge`
+  — public, read-only, redacted snapshot (41 commits + v0.1.0 tag), re-run after each flip.
+  Identity map: mikeomni=cto-mike (covered); shrapnelrp→`cto-shrapnelrp` **placeholder** in the
+  mailmap (retroactive attribution once his account exists). Pitfall: GitHub's new-repo preview
+  can create **SHA-256** repos — this mirror destination must stay SHA-1 (recreated once).
 - **Proposed next test (mikeomni, PLAN 4b):** Bionic on a **second Windows 11 host** joined to the
   LM Link mesh, reaching the Mac-served model (multi-device mesh, no bridge). Clarification: the
   Phase 5 cross-host test used a *separate* Windows 11 laptop for Bionic; mikeomni's own earlier
   tests were single-host (Strata + LM Studio + Bionic on one box).
-- **Next action:** run the mirror for real (repo now exists); OQ-5/7/8 follow-ups; **Phase 4b** —
-  the bridge's own remote-host topology still needs a second machine; macOS perf notes (above) are
-  candidates for a `docs/` guidance page. Known caveat: LM Studio runtime selection may revert
-  across restarts — re-select + doctor warns.
-- **Last updated:** 2026-12-14 07:45 (machine local time)
+- **Next action:** OQ-5/7/8 follow-ups; **Phase 4b** — the bridge's own remote-host topology still
+  needs a second machine (proposed incremental test: Bionic on a second Windows 11 host, above);
+  macOS perf notes are candidates for a `docs/` guidance page. Known caveat: LM Studio runtime
+  selection may revert across restarts — re-select + doctor warns.
+- **Last updated:** 2026-12-14 07:59 (machine local time)
 
 ## Phase status
 
@@ -789,6 +791,35 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-14 07:59 — Public mirror pushed; local history incident + recovery
+
+**Mirror live:** `tools\make_public_mirror.ps1` ran for real against
+`https://github.com/cto-mike/cto-open-strata-lmlink-bridge` — 41 commits + tag v0.1.0 pushed,
+verify clean (no private fragments in content, messages or identities). One detour: the first
+push attempt failed with "the receiving end does not support this repository's hash algorithm" —
+the fresh GitHub repo had been created as **SHA-256** (GitHub's new-repo public preview,
+2026-12-03) while this repo is SHA-1; git refuses the push at negotiation. Fixed by recreating
+the empty GitHub repo as SHA-1; no script or history changes needed.
+
+**Incident (recovered; no permanent loss):** while probing the hash mismatch, a probe command
+mistakenly ran `git-filter-repo --force` **in the canonical repo's working directory** instead
+of a throwaway clone — filter-repo rewrote local history in place (content redacted, identities
+remapped, `tools/redact.*` paths stripped, reflogs expired, gc pruned, origin remote removed).
+Detected via the changed HEAD hash. Forgejo (untouched, at `772b511`) still held all earlier
+history; the one local-only commit (`f96bef9`) was lost from the object store, but its exact
+diff survived in the dangling rewritten objects (`0c638f1..7e13a99`).
+
+**Recovery + proof:** the lost diff was re-applied with private tokens restored and proven
+byte-exact — re-running the redaction rules over the reconstructed files reproduces the
+rewritten tree bit-for-bit (4/4 MATCH: PLAN, PROGRESS, README, MAC-FINDINGS). The
+`tools/redact.mailmap` cto-shrapnelrp comment block was reconstructed from the 07:45 journal
+record (the mapping line itself was recorded verbatim there). Re-applied as `25e095a` and
+pushed to Forgejo; `.git/filter-repo` scratch removed. **Lesson:** filter-repo probes must run
+inside a clone, never in the canonical CWD.
+
+**Flip:** README carries the public-mirror note; CHANGELOG records the mirror; the mirror was
+re-run afterwards so the public copy carries the same note.
 
 ### 2026-12-14 07:45 — Topology clarification, identity mapping, mirror unblocked
 

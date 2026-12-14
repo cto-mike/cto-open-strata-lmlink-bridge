@@ -38,6 +38,10 @@ Work after the v0.1.0 tag (2026-12-12).
   (split-host bridge path; macOS single-host registration path) and the topology answer: the
   Strata host needs no LM Studio/LM Link, but some mesh machine must run LM Studio — it is the
   only LM Link endpoint, and the bridge is an engine inside it, not a standalone service.
+- Public GitHub mirror live (2026-12-14): redacted snapshot pushed to
+  `https://github.com/cto-mike/cto-open-strata-lmlink-bridge` (41 commits + v0.1.0 tag; content,
+  commit messages and author identities scrubbed by `tools/make_public_mirror.ps1`, verified
+  clean). Canonical development stays on Forgejo; README carries the mirror note.
 
 ### Changed
 

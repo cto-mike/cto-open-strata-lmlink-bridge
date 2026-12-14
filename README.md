@@ -14,6 +14,10 @@ Full design: [`SPEC.md`](SPEC.md) · build plan: [`PLAN.md`](PLAN.md) · build j
 
 *Designed for CTO, 2026. In memory of J.J., N.O. and other absent friends.*
 
+> **Public read-only mirror:** <https://github.com/cto-mike/cto-open-strata-lmlink-bridge> —
+> development happens in a private Forgejo; the mirror is a redacted snapshot (private hosts
+> and identities replaced) refreshed periodically.
+
 ## Status
 
 Windows engine path: Phases 0–4a complete — cross-platform core, installer, compiled engine
