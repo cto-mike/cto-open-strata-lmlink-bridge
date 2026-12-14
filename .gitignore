@@ -11,3 +11,7 @@ __pycache__/
 *.pyc
 .venv/
 .managed/
+
+# Mac platform subproject: ship the prebuilt macOS .app/.dmg alongside source
+# (mirrors the "commit the built binary" decision for engine/strata-bridge.exe).
+!mac-platform/strata-bridge/dist/
