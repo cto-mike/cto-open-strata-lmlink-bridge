@@ -118,16 +118,24 @@ Exit: AC-8 demonstrated; zero disruption to the live session.
 
 Exit: AC-2 and AC-3 demonstrated and logged on real hardware.
 
-## Phase 5 — macOS port (deferred, 1 day)
+## Phase 5 — macOS (COMPLETE 2026-12-14, delivered differently than briefed)
 
-- Same shim, macOS branch: psutil everywhere, `fcntl` lock, real signals, `run-*.sh` or app CLI for Strata,
-  Mach-O `llama-server` fallback. Test on any Apple Silicon machine with Strata + LM Studio.
-- **Kickoff brief shipped (2026-12-13):** `docs/PHASE5-BRIEF.md` — scope, safety rules (FR-10/NFR-7),
-  conventions, exit criteria, first steps, and a paste-in prompt for the tester's local agent.
-  Tester: **shrapnelrp** (repo collaborator, added pre-transfer); work lands on branch `phase5-macos`
-  via PR.
+- Original plan: same shim, macOS branch (psutil, `fcntl` lock, real signals, Mach-O
+  `llama-server` fallback). Kickoff brief: `docs/PHASE5-BRIEF.md`; tester **shrapnelrp**.
+- **Delivered instead (commit `e1fd542`, `mac-platform/`):** *StrataBridge* — a symlink-
+  registration app that links Strata's split GGUFs + mmproj into LM Studio's library so LM
+  Studio's own engine serves them and LM Link exposes them to Bionic. Zero-copy,
+  zero-resident-process, no Xcode toolchain needed (osacompile/codesign/hdiutil). The
+  engine-protocol port became unnecessary: LM Link only exposes LM Studio-indexed models, so
+  a second inference path would add cost without benefit. See `mac-platform/MAC-FINDINGS.md`
+  and `mac-platform/strata-bridge/HANDOFF.md`.
+- **Cross-host verified (2026-12-13/14):** Windows 11 PC (Bionic) → Wi-Fi → MacBook Air M3
+  24 GB (LM Studio + Strata) — Qwen4 35B UD-Q4_K_XL ran through LM Link. Perf note: Q4_K_XL
+  is marginal on 24 GB (intermittent ~15 tok/s, swap-sensitive); IQ3_XXS reached ~22 tok/s;
+  prefer Q3_K_M / IQ4_XS / IQ3_XXS-class quants on this hardware.
 
-Exit: AC-1/AC-5 on macOS.
+Exit: met by the delivered approach — Strata models usable from Bionic over LM Link on macOS,
+verified end-to-end on real hardware.
 
 ## Backlog / stretch
 
@@ -158,4 +166,5 @@ Exit: AC-1/AC-5 on macOS.
 
 SPEC §8 AC-1…AC-6 and AC-8…AC-10 green on Windows (AC-11 tracked separately until a second host exists), docs
 (README quick-start mirroring upstream's) written, packaged release zip produced, repo pushed, and
-`docs/VALIDATION.md` signed off. macOS (AC-7) scheduled separately.
+`docs/VALIDATION.md` signed off. macOS (AC-7): delivered 2026-12-14 via `mac-platform/`
+StrataBridge and verified cross-host (see Phase 5 above).

@@ -16,6 +16,13 @@ Work after the v0.1.0 tag (2026-12-12).
 
 ### Added
 
+- `mac-platform/` (Phase 5, shrapnelrp) — **StrataBridge** for macOS: a bash engine
+  (`engine.sh`: scan/list/status/enable/disable/select/uninstall) plus an osascript menu app
+  that symlink Strata's split GGUF shards + vision projector into LM Studio's library, so LM
+  Studio's own engine serves them and LM Link exposes them to Bionic. Zero copying,
+  zero-resident-process; Strata-internal artifacts blocklisted; prebuilt `.app`/`.dmg` in
+  `dist/`. Plus `MAC-FINDINGS.md` (platform record) and the original design spec / build
+  handoff under `docs/` and `strata-bridge/`.
 - `config` helper (`bridge/configtool.py`; root wrappers `config.py` / `config.ps1`, shipped in
   the release zip): `validate`, `show`, `add-model`, `remove-model`, `checklist`, `probe` over
   every project JSON, each file labelled **[SERVER]** (Strata machine) or **[CLIENT]** (LM
@@ -46,9 +53,16 @@ Work after the v0.1.0 tag (2026-12-12).
   live protected server (pid 11872, port 18500) was never stopped, restarted or swapped.
 - OQ-9: full Windows lifecycle proven live on a spare Strata instance — managed start, hard-kill
   orphan reuse, alias swap, protected-port refusal (refusal fires before any stop).
+- Phase 5 cross-host: Windows 11 PC (Bionic) → Wi-Fi → MacBook Air M3 24 GB (LM Studio +
+  Strata) — Qwen4 35B UD-Q4_K_XL ran through LM Link via StrataBridge. Mac-side enable/
+  disable/uninstall cycles previously verified with Strata's originals untouched.
 
 ### Notes
 
+- macOS performance on 24 GB unified memory: Q4_K_XL (37 GB) is marginal — intermittent
+  ~15 tok/s and swap-sensitive (a second resident copy in Strata caused a multi-minute stall);
+  IQ3_XXS reached ~22 tok/s. Prefer Q3_K_M / IQ4_XS / IQ3_XXS-class quants on such machines,
+  and don't run the same model in Strata and Bionic at once.
 - Forgejo repo transferred from `[redacted-account]` to `mikeomni`. Canonical URL:
   [private-repo-url]
   (the old `[redacted-account]` URL returns a 301 that git does not follow — use the new URL).

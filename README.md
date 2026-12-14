@@ -9,16 +9,23 @@ GUFO, Halogen, remote LM Link peers — declared as a profile in `bridge.json`).
 models fall through to the real llama-server, so ordinary models keep working.
 
 Full design: [`SPEC.md`](SPEC.md) · build plan: [`PLAN.md`](PLAN.md) · build journal:
-[`PROGRESS.md`](PROGRESS.md) · release history: [`CHANGELOG.md`](CHANGELOG.md).
+[`PROGRESS.md`](PROGRESS.md) · release history: [`CHANGELOG.md`](CHANGELOG.md) · macOS platform:
+[`mac-platform/README.md`](mac-platform/README.md).
 
 *Designed for CTO, 2026. In memory of J.J., N.O. and other absent friends.*
 
 ## Status
 
-Phase 2 complete: cross-platform core + installer + the compiled Windows engine
-(`engine/strata-bridge.exe`, C# — no Python needed at runtime for the engine itself) are built and
-verified on a real machine (install → status → doctor → uninstall round-trip, plus a fresh-copy-of-
-the-release-zip dry run). Phase 3+ adds Strata integration polish and remote-host validation.
+Windows engine path: Phases 0–4a complete — cross-platform core, installer, compiled engine
+(`engine/strata-bridge.exe`, C#), Strata integration polish, and same-machine protected
+dry-run, all verified on real hardware; released as v0.1.0. The split-host config tooling
+(`config.ps1`, labelled SERVER vs CLIENT) is in; Phase 4b (the bridge's own remote-host
+topology) awaits a second machine.
+
+macOS path: **Phase 5 delivered** — [`mac-platform/`](mac-platform/README.md) ships *StrataBridge*,
+a symlink-registration app that makes Strata-installed models visible to LM Studio (and thus to
+Bionic over LM Link) with zero copying and zero resident processes. Verified end-to-end:
+Windows 11 (Bionic) → Wi-Fi → MacBook Air M3 24 GB ran Qwen4 35B UD-Q4_K_XL through LM Link.
 
 ## Quick start (Windows)
 
@@ -94,6 +101,18 @@ what LM Studio / Bionic shows. Note `127.0.0.1` always means "the machine you ar
 host needs the server's real address (and its run config must listen on `0.0.0.0`, with a firewall
 rule for the port).
 
+## Quick start (macOS)
+
+On a Mac, Strata models are registered into LM Studio with *StrataBridge* (symlinks — no copying,
+no extra process), and Bionic on another machine reaches them over LM Link:
+
+```bash
+open mac-platform/strata-bridge/dist/StrataBridge.dmg   # drag to Applications, launch, Enable
+```
+
+Findings, constraints and performance notes for Apple Silicon (RAM is the real budget on 24 GB
+machines — prefer smaller quants): [`mac-platform/MAC-FINDINGS.md`](mac-platform/MAC-FINDINGS.md).
+
 ## Quick start (Linux)
 
 ```sh
@@ -113,7 +132,8 @@ powershell -ExecutionPolicy Bypass -File engine\build.ps1
 ## Collaborators
 
 - **mikeomni** — Windows: build, Windows engine (`engine/`), installer and tooling.
-- **shrapnelrp** — macOS: port and validation (Phase 5).
+- **shrapnelrp** — macOS: Phase 5 delivered — StrataBridge app, platform findings and
+  cross-host validation (`mac-platform/`).
 
 ## License
 

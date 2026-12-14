@@ -30,11 +30,9 @@
   project JSON, each file labelled **[SERVER]** (Strata machine) vs **[CLIENT]** (LM Studio/Bionic machine);
   `checklist` is the split-machine setup guide, `probe` verifies which model an address really serves.
   README gained a "Two computers" section. **73 tests green.** Details in the journal below.
-- **Next action:** OQ-5/7/8 follow-ups, then **Phase 4b** (real remote host, when a second machine is
-  available — prep tooling now done) and Phase 5 (macOS, deferred). Known caveat: LM Studio runtime
-  selection may revert across restarts — re-select + doctor warns. Phase 3 exit note: "unload stops Strata"
-  on Windows is deferred to stale-managed reaping at next start (no POSIX signals there; see shim
-  docstring) — by design; OQ-9 proved the reuse-on-next-start path live.
+- **Phase 3 exit note:** "unload stops Strata" on Windows is deferred to stale-managed reaping at
+  next start (no POSIX signals there; see shim docstring) — by design; OQ-9 proved the
+  reuse-on-next-start path live.
 - **Spike artifacts kept** at `~\.lmstudio\extensions\backends\strata-spike-win-x86_64-0.0.1\` (not selected;
   delete or reuse as Phase 1 reference). C# engine source `spike-engine.cs` compiles with the built-in
   `C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`.
@@ -52,7 +50,27 @@
   identities all redacted; mirror tooling excluded from the copy. Waiting on the user to create
   the empty GitHub repo `cto-mike/cto-open-strata-lmlink-bridge`; then run
   `tools\make_public_mirror.ps1 -GithubUrl <url>` (details: journal 2026-12-13 01:28).
-- **Last updated:** 2026-12-13 01:28 (machine local time)
+- **Phase 5 DELIVERED (2026-12-14):** shrapnelrp pushed `e1fd542` — the macOS side landed as
+  `mac-platform/`: **StrataBridge**, a symlink-registration app (`engine.sh` + osascript menu,
+  prebuilt .app/.dmg in `dist/`) that links Strata's split GGUFs + mmproj into LM Studio's
+  library so Bionic reaches them over LM Link — zero-copy, zero-resident-process. Verified on
+  the Mac (enable/disable cycles, Strata originals untouched, internal artifacts blocklisted),
+  then **cross-host end-to-end**: Windows 11 PC (Bionic) → Wi-Fi → MacBook Air M3 24 GB
+  (LM Studio + Strata) ran **Qwen4 35B UD-Q4_K_XL through LM Link**. Approach diverged from
+  the Phase 5 brief: no engine-protocol port needed — LM Link only exposes LM Studio-indexed
+  models, so LM Studio's own engine serves ("register, don't re-serve"). Full detail:
+  `mac-platform/MAC-FINDINGS.md` + journal entry below.
+- **macOS perf status (24 GB M3):** Q4_K_XL (37 GB) is marginal on 24 GB unified — intermittent
+  ~15 tok/s, and a several-minute stall at 12% while a second Strata chat kept the model
+  resident (21.7/24 GB RAM used, experts partly over VRAM → swap). IQ3_XXS loads and hits
+  ~22 tok/s. Smaller quants advised for this box: Q3_K_M / IQ4_XS / IQ3_XXS. Do not run the
+  same model in Strata and Bionic simultaneously (roughly double the memory pressure).
+- **Next action:** OQ-5/7/8 follow-ups; **Phase 4b** — the bridge's own remote-host topology
+  still needs a second machine (the Mac test proved Bionic↔LM Link cross-machine, but without
+  the bridge in the loop); **GitHub mirror** — redaction pipeline ready, waiting on the empty
+  GitHub repo; macOS perf notes (above) are candidates for a `docs/` guidance page. Known
+  caveat: LM Studio runtime selection may revert across restarts — re-select + doctor warns.
+- **Last updated:** 2026-12-14 07:28 (machine local time)
 
 ## Phase status
 
@@ -73,8 +91,10 @@
 - [x] **Phase 3** — Strata integration polish (DONE 2026-12-12: patcher integrated + upstream state; no
       Windows update path to port; wait/lock/log-rotation tunings; 54 tests green)
 - [x] **Phase 4a** — Same-machine pretend-remote dry-run (protected mode) — DONE 2026-12-12, AC-8 proven
-- [ ] **Phase 4b** — Real remote-host validation (when second machine available)
-- [ ] **Phase 5** — macOS port (deferred)
+- [ ] **Phase 4b** — Real remote-host validation (when second machine available; note: the
+      2026-12-14 Mac test proved Bionic↔LM Link cross-machine, but without the bridge in the loop)
+- [x] **Phase 5** — macOS delivered as `mac-platform/` StrataBridge (symlink registration, not
+      an engine port) — cross-host verified 2026-12-14 (see journal)
 
 ## Phase 0 findings (2026-12-12)
 
@@ -693,3 +713,68 @@ and the script's own pattern-strings no longer leaking because the tooling is ex
 **Next action:** user creates the empty GitHub repo `cto-mike/cto-open-strata-lmlink-bridge` ->
 run `tools\make_public_mirror.ps1 -GithubUrl <url>` (no `-DryRun`) -> confirm on GitHub ->
 one flip commit (README mirror line + CHANGELOG note + journal entry).
+
+### 2026-12-14 07:28 — Phase 5 review: shrapnelrp's mac-platform/ delivery + cross-host verification
+
+Pulled `e1fd542` ("mac-platform: add StrataBridge app, bridge spec, and compiled Mac
+findings") — pushed straight to main by shrapnelrp (author `shrapnelrp <shrapnelrp@localhost>`),
+19 files, +1539 lines, no conflicts. **73 tests still green** (the subtree is shell/AppleScript,
+not Python).
+
+**What landed** (self-contained `mac-platform/` subtree):
+
+- `strata-bridge/` — **StrataBridge**: bash engine (`engine.sh`: scan/list/status/enable/
+  disable/select/uninstall) + osascript menu app + `build.sh`; prebuilt `.app`/`.dmg` in
+  `dist/` (new `.gitignore` exception, mirroring the engine-exe binary policy). Symlinks
+  Strata's split GGUF shards + `mmproj` into `~/.lmstudio/models/strata-bridge/<family>/`;
+  Strata-internal artifacts (`trunk40.gguf`, `.strata`, expert profiles, runtime dirs) are
+  blocklisted; eligibility = complete shard set + `.done` markers + GGUF magic.
+- `MAC-FINDINGS.md` — the compiled platform record: M3/24 GB, macOS 26.7.3, Strata 0.2.29,
+  LM Studio 0.4.31+1 (survived a mid-project auto-update), key paths, file classification of
+  the 73 GB qwen4-35b-a3b folder, verified enable/disable/uninstall results, constraints,
+  lessons learned.
+- `docs/strata-lmstudio-bridge-spec.md` + `strata-bridge/HANDOFF.md` — original design spec
+  and the full build handoff (phased workflow, toolchain pivot, instructions).
+
+**Architecture note — divergence from the Phase 5 brief, and why it is fine:** the brief
+(`docs/PHASE5-BRIEF.md`) envisioned porting the engine-protocol bridge (C# engine, shim,
+signals) to macOS. The delivered solution instead *registers* Strata's files into LM Studio's
+library and lets **LM Studio's own engine** serve — because LM Link only exposes
+LM Studio-indexed models, the bridge would add a second inference path for nothing. Result:
+zero-copy, zero-resident-process (applet runs nothing until the menu opens), no toolchain
+needed (osacompile/codesign/hdiutil only). The engine-protocol port is no longer required for
+this use case; keep it as an optional backlog item only if a future need appears (e.g. Strata
+serving on a *different* Mac than LM Studio — that would be a Phase 4b-style topology).
+
+**Cross-host verification (user-reported, 2026-12-13/14 session):** Windows 11 PC running
+**Bionic** → Wi-Fi → **MacBook Air M3 24 GB** with LM Studio + Strata: **Qwen4 35B
+UD-Q4_K_XL ran through LM Link.** This closes the one item MAC-FINDINGS §6 had left open
+("Bionic actually selecting the model over LM Link" — needs the Windows laptop).
+
+**Performance observations (same session, for the record):**
+
+- First attempt felt slow: a request sat at ~12% processing for several minutes. Cause
+  identified live: the *previous* Bionic chat (app-creation task) was still active, so the
+  model was also resident in Strata — 21.7/24 GB RAM used, experts a little over half of
+  VRAM, swapping. Nothing in the red on the Mac's monitors.
+- Q4_K_XL on 24 GB: moments of ~15 tok/s but not consistent — the model simply does not fit
+  comfortably; mmap/swap-backed behavior expected (MAC-FINDINGS §8 already flagged RAM as the
+  real budget).
+- IQ3_XXS downloaded and loaded successfully: **up to ~22 tok/s** observed.
+- Guidance for this hardware: prefer smaller quants (Q3_K_M / IQ4_XS / IQ3_XXS class); never
+  run the same model in Strata and Bionic simultaneously; close stale chats before a heavy
+  request.
+
+**Hygiene checks on the new commit:** no private strings (Forgejo URL/host/account/domain)
+anywhere in `mac-platform/` — tree scan clean; shrapnelrp used a throwaway askpass for the
+push (lesson #6 in MAC-FINDINGS). New identity `shrapnelrp <shrapnelrp@localhost>` noted —
+added to `tools/redact.mailmap` (-> GitHub noreply form) so the public mirror stays uniform.
+
+**Docs organized (this commit):** README Status rewritten to current state + macOS quick-start
+pointer; PLAN.md Phase 5 marked complete with the delivered approach; CHANGELOG [Unreleased]
+gained the mac-platform entry + cross-host verification + perf notes; PROGRESS Resume-here
+updated (above).
+
+**Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
+bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
+turning the perf observations above into model-choice guidance for small-RAM Macs.
