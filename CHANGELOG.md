@@ -34,6 +34,10 @@ Work after the v0.1.0 tag (2026-12-12).
 - This changelog; dedication in the package docstring, README, SPEC and engine source.
 - README: `## Collaborators` (mikeomni — Windows; shrapnelrp — macOS) and `## Disclaimers`
   (MIT-consistent: no warranty, no liability, no trademark rights, no explicit patent grant).
+- README: `## Architecture: where each piece lives` — ASCII diagrams of both topologies
+  (split-host bridge path; macOS single-host registration path) and the topology answer: the
+  Strata host needs no LM Studio/LM Link, but some mesh machine must run LM Studio — it is the
+  only LM Link endpoint, and the bridge is an engine inside it, not a standalone service.
 
 ### Changed
 

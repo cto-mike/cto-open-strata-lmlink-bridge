@@ -65,12 +65,16 @@
   resident (21.7/24 GB RAM used, experts partly over VRAM → swap). IQ3_XXS loads and hits
   ~22 tok/s. Smaller quants advised for this box: Q3_K_M / IQ4_XS / IQ3_XXS. Do not run the
   same model in Strata and Bionic simultaneously (roughly double the memory pressure).
+- **README architecture section (2026-12-14):** new "Architecture: where each piece lives" with
+  two diagrams answering "does the Strata host need LM Studio/LM Link?" — no (headless OK), but
+  some mesh machine must run LM Studio (it is the only LM Link endpoint; the bridge is an
+  engine inside it, not a standalone service). Split-host and macOS single-host topologies drawn.
 - **Next action:** OQ-5/7/8 follow-ups; **Phase 4b** — the bridge's own remote-host topology
   still needs a second machine (the Mac test proved Bionic↔LM Link cross-machine, but without
   the bridge in the loop); **GitHub mirror** — redaction pipeline ready, waiting on the empty
   GitHub repo; macOS perf notes (above) are candidates for a `docs/` guidance page. Known
   caveat: LM Studio runtime selection may revert across restarts — re-select + doctor warns.
-- **Last updated:** 2026-12-14 07:28 (machine local time)
+- **Last updated:** 2026-12-14 07:34 (machine local time)
 
 ## Phase status
 
@@ -779,3 +783,26 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-14 07:34 — README: architecture section (LM Link topology clarification)
+
+Mike asked for a clarification in the docs: does the Strata host need LM Studio + LM Link to
+inherit the LM Link connection, or can LM Link work with just the bridge + Strata? Answer
+recorded in a new README section **"Architecture: where each piece lives"** (before "Two
+computers"), with two ASCII diagrams:
+
+- **The two rules:** (1) LM Link is not a standalone service — it ships inside LM Studio and
+  only exposes LM Studio-indexed models (MAC-FINDINGS finding 3); (2) the bridge is an LM
+  Studio *engine* with no independent network presence — it cannot join the mesh itself.
+- **Consequence:** the Strata host needs no LM Studio/LM Link (pure server, headless OK); but
+  *some* mesh machine must run LM Studio (joined, "allow loading models" on) — "bridge +
+  Strata" with no LM Studio anywhere cannot reach Bionic.
+- **Diagram 1 (split hosts):** SERVER = Strata on 0.0.0.0:<port> → HTTP → CLIENT = LM Studio
+  hosting the strata-bridge engine → LM Link mesh → Bionic on any device. Same-host variant
+  noted (bridge at 127.0.0.1; mesh side is still LM Studio).
+- **Diagram 2 (macOS single host):** Strata + StrataBridge symlinks + LM Studio's own engine on
+  one Mac → LM Link → Bionic (verified topology: the Windows 11 PC).
+- Diagram borders/connector columns verified programmatically (┬/│/┴ aligned; box widths
+  constant).
+
+No code/test changes. Commit + push.

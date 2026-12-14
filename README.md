@@ -76,6 +76,63 @@ which writes:
 `match_all: true` catches every model that is not otherwise listed — handy for pointing LM Studio
 at any OpenAI-compatible server (the engine synthesizes `/props` for upstreams that lack one).
 
+## Architecture: where each piece lives
+
+Two rules decide every topology:
+
+1. **LM Link is not a standalone service.** It ships inside LM Studio (Bionic joins the same
+   encrypted mesh) and it only exposes models that *LM Studio indexes*. There is no LM Link
+   endpoint that the bridge or Strata can attach to directly.
+2. **The bridge is an LM Studio engine (runtime).** It lives inside LM Studio, answers LM
+   Studio's engine protocol, and forwards to an upstream — it has no independent network
+   presence and cannot join the mesh on its own.
+
+Consequence: **the Strata host does not need LM Studio or LM Link** — it can be a pure server.
+But **some machine in the mesh must run LM Studio** (joined, with "Allow loading models on this
+machine" enabled) for Bionic to see anything. "Bridge + Strata" with no LM Studio anywhere cannot
+reach Bionic — there would be no mesh endpoint.
+
+### Split hosts — bridge inside LM Studio on the client side (Windows / Linux)
+
+```
+        SERVER machine (Strata host)                CLIENT machine (joins the LM Link mesh)
+    ┌──────────────────────────────────┐         ┌────────────────────────────────────────────┐
+    │ Strata server                    │  HTTP   │ LM Studio  (LM Link enabled,               │
+    │  └─ model loaded & served        │◄────────│    "allow loading models" on)              │
+    │     listens on 0.0.0.0:<port>    │forwarded│  └─ strata-bridge engine (a runtime):      │
+    │ (no LM Studio needed here)       │         │      answers LM Studio's engine protocol,  │
+    └──────────────────────────────────┘         │      forwards to the Strata address        │
+                                                 └────────────────────┬───────────────────────┘
+                                                              LM Link │ mesh (E2E-encrypted)
+                                               ┌──────────────────────┴─────────────────────┐
+                                               │ Bionic — on any mesh device (the model     │
+                                               │ looks like any other local remote model)   │
+                                               └────────────────────────────────────────────┘
+```
+
+Same-host variant: put both boxes on one machine and point the bridge at `127.0.0.1` — the
+requirement is unchanged, the *mesh side* is always LM Studio.
+
+### Single host — macOS registration path (StrataBridge: register, don't re-serve)
+
+```
+        one Mac (all three pieces on the same host)
+    ┌────────────────────────────────────────────────────────────────┐
+    │ Strata installs the split GGUFs                                │
+    │   → StrataBridge symlinks them into LM Studio's library        │
+    │   → LM Studio's own engine serves the model (no forwarding,    │
+    │     no extra process — LM Studio IS the mesh endpoint)         │
+    └───────────────────────────────────┬────────────────────────────┘
+                                 LM Link mesh
+    ┌───────────────────────────────────┴────────────────────────────┐
+    │ Bionic on any mesh device (verified: the Windows 11 PC)        │
+    └────────────────────────────────────────────────────────────────┘
+```
+
+Here the Strata host and the mesh endpoint are deliberately the same machine, because what must
+be registered is *LM Studio's library* — see [`mac-platform/MAC-FINDINGS.md`](mac-platform/MAC-FINDINGS.md)
+finding 3 ("LM Link exposes LM Studio-indexed models only").
+
 ## Two computers: Strata on one, LM Studio / Bionic on the other
 
 The model **server** (Strata) and the **client** (LM Studio / LM Link / Bionic) are often separate
