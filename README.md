@@ -1,7 +1,7 @@
 # cto-open-strata-lmlink-bridge
 
 Bridge **Strata**-served models into **LM Studio / LM Link / Bionic** as engine-protocol runtimes —
-on Windows, macOS and Linux.
+on Windows and macOS.
 
 A hand-built engine program answers LM Studio's engine protocol (`/health`, `/props`,
 `/v1/chat/completions`) and forwards to a Strata server (or any OpenAI-compatible upstream —
@@ -97,7 +97,7 @@ But **some machine in the mesh must run LM Studio** (joined, with "Allow loading
 machine" enabled) for Bionic to see anything. "Bridge + Strata" with no LM Studio anywhere cannot
 reach Bionic — there would be no mesh endpoint.
 
-### Split hosts — bridge inside LM Studio on the client side (Windows / Linux)
+### Split hosts — bridge inside LM Studio on the client side (Windows)
 
 ```
         SERVER machine (Strata host)                CLIENT machine (joins the LM Link mesh)
@@ -176,13 +176,6 @@ open mac-platform/strata-bridge/dist/StrataBridge.dmg   # drag to Applications, 
 
 Findings, constraints and performance notes for Apple Silicon (RAM is the real budget on 24 GB
 machines — prefer smaller quants): [`mac-platform/MAC-FINDINGS.md`](mac-platform/MAC-FINDINGS.md).
-
-## Quick start (Linux)
-
-```sh
-uv sync
-python install.py        # same flags as Windows
-```
 
 ## Rebuilding the Windows engine
 
