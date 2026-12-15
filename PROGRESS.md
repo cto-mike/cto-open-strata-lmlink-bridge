@@ -100,7 +100,7 @@
   needs a second machine (proposed incremental test: Bionic on a second Windows 11 host, above);
   macOS perf notes are candidates for a `docs/` guidance page. Known caveat: LM Studio runtime
   selection may revert across restarts — re-select + doctor warns.
-- **Last updated:** 2026-12-15 10:17 EST (GMT-5, machine local time)
+- **Last updated:** 2026-12-15 10:27 EST (GMT-5, machine local time)
 
 ## Phase status
 
@@ -809,6 +809,19 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-15 10:27 EST (GMT-5) - README: Linux removed from platform claims; mirror contributor attribution verified
+
+- README opening now reads "on Windows and macOS" (was "Windows, macOS and Linux"); the
+  split-host section heading now says "(Windows)"; the "Quick start (Linux)" section was
+  removed. mikeomni: this project ships Windows + macOS only - Linux is a different project
+  (a pointer line can be added to the README if a name/link is provided).
+- cto-shrapnelrp contributor question: GitHub attribution is **already correct** on the
+  mirror - API /contributors shows cto-mike 42 + cto-shrapnelrp 2, and the Phase 2 commit
+  (mirror `bacbcad`) resolves to login=cto-shrapnelrp. Likely reasons it appeared missing:
+  his Phase 2 commit only reached the mirror this morning (rebase) and the mailmap noreply
+  mapping for his newer email was only extended today - earlier checks predate that; the
+  Insights -> Contributors graph is also computed asynchronously and can lag on a day-old repo.
 
 ### 2026-12-15 10:17 EST (GMT-5) - release artifacts made OS-explicit on both forges (rename + labels + downloads table)
 
