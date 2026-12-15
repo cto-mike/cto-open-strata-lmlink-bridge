@@ -7,6 +7,11 @@
 > 3. Update "Resume here" and the phase checkboxes as you go.
 > 4. Safety rule (SPEC FR-10 / NFR-7): never stop, restart, or swap the live Strata Desktop server
 >    (the one serving active agent sessions). Read-only probes only against it.
+> 5. Timestamps span time zones: this machine and mikeomni are **GMT-5 (America/New_York)**; the
+>    Forgejo server runs **GMT+8**; shrapnelrp is in another zone still. Every wall-clock time
+>    written here (journal entries, "Last updated") carries an explicit offset, e.g.
+>    "21:17 EST (GMT-5)". Git shows commit times in the viewer's/server's zone - never assume a
+>    bare HH:MM, and note the date can roll over (21:17 EST Dec 14 = 10:17 GMT+8 Dec 15).
 
 ## Resume here
 
@@ -84,7 +89,7 @@
   needs a second machine (proposed incremental test: Bionic on a second Windows 11 host, above);
   macOS perf notes are candidates for a `docs/` guidance page. Known caveat: LM Studio runtime
   selection may revert across restarts — re-select + doctor warns.
-- **Last updated:** 2026-12-14 21:07 (machine local time)
+- **Last updated:** 2026-12-14 21:17 EST (GMT-5, machine local time)
 
 ## Phase status
 
@@ -793,6 +798,24 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-14 21:17 EST (GMT-5) - Timezone convention; mirror read-only analysis
+
+**Time zones (mikeomni):** collaborators span zones - this machine/mikeomni is **GMT-5
+(America/New_York)**, the Forgejo server runs **GMT+8**, and shrapnelrp is in another zone
+(unrecorded). New convention (rules block above + PHASE5-BRIEF section 8): every wall-clock
+time in docs carries an explicit offset ("21:17 EST (GMT-5)"); earlier entries keep their
+original "machine local time" wording (append-only).
+
+**Mirror read-only analysis (mikeomni asked; no setting changed):** GitHub cannot make a
+personal-account repo read-only for collaborators - on personal repos collaborators only get
+write access, branch protection on a private personal repo needs a paid plan, and the mirror
+script force-pushes (`git push github --mirror`), which protection would block anyway. So the
+mirror is read-only *in practice* (the script is the only writer; any stray push is overwritten
+at the next sync), not by GitHub settings. Options if true read-only is ever required: flip the
+repo public and drop the collaborator invite (public = everyone reads, no invite needed), or
+move the mirror to a GitHub org (Read role exists there). No change requested; mirror stays
+private with the script as sole writer.
 
 ### 2026-12-14 21:07 — cto-shrapnelrp GitHub account confirmed; collaborator invited
 

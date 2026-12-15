@@ -98,6 +98,9 @@ LM Studio version, Strata version, and the model used) **and** a `PROGRESS.md` j
 - Conventional commits: `feat:`, `fix:`, `test:`, `docs:`; short subject, body explains why.
 - `PROGRESS.md` is **append-only**: add journal entries, update "Resume here" and
   "Last updated"; never rewrite earlier entries.
+- Timestamps span time zones (mikeomni: GMT-5; Forgejo server: GMT+8; other collaborators in
+  other zones): write explicit UTC offsets for wall-clock times in journal entries and docs,
+  e.g. "21:17 EST (GMT-5)" - never a bare HH:MM.
 - CLI output is **ASCII only** (em dashes render as mojibake under redirected console
   codepages; the rest of the codebase is ASCII).
 - JSON: read with `utf-8-sig` (BOM tolerance), write **without BOM**
