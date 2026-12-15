@@ -89,7 +89,7 @@
   needs a second machine (proposed incremental test: Bionic on a second Windows 11 host, above);
   macOS perf notes are candidates for a `docs/` guidance page. Known caveat: LM Studio runtime
   selection may revert across restarts — re-select + doctor warns.
-- **Last updated:** 2026-12-14 21:25 EST (GMT-5, machine local time)
+- **Last updated:** 2026-12-15 01:22 EST (GMT-5, machine local time)
 
 ## Phase status
 
@@ -798,6 +798,18 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-15 01:22 EST (GMT-5) - Root LICENSE: joint copyright line (upstream + team handles)
+
+mikeomni asked to replace "Stephen Genusa" in the root LICENSE with the team's GitHub +
+Forgejo user names. Checked first: Stephen Genusa is the upstream author
+(StephenGenusa/strata-lmstudio-bridge) whose MIT-licensed code this repo ports - his notice
+also lives in upstream/LICENSE and the ported-file docstrings, and MIT wants the original
+notice preserved in substantial portions. mikeomni chose the joint line: Stephen's copyright
+kept and marked "(upstream: ...)", plus a second line crediting cto-mike (GitHub) /
+mikeomni (Forgejo) and cto-shrapnelrp (GitHub) / shrapnelrp (Forgejo). upstream/LICENSE and
+the docstring attributions untouched. justinaquino not listed (Forgejo-only collaborator, no
+GitHub handle) - add if wanted.
 
 ### 2026-12-14 21:25 EST (GMT-5) - Independent audit: live GitHub mirror carries no internal-host references
 
