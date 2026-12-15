@@ -33,9 +33,10 @@ Click the app icon → a menu appears:
 |---|---|
 | **Enable bridge** | Links the active Strata model (shards + vision projector) into LM Studio |
 | **Disable bridge** | Removes the bridge symlinks (bridge is manual — nothing happens unless you toggle) |
-| **Choose active model…** | Switches which Strata model is bridged (re-links immediately if enabled) |
-| **Status** | Shows bridge state, linked files, and all eligible Strata models |
+| **Choose active model…** | Switches which Strata model/variant is bridged (re-links immediately if enabled) |
+| **Status** | Shows bridge state, linked files (with warnings for stale/dangling links), and all eligible Strata models |
 | **Re-scan now** | Re-discovers models (e.g. after Strata finishes an install) |
+| **Re-scan & re-link now** | Re-scans and re-creates the active model's symlinks (cheap re-sync after Strata changes) |
 | **Open linked folder** | Opens `~/.lmstudio/models/strata-bridge` in Finder |
 | **Uninstall Strata Bridge…** | Turns bridge off, deletes settings, moves the app to Trash |
 
@@ -59,7 +60,22 @@ on your Windows laptop.
   auto-pairs it for the split GGUF runtime should be confirmed in the LM Studio UI.
 - Only split-shard GGUF sets are bridged (all current Strata installs use this
   format). Single-file GGUF installs would need a small engine update.
-- Engine can also be driven headlessly: `bash engine.sh status|enable|disable|list`.
+- Engine can also be driven headlessly:
+  `bash engine.sh status|enable|disable|list|select <family/prefix>|resync`.
+
+## Variants & shared shards (2026-12-15)
+
+- A family folder can hold several variants (e.g. `Q4_K_XL` and `IQ3_XXS` of
+  `qwen4-35b-a3b`). Models are addressed by a variant-aware key
+  `family/prefix`; enabling one variant **replaces** the other's links, so LM
+  Studio never sees a mixed set.
+- Strata's downloader deduplicates byte-identical shards across variants
+  (IQ3_XXS's part 2 is the same Git-LFS object as Q4_K_XL's part 2), so the
+  "complete split set" file for IQ3_XXS never exists on disk. The engine's
+  **compat table** handles this: a missing part may be served from another
+  set's file *only* when its `.done` sha256 matches a hash recorded after an
+  upstream verification. Compat links are always flagged (`COMPAT` in
+  list/status) — nothing is silently faked.
 
 ## Files
 

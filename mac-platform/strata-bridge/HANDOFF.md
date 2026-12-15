@@ -1,6 +1,9 @@
 # StrataBridge — Handoff Document
 
-**Date:** 2026-12-14 · **Status:** Built, tested, delivered (bridge left ON)
+**Date:** 2026-12-14, updated 2026-12-15 · **Status:** Built, tested, delivered
+(bridge left ON). 2026-12-15 update: variant-aware keys, clear-before-link,
+verified compat sets, status honesty checks, and a `resync` command (Phase 2 of
+`debugging-steps.md`); headless end-to-end re-tested.
 **Project folder:** `~/Documents/Strata/Workspace/strata-bridge/`
 **Installer:** `dist/StrataBridge.dmg` · **App:** `dist/StrataBridge.app`
 
@@ -102,7 +105,8 @@ model is immediately usable.
 
 ### Daily use
 Click the app → menu: **Enable / Disable bridge**, **Choose active model…**,
-**Status**, **Re-scan now**, **Open linked folder**, **Uninstall…**.
+**Status**, **Re-scan now**, **Re-scan & re-link now**, **Open linked folder**,
+**Uninstall…**.
 After Enable, refresh LM Studio's *My Models* list (or restart LM Studio) if it was
 already open. Then the model appears in Bionic over LM Link on the Windows laptop.
 
@@ -115,10 +119,11 @@ cd ~/Documents/Strata/Workspace/strata-bridge
 
 ### Headless operation (no UI)
 ```bash
-bash engine.sh status          # state + linked files + eligible models
-bash engine.sh enable          # link the selected model
-bash engine.sh disable         # remove all bridge symlinks
-bash engine.sh select <family> # switch active model
+bash engine.sh status               # state + linked files (+ warnings) + models
+bash engine.sh enable               # link the selected model
+bash engine.sh disable              # remove all bridge symlinks
+bash engine.sh select family/prefix # switch active variant (full key)
+bash engine.sh resync               # re-scan + re-link the selection
 ```
 
 ### Verify it's working
@@ -136,6 +141,20 @@ ls ~/.lmstudio/models/strata-bridge/qwen4-35b-a3b/
 3. **Eligibility = complete split set.** All `-000NN-of-000MM` shards present, each
    with a `.done` marker, each starting with the `GGUF` magic. Prevents linking
    half-finished Strata downloads.
+3a. **Variant-aware keys.** A model is `family/prefix` (e.g.
+   `qwen4-35b-a3b/Qwen4-35B-A3B-UD-IQ3_XXS`); `selected` state stores the full
+   key. Bare family/prefix arguments are accepted only when unambiguous.
+3b. **Clear-before-link.** `do_link()` removes the family folder's existing
+   symlinks first (same deletion-safety rule as `disable`), so only the selected
+   variant is ever visible to LM Studio — no mixed/stale sets.
+3c. **Verified compat sets.** A missing shard may be served from another set's
+   file *only* via an explicit `COMPAT_TABLE` entry whose sha256 was verified
+   against the upstream Git-LFS object id, and only when the supplier's `.done`
+   hash matches at scan time. Compat links are flagged in `list`/`status`.
+   Never add a table entry without a hash proof.
+3d. **Status honesty.** `status` flags dangling links (`MISSING TARGET`) and
+   links not belonging to the selected model (`NOT FROM SELECTED MODEL`,
+   compat suppliers excepted).
 4. **Internal-artifact blocklist.** `trunk*`, `expert-profile*` prefixes are skipped
    even though `trunk40.gguf` is a technically valid GGUF — it is Strata-internal.
 5. **Vision pairing.** Any `mmproj-*.gguf` with `.done` + valid magic in the same
@@ -187,9 +206,15 @@ ls ~/.lmstudio/models/strata-bridge/qwen4-35b-a3b/
 - **Loading is not bridged.** The bridge controls *visibility*; loading into RAM is
   the user's choice in LM Studio/Bionic. Warn users about double RAM usage if the
   same model runs in Strata and Bionic simultaneously.
-- **No auto-refresh hook.** After Enable, an already-open LM Studio may need a manual
-  list refresh. A future improvement: detect the LM Studio server on port 1234 and
-  prompt, or use `lms` CLI hooks if LM Studio exposes one.
+- **No auto-refresh hook** (soft limitation). After Enable, an already-open LM
+  Studio was observed to re-index automatically within ~4 minutes — no manual
+  refresh needed in practice (2026-12-15). The `resync` command / "Re-scan &
+  re-link now" menu item gives a cheap manual re-sync if it ever lags.
+- **Shared-shard dedup is handled, not eliminated.** Strata's downloader will
+  never materialize a byte-identical duplicate shard (e.g. IQ3_XXS part 2 =
+  Q4_K_XL part 2, same LFS object); the compat table is the sanctioned bridge
+  for that case. Future variants that share shards need a new `COMPAT_TABLE`
+  entry with a verified sha256.
 - **Bionic end-to-end unverified** — requires the Windows laptop; the Mac side is
   fully proven via `lms ls`.
 - **If the machine later gets Xcode CLT**, the spec's Swift menu bar app remains a
