@@ -12,6 +12,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+(nothing yet)
+
+## [0.2.0] - 2026-12-15
+
 Work after the v0.1.0 tag (2026-12-12).
 
 ### Added
@@ -23,6 +27,11 @@ Work after the v0.1.0 tag (2026-12-12).
   zero-resident-process; Strata-internal artifacts blocklisted; prebuilt `.app`/`.dmg` in
   `dist/`. Plus `MAC-FINDINGS.md` (platform record) and the original design spec / build
   handoff under `docs/` and `strata-bridge/`.
+- StrataBridge Phase 2 (shrapnelrp, 2026-12-15): variant-aware family/prefix keys,
+  clear-before-link, sha256-verified compat sets, status honesty flags (MISSING TARGET /
+  NOT FROM SELECTED MODEL) and a resync command; the picker shows the full variant key and
+  `runEngine` quoting is fixed; rebuilt `dist/` app + dmg; `debugging-steps.md` records the
+  full investigation trail.
 - `config` helper (`bridge/configtool.py`; root wrappers `config.py` / `config.ps1`, shipped in
   the release zip): `validate`, `show`, `add-model`, `remove-model`, `checklist`, `probe` over
   every project JSON, each file labelled **[SERVER]** (Strata machine) or **[CLIENT]** (LM
@@ -48,6 +57,9 @@ Work after the v0.1.0 tag (2026-12-12).
 - Cold-load tunings (Phase 3): `wait_for_strata_s` derived from Strata's own measured cold load
   (`engine_ready_s` x 1.5, floor 600 s); bounded swap-lock wait (`lock_timeout_s`, default
   300 s); `strata-bridge.log` rotates past 5 MiB.
+- LICENSE: joint copyright line — upstream author Stephen Genusa (marked as upstream) plus the
+  team's handles: cto-mike (GitHub) / mikeomni (Forgejo), cto-shrapnelrp (GitHub) /
+  shrapnelrp (Forgejo).
 
 ### Fixed
 
@@ -74,13 +86,6 @@ Work after the v0.1.0 tag (2026-12-12).
 - Forgejo repo transferred from `[redacted-account]` to `mikeomni`. Canonical URL:
   [private-repo-url]
   (the old `[redacted-account]` URL returns a 301 that git does not follow — use the new URL).
-- Planned (not yet live): a public GitHub mirror at
-  https://github.com/cto-mike/cto-open-strata-lmlink-bridge. The mirror copy is fully redacted
-  — private remote URLs, host, account name and commit identities are replaced across all
-  history, and the mirror tooling itself is excluded — by `tools/make_public_mirror.ps1`; a
-  secret scrub of tree + history came back clean. When it goes live the README will carry the
-  mirror link; development stays on the Forgejo remote.
-
 ## [0.1.0] - 2026-12-12
 
 First standalone release (tag `v0.1.0`, commit `17eb153`).
