@@ -85,6 +85,9 @@
   Forgejo `mikeomni/cto-open-strata-lmlink-bridge` and GitHub mirror `cto-mike/...`, annotated
   tag `v0.2.0` (shrapnelrp's Phase 2 push `ae4dcf4` integrated by rebase first; see journal).
   CHANGELOG `[0.2.0] - 2026-12-15`. GitHub repo still PRIVATE until mikeomni flips it public.
+  Release completed 2026-12-15 10:10: package version bumped 0.1.0 -> 0.2.0 (`238f635`), tag
+  retagged, artifacts attached on both forges (`strata-lmlink-bridge-0.2.0.zip` - canonical on
+  Forgejo, redacted build on GitHub - plus `StrataBridge.dmg`); see journal.
 - **Proposed next test (mikeomni, PLAN 4b):** Bionic on a **second Windows 11 host** joined to the
   LM Link mesh, reaching the Mac-served model (multi-device mesh, no bridge). Clarification: the
   Phase 5 cross-host test used a *separate* Windows 11 laptop for Bionic; mikeomni's own earlier
@@ -93,7 +96,7 @@
   needs a second machine (proposed incremental test: Bionic on a second Windows 11 host, above);
   macOS perf notes are candidates for a `docs/` guidance page. Known caveat: LM Studio runtime
   selection may revert across restarts — re-select + doctor warns.
-- **Last updated:** 2026-12-15 09:48 EST (GMT-5, machine local time)
+- **Last updated:** 2026-12-15 10:10 EST (GMT-5, machine local time)
 
 ## Phase status
 
@@ -802,6 +805,35 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-15 10:10 EST (GMT-5) - v0.2.0 release completed: version bumped to 0.2.0, retagged, artifacts attached on both forges
+
+mikeomni asked whether the latest downloadable zip/dmg should be referenced in the releases -
+the v0.2.0 release records existed on both forges but carried **zero assets**, and the package
+version was still 0.1.0 (a correctly-named `strata-lmlink-bridge-0.2.0.zip` required a bump).
+
+- **Version bump (commit `238f635`):** `pyproject.toml` + `bridge/__init__.py` + `uv.lock`
+  (`uv lock`) 0.1.0 -> 0.2.0; README status line + quickstart alias
+  `strata-windows-x86_64@0.2.0`; CHANGELOG notes bullet (incl. the re-select-runtime caveat
+  after updating). **73 tests green.** Tag `v0.2.0` retagged onto it and force-pushed
+  (Forgejo tag obj `e215ca0` -> `238f635`; mirror re-run clean: redacted tag `225fec0` ->
+  `27ea01a`, main `ca07a51` -> `27ea01a`).
+- **Artifacts attached:** canonical zip (157,149 B) built from the tagged tree -> Forgejo
+  release; **redacted** zip (154,356 B) built *inside a fresh clone of the GitHub mirror* ->
+  GitHub release (mirror tree excludes the redaction machinery; its `tools/` carries only
+  `make_release.ps1` + `smoke_drive.py`; content sweep for [redacted]/[redacted]/[redacted-account]/[redacted-domain]:
+  0 hits). `StrataBridge.dmg` (393,794 B) -> both releases; blob `c4b55c19...` byte-identical
+  on both forges (filter-repo did not touch the binary). Both release bodies gained a
+  Downloads section; the GitHub copy keeps the read-only-mirror footer last.
+- **Gotcha (recorded for future releases):** `api.github.com`'s asset route
+  (`POST /repos/{o}/{r}/releases/{id}/assets`) returns **404** for this account even with a
+  classic `repo`-scoped token - on a fresh release and on a second repo alike. The legacy
+  upload host **`uploads.github.com/repos/{o}/{r}/releases/{id}/assets?name=...`** works
+  (HTTP 201, `state: uploaded`). Forgejo's `POST .../releases/{id}/assets` works normally.
+- **Left as-is (mikeomni's call pending):** local `v0.1.0` tag peels to an orphan
+  redacted-lineage commit (`65ad26f`, clean, not an ancestor of main) while the real v0.1.0
+  history commit is `17eb153` (what CHANGELOG names). Fixing would move a published mirror
+  tag - deferred.
 
 ### 2026-12-15 09:48 EST (GMT-5) - v0.2.0 released on Forgejo + the public GitHub mirror
 
