@@ -88,8 +88,10 @@
   (GMT-5): anonymous repo GET 200, `private=false`, and anonymous release-asset download 200 -
   the private-hold note above is superseded; mikeomni flipped it at some point after 2026-12-14).
   Release completed 2026-12-15 10:10: package version bumped 0.1.0 -> 0.2.0 (`238f635`), tag
-  retagged, artifacts attached on both forges (`strata-lmlink-bridge-0.2.0.zip` - canonical on
-  Forgejo, redacted build on GitHub - plus `StrataBridge.dmg`); see journal.
+  retagged, artifacts attached on both forges; renamed OS-explicit 10:17 -
+  `strata-lmlink-bridge-0.2.0-windows-x86_64.zip` (canonical content on Forgejo, redacted build
+  on GitHub) + `StrataBridge-0.2.0-macos-universal.dmg` (universal: x86_64 + arm64, verified
+  from the fat-binary header); release bodies carry a Windows/macOS downloads table; see journal.
 - **Proposed next test (mikeomni, PLAN 4b):** Bionic on a **second Windows 11 host** joined to the
   LM Link mesh, reaching the Mac-served model (multi-device mesh, no bridge). Clarification: the
   Phase 5 cross-host test used a *separate* Windows 11 laptop for Bionic; mikeomni's own earlier
@@ -98,7 +100,7 @@
   needs a second machine (proposed incremental test: Bionic on a second Windows 11 host, above);
   macOS perf notes are candidates for a `docs/` guidance page. Known caveat: LM Studio runtime
   selection may revert across restarts — re-select + doctor warns.
-- **Last updated:** 2026-12-15 10:10 EST (GMT-5, machine local time)
+- **Last updated:** 2026-12-15 10:17 EST (GMT-5, machine local time)
 
 ## Phase status
 
@@ -807,6 +809,31 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-15 10:17 EST (GMT-5) - release artifacts made OS-explicit on both forges (rename + labels + downloads table)
+
+mikeomni asked to make it obvious which artifact is for Windows vs macOS in the Releases.
+Done on both forges; no re-tag needed (asset names and release bodies are not tag content).
+
+- **New asset names:** `strata-lmlink-bridge-0.2.0-windows-x86_64.zip` +
+  `StrataBridge-0.2.0-macos-universal.dmg`. Byte sizes verified unchanged after the move
+  (zip 157,149 B canonical / 154,356 B redacted GitHub build; dmg 393,794 B on both).
+- **dmg is universal:** verified by parsing the fat-binary header of
+  `mac-platform/strata-bridge/dist/StrataBridge.app/Contents/MacOS/applet` - 2 arch entries,
+  x86_64 + arm64. (The `x86_64` key in its Info.plist is osacompile boilerplate under
+  `LSMinimumSystemVersionByArchitecture`, not an architecture claim.)
+- **Both release bodies** gained a "Downloads - pick your platform" table (Windows row / macOS
+  row, one-line descriptions). GitHub assets also carry display **labels** ("Windows 10/11
+  x64 - ..." / "macOS 13+ universal (Intel + Apple silicon) - ..."); the GitHub mirror footer
+  stays last. Anonymous download of both renamed GitHub assets verified (HTTP 200).
+- **Forgejo API limitation found:** there is no per-asset rename or delete route
+  (`PATCH`/`DELETE .../releases/assets/{id}` -> 404). Workaround used: delete the whole release
+  and recreate it with the same title/body, then re-upload (release id happened to stay 2; the
+  tag and its commit are untouched). GitHub's asset `PATCH` (name + label) works fine
+  (HTTP 200), unlike the POST-create 404 quirk noted in the 10:10 entry.
+- **Future releases:** `tools/make_release.ps1` now emits
+  `strata-lmlink-bridge-<version>-windows-x86_64.zip`; attach the macOS dmg as
+  `StrataBridge-<version>-macos-universal.dmg` (or align the mac-side build name).
 
 ### 2026-12-15 10:10 EST (GMT-5) - v0.2.0 release completed: version bumped to 0.2.0, retagged, artifacts attached on both forges
 
