@@ -1,4 +1,4 @@
-# Builds the standalone release zip: dist/strata-lmlink-bridge-<version>.zip
+# Builds the standalone release zip: dist/strata-lmlink-bridge-<version>-windows-x86_64.zip
 # Everything a user needs to install/uninstall/status/doctor on a clean machine, nothing else
 # (no .git, no upstream reference clone, no venvs, no caches, no dist).
 $ErrorActionPreference = "Stop"
@@ -36,7 +36,7 @@ try {
 
     $dist = Join-Path $root "dist"
     New-Item -ItemType Directory -Path $dist -Force | Out-Null
-    $zip = Join-Path $dist "strata-lmlink-bridge-$version.zip"
+    $zip = Join-Path $dist "strata-lmlink-bridge-$version-windows-x86_64.zip"
     if (Test-Path $zip) { Remove-Item $zip -Force }
     Compress-Archive -Path (Join-Path $staging "*") -DestinationPath $zip
     Write-Host "built $zip ($([math]::Round((Get-Item $zip).Length / 1KB)) KB)"
