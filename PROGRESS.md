@@ -70,12 +70,12 @@
   some mesh machine must run LM Studio (it is the only LM Link endpoint; the bridge is an
   engine inside it, not a standalone service). Split-host and macOS single-host topologies drawn.
 - **GitHub mirror pushed (2026-12-14):** `https://github.com/cto-mike/cto-open-strata-lmlink-bridge`
-  — redacted snapshot (41 commits + v0.1.0 tag), verify clean; **kept private for now** until
-  shrapnelrp's GitHub account is set up — flip to public later (mikeomni decision 2026-12-14).
-  Forgejo remains the canonical repo. Identity map: mikeomni=cto-mike (covered); shrapnelrp→
-  `cto-shrapnelrp` **placeholder** in the mailmap (retroactive attribution once his account
-  exists). Pitfall: GitHub's new-repo preview can create **SHA-256** repos — the mirror
-  destination must stay SHA-1 (recreated once). Re-run the mirror after each flip.
+  — redacted snapshot (41 commits + v0.1.0 tag), verify clean; **kept private for now**
+  (mikeomni decision: private until shrapnelrp's GitHub account existed — it does now; flip to
+  public when ready). Forgejo remains the canonical repo. Identity map: mikeomni=cto-mike
+  (covered); shrapnelrp=`cto-shrapnelrp` **confirmed** 2026-12-14, invited as collaborator on
+  the private mirror. Pitfall: GitHub's new-repo preview can create **SHA-256** repos — the
+  mirror destination must stay SHA-1 (recreated once). Re-run the mirror after each flip.
 - **Proposed next test (mikeomni, PLAN 4b):** Bionic on a **second Windows 11 host** joined to the
   LM Link mesh, reaching the Mac-served model (multi-device mesh, no bridge). Clarification: the
   Phase 5 cross-host test used a *separate* Windows 11 laptop for Bionic; mikeomni's own earlier
@@ -84,7 +84,7 @@
   needs a second machine (proposed incremental test: Bionic on a second Windows 11 host, above);
   macOS perf notes are candidates for a `docs/` guidance page. Known caveat: LM Studio runtime
   selection may revert across restarts — re-select + doctor warns.
-- **Last updated:** 2026-12-14 08:27 (machine local time)
+- **Last updated:** 2026-12-14 21:07 (machine local time)
 
 ## Phase status
 
@@ -793,6 +793,16 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-14 21:07 — cto-shrapnelrp GitHub account confirmed; collaborator invited
+
+shrapnelrp's GitHub account is live as **cto-shrapnelrp** (handle confirmed via his profile URL;
+the message text "cto-chrapnelrp" was a typo) — it matches the mailmap placeholder exactly, so
+no mapping change was needed; the comment is updated from "placeholder" to "confirmed, invited
+as collaborator on the private mirror repo". README collaborators line updated to match. The
+earlier "private until his account exists" condition is now satisfied: flipping the mirror repo
+to public remains a one-click owner action whenever mikeomni wants; no re-push needed, only an
+optional mirror re-run to refresh the snapshot.
 
 ### 2026-12-14 07:59 — Public mirror pushed; local history incident + recovery
 

@@ -197,7 +197,7 @@ powershell -ExecutionPolicy Bypass -File engine\build.ps1
 - **mikeomni** — Windows: build, Windows engine (`engine/`), installer and tooling.
   (GitHub: `cto-mike`.)
 - **shrapnelrp** — macOS: Phase 5 delivered — StrataBridge app, platform findings and
-  cross-host validation (`mac-platform/`). (GitHub: `cto-shrapnelrp` — account pending.)
+  cross-host validation (`mac-platform/`). (GitHub: `cto-shrapnelrp` — confirmed; collaborator invited.)
 
 ## License
 
