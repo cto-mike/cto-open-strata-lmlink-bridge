@@ -7,11 +7,11 @@
 > 3. Update "Resume here" and the phase checkboxes as you go.
 > 4. Safety rule (SPEC FR-10 / NFR-7): never stop, restart, or swap the live Strata Desktop server
 >    (the one serving active agent sessions). Read-only probes only against it.
-> 5. Timestamps span time zones: this machine and mikeomni are **GMT-5 (America/New_York)**; the
->    Forgejo server runs **GMT+8**; shrapnelrp is in another zone still. Every wall-clock time
->    written here (journal entries, "Last updated") carries an explicit offset, e.g.
->    "21:17 EST (GMT-5)". Git shows commit times in the viewer's/server's zone - never assume a
->    bare HH:MM, and note the date can roll over (21:17 EST Dec 14 = 10:17 GMT+8 Dec 15).
+> 5. Timestamps span time zones: mikeomni's machine is **GMT-5 (America/New_York)**; shrapnelrp
+>    and the Forgejo server run **GMT+8** (two zones total). Every wall-clock time written here
+>    (journal entries, "Last updated") carries an explicit offset, e.g. "21:17 EST (GMT-5)".
+>    Git shows commit times in the viewer's/server's zone - never assume a bare HH:MM, and note
+>    the date can roll over (21:17 EST Dec 14 = 10:17 GMT+8 Dec 15).
 
 ## Resume here
 
@@ -89,7 +89,7 @@
   needs a second machine (proposed incremental test: Bionic on a second Windows 11 host, above);
   macOS perf notes are candidates for a `docs/` guidance page. Known caveat: LM Studio runtime
   selection may revert across restarts — re-select + doctor warns.
-- **Last updated:** 2026-12-14 21:17 EST (GMT-5, machine local time)
+- **Last updated:** 2026-12-14 21:19 EST (GMT-5, machine local time)
 
 ## Phase status
 
@@ -798,6 +798,13 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-14 21:19 EST (GMT-5) - shrapnelrp timezone recorded: GMT+8
+
+mikeomni supplied the missing fact: shrapnelrp is **GMT+8** - the same zone as the Forgejo
+server. This supersedes the 21:17 entry's "another zone (unrecorded)"; the living convention
+texts (rules block #5, PHASE5-BRIEF section 8) now read "mikeomni GMT-5; shrapnelrp and the
+Forgejo server GMT+8" - two zones across the collaboration.
 
 ### 2026-12-14 21:17 EST (GMT-5) - Timezone convention; mirror read-only analysis
 
