@@ -84,7 +84,9 @@
 - **v0.2.0 RELEASED (2026-12-15):** second standalone release cut + published on both forges -
   Forgejo `mikeomni/cto-open-strata-lmlink-bridge` and GitHub mirror `cto-mike/...`, annotated
   tag `v0.2.0` (shrapnelrp's Phase 2 push `ae4dcf4` integrated by rebase first; see journal).
-  CHANGELOG `[0.2.0] - 2026-12-15`. GitHub repo still PRIVATE until mikeomni flips it public.
+  CHANGELOG `[0.2.0] - 2026-12-15`. GitHub mirror is **public** (verified 2026-12-15 10:12 EST
+  (GMT-5): anonymous repo GET 200, `private=false`, and anonymous release-asset download 200 -
+  the private-hold note above is superseded; mikeomni flipped it at some point after 2026-12-14).
   Release completed 2026-12-15 10:10: package version bumped 0.1.0 -> 0.2.0 (`238f635`), tag
   retagged, artifacts attached on both forges (`strata-lmlink-bridge-0.2.0.zip` - canonical on
   Forgejo, redacted build on GitHub - plus `StrataBridge.dmg`); see journal.
