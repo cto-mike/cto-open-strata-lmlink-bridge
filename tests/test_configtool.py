@@ -233,3 +233,32 @@ def test_show_run_config_reading(tmp_path, capsys):
     configtool.cmd_show(ns(path=str(p)))
     out = capsys.readouterr().out
     assert configtool.SERVER in out and "0.0.0.0:9000" in out and "split host" in out
+
+def test_probe_rejected_key_hint(capsys):
+    # A key that was sent but rejected (Strata's stale-key shape: 405 + authentication_error body)
+    # gets the fix hint, distinct from the no-key-sent-at-all case.
+    class RejectHandler(_Handler):
+        def do_GET(self):
+            if self.headers.get("Authorization"):
+                self.send_error(405, "Invalid or missing API key")
+                return
+            super().do_GET()
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), RejectHandler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        with pytest.raises(SystemExit):
+            configtool.cmd_probe(ns(url=url, api_key="stale", timeout=5))
+        out = capsys.readouterr().out
+        assert "REJECTED" in out and "add-model" in out
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_check_bridge_link_name():
+    base = {"name": "m", "url": "http://h:1", "gguf": "g.gguf"}
+    assert configtool._check_bridge({"models": [dict(base, link_name="Qwen4-35B")]}) == []
+    probs = configtool._check_bridge({"models": [dict(base, link_name="")]})
+    assert any("link_name" in p for p in probs)

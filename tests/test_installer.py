@@ -98,9 +98,61 @@ def test_model_linked_same_content(tmp_path):
     home, _ = make_home(tmp_path)
     cfg, gguf = make_instance(tmp_path)
     run_install(home, [cfg], tmp_path)
-    linked = home / "models" / "strata" / "test-strata" / gguf.name
+    linked = home / "models" / "strata" / "test-strata" / "test-strata.gguf"
     assert linked.is_file()
     assert os.path.samefile(linked, gguf) or linked.read_bytes() == gguf.read_bytes()
+
+
+def test_link_named_after_model_not_source_file(tmp_path):
+    # The picker name (what LM Studio indexes and Bionic shows) comes from the run config's
+    # model_name, never the source GGUF's codename filename (test.gguf here).
+    home, _ = make_home(tmp_path)
+    cfg, gguf = make_instance(tmp_path, name="qwen4-35b-ud")
+    run_install(home, [cfg], tmp_path)
+    folder = home / "models" / "strata" / "qwen4-35b-ud"
+    assert (folder / "qwen4-35b-ud.gguf").is_file()
+    assert not (folder / gguf.name).exists()
+
+
+def test_link_name_override_kept_across_reinstall(tmp_path):
+    # The picker name is a client-side choice: a link_name set in bridge.json survives a reinstall,
+    # and a link that no longer matches (the old source-file name) is pruned.
+    home, _ = make_home(tmp_path)
+    cfg, gguf = make_instance(tmp_path)
+    run_install(home, [cfg], tmp_path)
+    folder = home / "models" / "strata" / "test-strata"
+    stale = folder / gguf.name                       # simulate a link from before the rename
+    stale.write_bytes(b"old")
+    p = dest(home) / "bridge.json"
+    reg = json.loads(p.read_text())
+    reg["models"][0]["link_name"] = "Qwen4-35B-UD"
+    p.write_text(json.dumps(reg))
+    run_install(home, [cfg], tmp_path)               # reinstall: the override must survive
+    reg = json.loads(p.read_text())
+    assert reg["models"][0]["link_name"] == "Qwen4-35B-UD"
+    assert (folder / "Qwen4-35B-UD.gguf").is_file()
+    assert not stale.exists()                        # pruned: no longer a wanted link
+
+
+def test_split_shards_renamed_keep_numbering(tmp_path):
+    # A split GGUF links as <model>-00001-of-0000N.gguf: the codename base is replaced, the
+    # numbering is kept so LM Studio still sees one multi-part model.
+    home, _ = make_home(tmp_path)
+    inst = tmp_path / "instances"
+    inst.mkdir(exist_ok=True)
+    parts = [tmp_path / "models" / f"trunk40-{i:05d}-of-00002.gguf" for i in (1, 2)]
+    for q in parts:
+        q.parent.mkdir(exist_ok=True)
+        q.write_bytes(b"S" * 10)
+    c = {"model_name": "qwen-ud", "port": 59997, "host": "127.0.0.1",
+         "args": ["--native", str(parts[0])], "api_key": "k"}
+    cfg = inst / "qwen-ud.json"
+    cfg.write_text(json.dumps(c))
+    run_install(home, [cfg], tmp_path)
+    folder = home / "models" / "strata" / "qwen-ud"
+    assert (folder / "qwen-ud-00001-of-00002.gguf").is_file()
+    assert (folder / "qwen-ud-00002-of-00002.gguf").is_file()
+    assert not (folder / "trunk40-00001-of-00002.gguf").exists()
 
 
 def test_duplicate_port_skipped(tmp_path):
@@ -128,7 +180,7 @@ def test_links_into_configured_downloads_folder(tmp_path):
     (home / "settings.json").write_text(json.dumps({"downloadsFolder": str(store)}))
     cfg, gguf = make_instance(tmp_path)
     run_install(home, [cfg], tmp_path)
-    linked = store / "strata" / "test-strata" / gguf.name
+    linked = store / "strata" / "test-strata" / "test-strata.gguf"
     assert linked.is_file()
     assert not (home / "models" / "strata").exists()
 
@@ -318,3 +370,40 @@ def test_start_command_win_host_takes_a_value(tmp_path, monkeypatch):
     assert argv[i + 1] == "127.0.0.1"
     assert argv[i + 2:i + 4] == ["--port", "18600"]
     assert cmd["cwd"] == str(cc)
+
+# --------------------------------------------------------------------------------------------- doctor key probe
+
+def test_key_status_ok_missing_rejected(tmp_path):
+    # doctor's early-warning probe: an accepted key, a required-but-absent one, and Strata's
+    # stale-key shape (405 + an authentication_error body).
+    import http.server
+    import threading
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            auth = self.headers.get("Authorization")
+            if auth == "Bearer good":
+                body = b'{"data":[]}'
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            elif auth is None:
+                self.send_error(401)
+            else:
+                self.send_error(405, "Invalid or missing API key")
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        assert installer.key_status(url, "good") == "ok"
+        assert installer.key_status(url, None) == "missing"
+        assert installer.key_status(url, "stale") == "rejected"
+        assert installer.key_status("http://127.0.0.1:1", "k") is None   # nothing listening
+    finally:
+        srv.shutdown()
+        srv.server_close()

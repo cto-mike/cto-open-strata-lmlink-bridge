@@ -81,6 +81,8 @@ def _check_bridge(c: dict) -> list[str]:
             problems.append(f"{name}: needs 'gguf' (the model file) or 'match_all': true")
         if m.get("kind") is not None and m["kind"] not in ("strata", "openai"):
             problems.append(f"{name}: 'kind' must be 'strata' or 'openai'")
+        if m.get("link_name") is not None and (not isinstance(m["link_name"], str) or not m["link_name"].strip()):
+            problems.append(f"{name}: 'link_name' must be a non-empty string (the name LM Studio shows)")
         start = m.get("start")
         if start is not None:
             if not (isinstance(start, dict) and isinstance(start.get("argv"), list) and start["argv"]):
@@ -382,8 +384,20 @@ def cmd_probe(a) -> None:
 
     def failed(step: str, e: Exception) -> None:
         hint = ""
-        if isinstance(e, HTTPError) and e.code == 401 and not a.api_key:
-            hint = "  (this server wants an api key: pass --api-key; it is in the run config or Strata's UI)"
+        if isinstance(e, HTTPError):
+            body = ""
+            try:
+                body = e.read().decode("utf-8", "replace").lower()
+            except Exception:
+                pass
+            auth = e.code in (401, 403) or (e.code == 405 and ("api key" in body or "authentication" in body))
+            if auth and not a.api_key:
+                hint = ("  (this server wants an api key: pass --api-key; it is in the run config or "
+                        "Strata's UI)")
+            elif auth and a.api_key:
+                hint = ("  (the key you sent was REJECTED: it is stale or wrong. Same machine: re-run "
+                        "install.ps1. Remote: get the server's current key from its admin, then "
+                        "`config.ps1 add-model --name <model> --api-key <key>` and reload in LM Studio)")
         print(f"{step}: FAILED ({e}){hint}")
 
     ok = True

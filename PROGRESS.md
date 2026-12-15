@@ -96,11 +96,19 @@
   LM Link mesh, reaching the Mac-served model (multi-device mesh, no bridge). Clarification: the
   Phase 5 cross-host test used a *separate* Windows 11 laptop for Bionic; mikeomni's own earlier
   tests were single-host (Strata + LM Studio + Bionic on one box).
-- **Next action:** OQ-5/7/8 follow-ups; **Phase 4b** — the bridge's own remote-host topology still
-  needs a second machine (proposed incremental test: Bionic on a second Windows 11 host, above);
-  macOS perf notes are candidates for a `docs/` guidance page. Known caveat: LM Studio runtime
-  selection may revert across restarts — re-select + doctor warns.
-- **Last updated:** 2026-12-15 16:11 EST (GMT-5, machine local time)
+- **Naming + key UX shipped, pending push (2026-12-15):** picker links are named after the model
+  (`<model>/<model>.gguf`; split shards keep `-0000N-of-0000M`), with an optional `link_name`
+  override kept across reinstalls — the `Trunk40` codename no longer reaches LM Studio/Bionic.
+  The engine self-heals a stale API key on the same machine (401/405 auth rejection → re-read the
+  live key via `strata-launch.json` → run config, retry once; startup fill too), and the error
+  otherwise carries the fix hint. `doctor` now probes each key (accepted/REJECTED/MISSING);
+  `config probe` distinguishes no-key from rejected. **79 tests green.** Live stack untouched.
+  **Mac:** StrataBridge should adopt the same naming convention — re-test notes in
+  `mac-platform/MAC-FINDINGS.md`; keys have no mac impact (no Strata auth in that topology).
+  Details in the journal below.
+- **Next action:** commit this work, re-run the public mirror, push both forges — the only step
+  left; then Phase 4b / OQ-5/7/8 follow-ups as before.
+- **Last updated:** 2026-12-15 16:55 EST (GMT-5, machine local time)
 
 ## Phase status
 
@@ -809,6 +817,52 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-15 16:55 EST (GMT-5) - picker name = model name (not source file); API keys self-heal; doctor key probe
+- User approved the two 16:11 follow-ups as spec: **(b)** the identity LM Studio passes to Bionic
+  over LM Link must not be the source GGUF codename (`Trunk40` — "not intuitive"); **(c)** API-key
+  passing must be seamless for remote end users with **no console access** to the Strata server —
+  the server may run unattended while the user roams networks. Plus a standing constraint:
+  **breaking changes relevant to macOS must leave re-test notes** for shrapnelrp.
+- **Naming (installer, `bridge/installer.py`):** links are now `<model-name>/<model-name>.gguf`
+  (run-config `model_name`), split shards `<model-name>-0000N-of-0000M.gguf` — the shard tail is
+  found with `re.search(r"-\d+-of-", name)` per part; a first cut keyed on `-00001-of-` and squashed
+  part 2 into the single-file name, caught by the new shard test. Optional `link_name` per
+  `bridge.json` entry overrides the picker name, **kept across reinstalls** (merged from the
+  existing bridge.json before the rewrite; `link_base()` sanitizes `[^\w.-]+` → `-`), and links no
+  longer matching are pruned (old `trunk40.gguf`-style links auto-migrate on next install). Engine
+  `FindEntry` unchanged — it matches the folder rule (parent == entry `name`, grandparent ==
+  `"strata"`), so renames are safe without engine changes.
+- **Keys, engine (`engine/strata-bridge.cs`, C# 5):** `LooksLikeAuthRejection` (401 always; 405
+  only when the body contains "api key"/"authentication_error" — Strata's stale-key shape);
+  `RefreshKeyFromLaunch()` re-reads the live `api_key` from `strata-launch.json` →
+  `models.<name>.config` → the run config (same-machine installs only; never logged);
+  `AnnotateAuthError` appends the actionable hint (same-machine vs split-host wording) to the
+  error body. `Chat()` (stream + non-stream) and `Proxy()` (401/405 plain bodies, new
+  `RelayPlain` helper) retry **once** on auth rejection after a refresh, else relay the annotated
+  error. Startup also fills an empty `api_key` from the launch record.
+- **Keys, tooling:** `doctor.ps1`/`installer.py key_status()` probes `/v1/models` **with** the
+  configured key whenever the upstream answers `/health` → per-model `accepted` / `REJECTED` /
+  `MISSING` / "none needed" with fix text — a stale key is caught before any chat fails.
+  `config.ps1 probe` now reads the HTTPError body and distinguishes "wants an api key" (none sent)
+  from "REJECTED: stale or wrong" (401/403 and 405+auth-body), with same-machine vs remote fix
+  lines. `_check_bridge` validates an optional `link_name`.
+- **Safety:** live stack untouched throughout (Strata pid 11872:18500, bridge engine :59891). The
+  engine rebuild first went to `strata-bridge.new.exe` because the repo exe was a **hardlink** of
+  the installed runtime exe (same NTFS file id) and the running process locks the image — repo
+  hardlink unlinked, new file moved in; `fsutil file queryfileid` confirms the installed exe kept
+  its old inode. Smoke: new exe with no args exits 1 with the bridge.json-missing message (loads
+  clean, never binds a port).
+- **Tests: 79 green** (was 73). Updated: two legacy assertions expecting the source filename.
+  Added: link named after model not source file; `link_name` override survives reinstall + stale
+  link pruned; split shards renamed keeping numbering; `key_status` ok/missing/rejected/none;
+  probe rejected-key hint; `_check_bridge` link_name validation.
+- **Docs:** TROUBLESHOOTING.md — naming table rewritten (model-based link name + `link_name`),
+  405 runbook gains the self-heal + doctor-probe behavior, split-host section states what is and
+  is not automatic across machines, checklist + appendix A updated. CHANGELOG `[Unreleased]`
+  filled. **Mac re-test notes appended to `mac-platform/MAC-FINDINGS.md`** (adopt the naming
+  convention in StrataBridge so Bionic sees consistent names across hosts; keys are a no-op on mac).
+- **Pending:** commit → `tools\make_public_mirror.ps1` → push origin + mirror; verify both tips.
 
 ### 2026-12-15 16:11 EST (GMT-5) - post-reboot 405 fixed (stale bridge.json api_key); TROUBLESHOOTING.md added
 - LM Studio reported `405 authentication_error: Invalid or missing API key` after the laptop

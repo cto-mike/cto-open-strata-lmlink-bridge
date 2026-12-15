@@ -85,6 +85,10 @@ which writes:
 `match_all: true` catches every model that is not otherwise listed — handy for pointing LM Studio
 at any OpenAI-compatible server (the engine synthesizes `/props` for upstreams that lack one).
 
+To control the name LM Studio's picker shows (and Bionic sees over LM Link), add
+`--set link_name=<name>`: the installer links the GGUF under that name and keeps the choice across
+reinstalls. By default the link is named after the model, never the source file's name.
+
 ## Architecture: where each piece lives
 
 Two rules decide every topology:

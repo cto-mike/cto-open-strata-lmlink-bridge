@@ -127,3 +127,25 @@ ls -l ~/.lmstudio/models/strata-bridge/qwen4-35b-a3b/
    visual tests.
 6. Never persist credentials: the git push for this repo used a throwaway askpass
    script; the remote URL in `.git/config` contains no secrets.
+
+## 10. Windows-side change needing a mac re-test (2026-12-15, mikeomni)
+
+Two follow-ups shipped on the Windows bridge. Per the standing rule (breaking changes
+relevant to macOS get re-test notes), here is what touches `mac-platform/`:
+
+1. **Picker name = model name, not source filename.** The Windows installer now links
+   GGUFs as `<model-name>/<model-name>.gguf` (split shards keep their
+   `-0000N-of-0000M` numbering), with an optional `link_name` override kept across
+   reinstalls. Reason: Strata's internal codename (`trunk40.gguf`) surfaced in LM
+   Studio's picker and reached Bionic via LM Link as "Trunk40" — not intuitive.
+   **Action for StrataBridge:** adopt the same convention in `engine.sh` — symlink
+   *filenames* named after the model/variant key (the folder already is), shards
+   numbered consistently — and re-test: enable → `lms ls --llm` shows the
+   model-based name → Bionic lists the same name → a second enable/disable cycle
+   leaves no stale links. Also check `engine.sh` status/eligibility for anything
+   that assumes the *source* filename.
+2. **API-key work does NOT touch mac — nothing to re-test.** The Windows-side
+   self-heal (engine re-reads Strata's run config on auth rejection) and the
+   doctor key probe assume a Strata server with Bearer auth in the request path.
+   On mac, LM Studio's own engine serves the GGUFs locally; there is no Strata
+   auth in the loop. No behavior change expected.

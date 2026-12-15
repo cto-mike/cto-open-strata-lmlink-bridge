@@ -12,7 +12,29 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-(nothing yet)
+Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 2026-12-15).
+
+### Added
+
+- Picker links are named after the **model**, not the source file: the installer links each GGUF
+  as `<model-name>/<model-name>.gguf` (split shards keep their `-0000N-of-0000M` numbering), so a
+  source codename like `Trunk40` no longer surfaces in LM Studio's picker or reaches Bionic via
+  LM Link. An optional `link_name` in a `bridge.json` entry overrides the picker name; it is kept
+  across reinstalls, and links no longer matching are pruned automatically.
+- `doctor.ps1` now probes each model's key with an authenticated `/v1/models` request whenever the
+  upstream answers `/health`: **accepted** / **REJECTED** (stale or wrong) / **MISSING** (upstream
+  wants a key, none configured), each with the actionable fix — a stale key is caught before any
+  chat fails. `config.ps1 probe` likewise distinguishes "no key sent" from "key rejected"
+  (incl. Strata's 405 + authentication_error shape).
+
+### Changed
+
+- The engine self-heals a stale API key **on the same machine**: on a 401 (or Strata's
+  405 + authentication_error) rejection it re-reads the current key from Strata's run config —
+  path recorded in `strata-launch.json` next to the exe — and retries the request once, for
+  streaming and non-streaming chats alike; it also fills an empty `api_key` at startup the same
+  way. Where that is impossible (split-host clients have no run config), the error shown in LM
+  Studio now carries the fix hint instead of a bare auth failure.
 
 ## [0.2.0] - 2026-12-15
 

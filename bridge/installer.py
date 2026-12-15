@@ -26,10 +26,12 @@ from __future__ import annotations
 import filecmp
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -363,6 +365,32 @@ def shards(gguf: Path) -> list[Path]:
     return [gguf]
 
 
+def link_base(x: dict) -> str:
+    """The base name of the linked GGUF - what LM Studio indexes and Bionic shows. The run config's
+    model_name (or the entry's optional link_name override), never the source file's name: an internal
+    codename in the file (trunk40.gguf) would otherwise become the model's public name."""
+    base = re.sub(r"[^\w.-]+", "-", str(x.get("link_name") or x["name"])).strip("-")
+    return base or str(x["name"])
+
+
+def key_status(url: str, api_key: str | None, timeout: float = 3.0) -> str | None:
+    """Whether the upstream accepts this model's api key: 'ok', 'missing' (required, none sent),
+    'rejected' (sent, refused - stale after a Strata rewrite?), or None (server not answering, or
+    nothing to ask). Strata rejects a stale key with 405 + an authentication_error body."""
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    req = urllib.request.Request(url + "/v1/models", headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return "ok" if r.status == 200 else None
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", "replace").lower()
+        if e.code in (401, 403) or (e.code == 405 and ("api key" in body or "authentication" in body)):
+            return "missing" if not api_key else "rejected"
+        return None
+    except (OSError, ValueError):
+        return None
+
+
 def upstream_serving(url: str, name: str, timeout: float = 2.0) -> str | None:
     """The model name a Strata server at url reports, if it answers /health with that model."""
     try:
@@ -380,6 +408,15 @@ def install(a) -> None:
     fb = fallback_backend(home, a.fallback)
     dest = dest_dir(home)
     models = run_configs(a.config, a.manage, dest, a.instances)
+
+    # The picker name is a client-side choice: keep a link_name already set in the installed
+    # bridge.json (matched by model name) so a reinstall does not reset it.
+    prev_links = {m.get("name"): m["link_name"]
+                  for m in read_json(dest / "bridge.json").get("models", [])
+                  if isinstance(m, dict) and m.get("link_name")}
+    for x in models:
+        if not x.get("link_name") and prev_links.get(x["name"]):
+            x["link_name"] = prev_links[x["name"]]
 
     engine_src = Path(a.engine_exe) if a.engine_exe else (HERE.parent / "engine" / ENGINE)
     if IS_WINDOWS and (not engine_src.is_file() or engine_src.stat().st_size < 1024):
@@ -473,8 +510,16 @@ def install(a) -> None:
             continue
         folder.mkdir(parents=True, exist_ok=True)
         wanted.add(folder)
+        base = link_base(x)
+        renamed = []
         for p in parts:
-            (share_model if IS_WINDOWS else link)(folder / p.name, p)
+            # The link takes the model's name, not the source file's: LM Studio indexes (and Bionic
+            # shows) the filename, so a source codename (trunk40.gguf) must not become the picker
+            # name. Split parts keep their numbering: <base>-00001-of-00004.gguf
+            m = re.search(r"-\d+-of-", p.name)
+            tgt = folder / (base + (p.name[m.start():] if m else ".gguf"))
+            renamed.append(tgt.name)
+            (share_model if IS_WINDOWS else link)(tgt, p)
         proj_name = None
         if x.get("mmproj"):                # LM Studio takes images for a model with an mmproj-*.gguf next to it
             proj = Path(x["mmproj"])
@@ -483,7 +528,7 @@ def install(a) -> None:
                 (share_model if IS_WINDOWS else link)(folder / proj_name, proj)
             else:
                 print(f"  skipped   {proj}: missing, so LM Studio will not send this model images")
-        keep = {q.name for q in parts} | ({proj_name} if proj_name else set())
+        keep = set(renamed) | ({proj_name} if proj_name else set())
         for p in folder.iterdir():         # a link that is no longer wanted (a dropped vision projector)
             if p.name not in keep:
                 p.unlink()
@@ -739,6 +784,20 @@ def doctor(a) -> None:
             row(True, f"upstream {x['name']}",
                 (f"running at {x['url']}" + ("  [protected]" if x.get("protected") else "")) if up
                 else f"not running at {x['url']} (fine: the bridge can wait for it)")
+            ks = key_status(x["url"], x.get("api_key")) if up else None
+            if up and x.get("api_key"):
+                row(ks == "ok", f"api key {x['name']}",
+                    "accepted" if ks == "ok" else
+                    ("REJECTED - stale or wrong. Same machine: re-run install.ps1. Remote: get the "
+                     "server's current key from its admin, then config.ps1 add-model --api-key <key>, "
+                     "and reload the model in LM Studio" if ks == "rejected" else
+                     "not verified (the server answered unexpectedly)"))
+            elif up:
+                row(ks != "missing", f"api key {x['name']}",
+                    "none needed (the upstream accepted no key)" if ks == "ok" else
+                    ("MISSING - the upstream wants one. Same machine: re-run install.ps1. Remote: "
+                     "config.ps1 add-model --api-key <key>" if ks == "missing" else
+                     "none configured; could not verify"))
     sel = selected_gguf(home)
     want = found[-1].name if found else None
     row(bool(found) and sel == want, "engine selection",

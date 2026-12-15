@@ -740,6 +740,8 @@ class Engine
         LockPath = Path.Combine(RunDir, "lock");
 
         Log("start: model=" + Model + " -> " + UpstreamUrl + " name=" + Name + " port=" + Port);
+        if (string.IsNullOrEmpty(MiniJson.Str(Entry, "api_key")) && RefreshKeyFromLaunch())
+            Log("api key: taken from Strata's run config (strata-launch.json) - zero-config on this machine");
         ReapStale();
     }
 
@@ -843,6 +845,69 @@ class Engine
                 return new StreamReader(s, Encoding.UTF8).ReadToEnd();
         }
         finally { r.Close(); }
+    }
+
+    // ------------------------------------------------------------------------------------- api key self-heal
+    // Strata rejects an api key with 405 + an authentication_error body ("Invalid or missing API
+    // key"); OpenAI-standard upstreams use 401. body may be null (a stream never carries a plain rejection).
+    static bool LooksLikeAuthRejection(int code, byte[] body)
+    {
+        if (code == 401) return true;
+        if (code != 405 || body == null) return false;
+        string s = Encoding.UTF8.GetString(body).ToLowerInvariant();
+        return s.Contains("api key") || s.Contains("authentication_error");
+    }
+
+    const string AuthHint =
+        "The upstream rejected the API key (stale or wrong?). On this machine: re-run install.ps1 " +
+        "(it re-reads Strata's run config). From another machine: get the server's current key from " +
+        "its admin, then run config.ps1 add-model --name <model> --api-key <key> and reload the " +
+        "model in LM Studio. See TROUBLESHOOTING.md.";
+
+    // Append the hint to an error JSON body so it reaches LM Studio's UI, not just the log.
+    static byte[] AnnotateAuthError(byte[] data)
+    {
+        try
+        {
+            Dictionary<string, object> o =
+                MiniJson.Parse(Encoding.UTF8.GetString(data)) as Dictionary<string, object>;
+            Dictionary<string, object> err = o == null ? null : MiniJson.Get(o, "error") as Dictionary<string, object>;
+            string msg = err == null ? null : MiniJson.Str(err, "message");
+            if (msg == null) return data;
+            err["message"] = msg + " - " + AuthHint;
+            return Encoding.UTF8.GetBytes(MiniJson.Serialize(o));
+        }
+        catch { return data; }
+    }
+
+    // The live api key, straight from Strata's run config: strata-launch.json (written by the
+    // installer, next to bridge.json) records each model's config path, and Strata rewrites the
+    // key there whenever it rewrites the run config - so a same-machine bridge can always find
+    // the current one. A split-host client has no such file; there the key must come from the
+    // server admin (see AuthHint). Returns true when Entry's key changed. The key value is never logged.
+    bool RefreshKeyFromLaunch()
+    {
+        try
+        {
+            Dictionary<string, object> launch = MiniJson.Parse(
+                File.ReadAllText(Path.Combine(Program.HERE, "strata-launch.json"), Encoding.UTF8))
+                as Dictionary<string, object>;
+            if (launch == null || Name == null) return false;
+            Dictionary<string, object> lm = MiniJson.Get(launch, "models") as Dictionary<string, object>;
+            if (lm == null) return false;
+            Dictionary<string, object> rec = MiniJson.Get(lm, Name) as Dictionary<string, object>;
+            if (rec == null) return false;
+            string cfgPath = MiniJson.Str(rec, "config");
+            if (string.IsNullOrEmpty(cfgPath) || !File.Exists(cfgPath)) return false;
+            Dictionary<string, object> rc = MiniJson.Parse(
+                File.ReadAllText(cfgPath, Encoding.UTF8)) as Dictionary<string, object>;
+            if (rc == null) return false;
+            string fresh = MiniJson.Str(rc, "api_key");
+            if (string.IsNullOrEmpty(fresh) || fresh == MiniJson.Str(Entry, "api_key")) return false;
+            Entry["api_key"] = fresh;
+            return true;
+        }
+        catch { return false; }
     }
 
     // The upstream's /health as (reachable, model, loaded).
@@ -1458,7 +1523,7 @@ class Engine
     void Chat(HttpListenerContext ctx, string path, byte[] body)
     {
         double deadline = NowS() + WaitS;
-        bool retried = false, started = false;
+        bool retried = false, started = false, keyFixed = false;
         HttpListenerResponse resp = ctx.Response;
         while (true)
         {
@@ -1472,6 +1537,17 @@ class Engine
                 byte[] data = ReadAll(ur.GetResponseStream());
                 int status = (int)ur.StatusCode;
                 ur.Close();
+                if (!keyFixed && LooksLikeAuthRejection(status, data))
+                {
+                    keyFixed = true;
+                    if (RefreshKeyFromLaunch())
+                    {
+                        Log("retry: the upstream rejected the api key; re-read it from Strata's run config and sending once more");
+                        continue;
+                    }
+                    Log("auth: the upstream rejected the api key and no local run config could refresh it");
+                    data = AnnotateAuthError(data);
+                }
                 if ((status == 503 || (status == 500 && !retried)) && NowS() < deadline)
                 {
                     if (status == 500) retried = true;
@@ -1561,6 +1637,20 @@ class Engine
             }
             ur.Close();
 
+            if (errorEv != null && !keyFixed && NowS() < deadline)
+            {
+                string ep = Preview(errorEv, 6, 300);
+                if (ep.Contains("api key") || ep.Contains("authentication_error"))
+                {
+                    keyFixed = true;
+                    if (RefreshKeyFromLaunch())
+                    {
+                        Log("retry: the upstream's error event was an api-key rejection; re-read the key and sending once more");
+                        continue;
+                    }
+                    Log("auth: the upstream rejected the api key (error event) and no local run config could refresh it");
+                }
+            }
             if (errorEv != null && !retried && NowS() < deadline)
             {
                 retried = true;
@@ -1611,50 +1701,93 @@ class Engine
     // ------------------------------------------------------------------------------------- proxy
     void Proxy(HttpListenerContext ctx, string method, string path, byte[] body)
     {
+        bool keyFixed = false;
         HttpWebResponse ur;
-        try
+        while (true)
         {
-            ur = OpenUpstream(method, path, body == null ? null : Encoding.UTF8.GetString(body), 3600);
-        }
-        catch (Exception e)
-        {
-            SendJson(ctx, 502, ErrObj("upstream not reachable: " + e.Message));
-            return;
-        }
-        HttpListenerResponse resp = ctx.Response;
-        resp.StatusCode = (int)ur.StatusCode;
-        foreach (string hk in ur.Headers.AllKeys)
-        {
-            if (hk == null) continue;
-            string lk = hk.ToLowerInvariant();
-            if (lk == "transfer-encoding" || lk == "connection" || lk == "content-length" ||
-                lk == "server" || lk == "date" || lk == "content-type") continue;
-            try { resp.Headers[hk] = ur.Headers[hk]; } catch { }
-        }
-        string ct = ur.ContentType;
-        if (!string.IsNullOrEmpty(ct)) resp.ContentType = ct;
-        if (ct != null && ct.IndexOf("text/event-stream") >= 0)
-        {
-            resp.SendChunked = true;
             try
             {
-                Stream us = ur.GetResponseStream();
-                byte[] chunk = new byte[65536];
-                while (true)
-                {
-                    int got = us.Read(chunk, 0, chunk.Length);
-                    if (got <= 0) break;
-                    resp.OutputStream.Write(chunk, 0, got);
-                    resp.OutputStream.Flush();
-                }
+                ur = OpenUpstream(method, path, body == null ? null : Encoding.UTF8.GetString(body), 3600);
             }
-            catch { Log("client went away; closing the upstream request"); }
-            finally { ur.Close(); }
-            try { resp.Close(); } catch { }
+            catch (Exception e)
+            {
+                SendJson(ctx, 502, ErrObj("upstream not reachable: " + e.Message));
+                return;
+            }
+            // An api-key rejection (401, or Strata's 405 with an authentication_error body) on a
+            // plain answer: try the live key from Strata's run config and send once more, else
+            // relay with the fix hint appended. Streams are never checked (a rejection is not one).
+            int st = (int)ur.StatusCode;
+            string pct = ur.ContentType ?? "";
+            if (!keyFixed && (st == 401 || st == 405) && pct.IndexOf("text/event-stream") < 0)
+            {
+                byte[] edata = ReadAll(ur.GetResponseStream());
+                ur.Close();
+                if (LooksLikeAuthRejection(st, edata))
+                {
+                    if (RefreshKeyFromLaunch())
+                    {
+                        Log("retry: the upstream rejected the api key (proxied request); re-read it from Strata's run config");
+                        keyFixed = true;
+                        continue;
+                    }
+                    Log("auth: the upstream rejected the api key (proxied request) and no local run config could refresh it");
+                    edata = AnnotateAuthError(edata);
+                }
+                RelayPlain(ctx, st, pct, edata);
+                return;
+            }
+            HttpListenerResponse resp = ctx.Response;
+            resp.StatusCode = st;
+            foreach (string hk in ur.Headers.AllKeys)
+            {
+                if (hk == null) continue;
+                string lk = hk.ToLowerInvariant();
+                if (lk == "transfer-encoding" || lk == "connection" || lk == "content-length" ||
+                    lk == "server" || lk == "date" || lk == "content-type") continue;
+                try { resp.Headers[hk] = ur.Headers[hk]; } catch { }
+            }
+            string ct = ur.ContentType;
+            if (!string.IsNullOrEmpty(ct)) resp.ContentType = ct;
+            if (ct != null && ct.IndexOf("text/event-stream") >= 0)
+            {
+                resp.SendChunked = true;
+                try
+                {
+                    Stream us = ur.GetResponseStream();
+                    byte[] chunk = new byte[65536];
+                    while (true)
+                    {
+                        int got = us.Read(chunk, 0, chunk.Length);
+                        if (got <= 0) break;
+                        resp.OutputStream.Write(chunk, 0, got);
+                        resp.OutputStream.Flush();
+                    }
+                }
+                catch { Log("client went away; closing the upstream request"); }
+                finally { ur.Close(); }
+                try { resp.Close(); } catch { }
+                return;
+            }
+            byte[] data = ReadAll(ur.GetResponseStream());
+            ur.Close();
+            try
+            {
+                resp.ContentLength64 = data.Length;
+                resp.OutputStream.Write(data, 0, data.Length);
+                resp.Close();
+            }
+            catch { }
             return;
         }
-        byte[] data = ReadAll(ur.GetResponseStream());
-        ur.Close();
+    }
+
+    // Relay a plain (non-stream) upstream answer: status, content type, body.
+    void RelayPlain(HttpListenerContext ctx, int code, string ct, byte[] data)
+    {
+        HttpListenerResponse resp = ctx.Response;
+        resp.StatusCode = code;
+        if (!string.IsNullOrEmpty(ct)) resp.ContentType = ct;
         try
         {
             resp.ContentLength64 = data.Length;
