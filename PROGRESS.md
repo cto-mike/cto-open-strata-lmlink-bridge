@@ -100,7 +100,7 @@
   needs a second machine (proposed incremental test: Bionic on a second Windows 11 host, above);
   macOS perf notes are candidates for a `docs/` guidance page. Known caveat: LM Studio runtime
   selection may revert across restarts — re-select + doctor warns.
-- **Last updated:** 2026-12-15 10:27 EST (GMT-5, machine local time)
+- **Last updated:** 2026-12-15 16:11 EST (GMT-5, machine local time)
 
 ## Phase status
 
@@ -809,6 +809,28 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-15 16:11 EST (GMT-5) - post-reboot 405 fixed (stale bridge.json api_key); TROUBLESHOOTING.md added
+- LM Studio reported `405 authentication_error: Invalid or missing API key` after the laptop
+  reboot. Root cause: the installed `bridge.json` still carried the install-time (12/12)
+  `api_key`; Strata's run config had been rewritten today with a new key. `/health` is
+  unauthenticated, so LM Studio's health check and doctor/status stayed green while every chat
+  POST was rejected — the blind spot is now documented in TROUBLESHOOTING.md.
+- Fixed by syncing `bridge.json` `models[].api_key` to the run-config value; user reloaded the
+  model; `strata-bridge.log` confirms chats flowing post-fix. Re-running `install.ps1` is the
+  supported re-sync path (the installer reads `api_key` from the run configs,
+  `bridge/installer.py`).
+- Naming questions answered: picker entry name = the linked GGUF **filename** (installer hardlink
+  keeps the source name, `trunk40.gguf`); loaded display name = Strata `/props` `model_alias`
+  passthrough (run-config `model_name`, quant suffix stripped by LM Studio) — it tracks whatever
+  Strata serves on that port. GGUF `general.name` (`Qwen4-35B-A3B`) is **not** the source. A
+  friendly label like "CTO-Strata-LMLink-Bridge" is feasible (rename the link + an
+  installer/engine label option) — proposed to user, not built.
+- Added root `TROUBLESHOOTING.md` (living doc): 405/stale-key runbook, health-vs-chat auth blind
+  spot, name-provenance table, split-host key sharing (manual today; auto-sync planned), log
+  locations, post-reboot 60-second checklist. Linked from README.
+- Follow-ups proposed: installer/doctor key auto-sync + authenticated doctor probe; friendly
+  model-label override.
 
 ### 2026-12-15 10:27 EST (GMT-5) - README: Linux removed from platform claims; mirror contributor attribution verified
 

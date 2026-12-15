@@ -57,6 +57,10 @@ Check / troubleshoot:
 .\uninstall.ps1  # remove everything the install added (idempotent)
 ```
 
+When something misbehaves, [TROUBLESHOOTING.md](TROUBLESHOOTING.md) walks symptom → cause → fix:
+the stale-API-key 405, upstream unreachable, where every displayed name comes from, two-host key
+sharing, and a post-reboot checklist.
+
 Useful install flags: `--manage` lets the bridge start/stop Strata for you (off by default —
 FR-10); `--protect-port <port>` refuses to touch a server on that port (the port serving your
 live agent sessions should always be protected); `--no-patch-strata` skips the optional
