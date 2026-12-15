@@ -86,6 +86,14 @@ Work after the v0.1.0 tag (2026-12-12).
 - Forgejo repo transferred from `[redacted-account]` to `mikeomni`. Canonical URL:
   [private-repo-url]
   (the old `[redacted-account]` URL returns a 301 that git does not follow — use the new URL).
+- Package version aligned with the release: `pyproject.toml` / `bridge.__version__` bumped
+  0.1.0 → 0.2.0 at the tag. After installing, the runtime alias is
+  `strata-windows-x86_64@0.2.0` (re-select it — `lms runtime list` shows what LM Studio sees).
+- Release artifacts attached to the v0.2.0 release on both forges:
+  `strata-lmlink-bridge-0.2.0.zip` (Windows standalone package — the GitHub mirror's copy is
+  built from the redacted tree) and `StrataBridge.dmg` (macOS StrataBridge, Phase 2 build;
+  also in `mac-platform/strata-bridge/dist/`).
+
 ## [0.1.0] - 2026-12-12
 
 First standalone release (tag `v0.1.0`, commit `17eb153`).

@@ -1,6 +1,6 @@
 [project]
 name = "strata-lmlink-bridge"
-version = "0.1.0"
+version = "0.2.0"
 description = "Bridge Strata models into LM Studio / LM Link / Bionic on Windows, macOS and Linux"
 readme = "README.md"
 requires-python = ">=3.10"

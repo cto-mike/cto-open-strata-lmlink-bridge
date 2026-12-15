@@ -22,9 +22,10 @@ Full design: [`SPEC.md`](SPEC.md) · build plan: [`PLAN.md`](PLAN.md) · build j
 
 Windows engine path: Phases 0–4a complete — cross-platform core, installer, compiled engine
 (`engine/strata-bridge.exe`, C#), Strata integration polish, and same-machine protected
-dry-run, all verified on real hardware; released as v0.1.0. The split-host config tooling
-(`config.ps1`, labelled SERVER vs CLIENT) is in; Phase 4b (the bridge's own remote-host
-topology) awaits a second machine.
+dry-run, all verified on real hardware; released as v0.1.0, then **v0.2.0** (2026-12-15:
+macOS StrataBridge, split-host config helper, vision mmproj discovery, cold-load tunings —
+CHANGELOG.md for the full list). Phase 4b (the bridge's own remote-host topology) awaits a
+second machine.
 
 macOS path: **Phase 5 delivered** — [`mac-platform/`](mac-platform/README.md) ships *StrataBridge*,
 a symlink-registration app that makes Strata-installed models visible to LM Studio (and thus to
@@ -41,7 +42,7 @@ Requirements: Windows 10/11, LM Studio installed, Strata set up with at least on
 # 2. install the backend into LM Studio (reads your Strata run configs)
 .\install.ps1
 # 3. select the runtime and restart LM Studio (backends are scanned at startup)
-lms runtime select strata-windows-x86_64@0.1.0
+lms runtime select strata-windows-x86_64@0.2.0
 ```
 
 Then in LM Studio: load any of your Strata models from the `strata` folder — LM Studio starts the
