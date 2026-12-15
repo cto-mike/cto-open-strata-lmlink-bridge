@@ -89,7 +89,7 @@
   needs a second machine (proposed incremental test: Bionic on a second Windows 11 host, above);
   macOS perf notes are candidates for a `docs/` guidance page. Known caveat: LM Studio runtime
   selection may revert across restarts — re-select + doctor warns.
-- **Last updated:** 2026-12-14 21:19 EST (GMT-5, machine local time)
+- **Last updated:** 2026-12-14 21:25 EST (GMT-5, machine local time)
 
 ## Phase status
 
@@ -798,6 +798,19 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-14 21:25 EST (GMT-5) - Independent audit: live GitHub mirror carries no internal-host references
+
+mikeomni asked to be sure the public copy stays free of the internal Forgejo host. Verified
+against the live remote (not the build script's own output): fresh clone of the GitHub mirror,
+then scanned every commit's tree across all history plus every commit message and
+author/committer identity for the internal host, its fragments, the old account name, and the
+internal domain (case-insensitive) - zero hits; refs are main + v0.1.0 only. The redaction
+rules (full URL / full host / bare fragments, longest-match-first) cover this, and the script
+re-verifies before every push. Side finding: README, configtool help, example config, and
+tests use the textbook placeholder addresses 192.168.1.50/51 as generic examples - not
+internal infrastructure; flagged to mikeomni in case they collide with a real internal
+address (left as-is for now).
 
 ### 2026-12-14 21:19 EST (GMT-5) - shrapnelrp timezone recorded: GMT+8
 
