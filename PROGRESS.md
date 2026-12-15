@@ -81,6 +81,10 @@
   (covered); shrapnelrp=`cto-shrapnelrp` **confirmed** 2026-12-14, invited as collaborator on
   the private mirror. Pitfall: GitHub's new-repo preview can create **SHA-256** repos — the
   mirror destination must stay SHA-1 (recreated once). Re-run the mirror after each flip.
+- **v0.2.0 RELEASED (2026-12-15):** second standalone release cut + published on both forges -
+  Forgejo `mikeomni/cto-open-strata-lmlink-bridge` and GitHub mirror `cto-mike/...`, annotated
+  tag `v0.2.0` (shrapnelrp's Phase 2 push `ae4dcf4` integrated by rebase first; see journal).
+  CHANGELOG `[0.2.0] - 2026-12-15`. GitHub repo still PRIVATE until mikeomni flips it public.
 - **Proposed next test (mikeomni, PLAN 4b):** Bionic on a **second Windows 11 host** joined to the
   LM Link mesh, reaching the Mac-served model (multi-device mesh, no bridge). Clarification: the
   Phase 5 cross-host test used a *separate* Windows 11 laptop for Bionic; mikeomni's own earlier
@@ -89,7 +93,7 @@
   needs a second machine (proposed incremental test: Bionic on a second Windows 11 host, above);
   macOS perf notes are candidates for a `docs/` guidance page. Known caveat: LM Studio runtime
   selection may revert across restarts — re-select + doctor warns.
-- **Last updated:** 2026-12-15 01:22 EST (GMT-5, machine local time)
+- **Last updated:** 2026-12-15 09:48 EST (GMT-5, machine local time)
 
 ## Phase status
 
@@ -798,6 +802,33 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-15 09:48 EST (GMT-5) - v0.2.0 released on Forgejo + the public GitHub mirror
+
+mikeomni asked for a new release on both forges. Version: **v0.2.0** - minor bump, new
+features since v0.1.0 (mac-platform StrataBridge, config helper, vision mmproj discovery).
+Flow: CHANGELOG `[Unreleased]` -> `[0.2.0] - 2026-12-15` (added the joint-copyright LICENSE
+item + a StrataBridge Phase 2 entry; dropped the stale "planned (not yet live)" mirror note -
+the mirror is live), annotated tag `v0.2.0`, then release records via each forge's API using
+the stored credentials (never echoed): Forgejo `.../releases/tag/v0.2.0` and GitHub
+`.../releases/tag/v0.2.0`.
+
+- **Caught a live push race:** Forgejo `main` had moved while we prepared - shrapnelrp's
+  Phase 2 commit `ae4dcf4` (authored 2026-12-15 20:40 GMT+8 - the offset convention paying
+  off). The first `main` push was rejected (non-fast-forward) and the first tag push landed
+  on a side branch; the two release commits were rebased onto `ae4dcf4` (no conflicts -
+  disjoint files), the tag retagged on the integrated tip and force-moved on Forgejo.
+  Forgejo `main` and the `v0.2.0` tag both sit on the integrated tip before the release
+  records were created.
+- **Mailmap extended:** shrapnelrp's newer Forgejo email (`users.noreply.local`) now maps to
+  the `cto-shrapnelrp` mirror identity, keeping the mirror consistent.
+- **Mirror script hardened:** the first v0.2.0 mirror run exited 1 at `git push` - Windows
+  PowerShell 5.1 turns git's normal stderr progress into a terminating error under
+  `ErrorActionPreference=Stop`. The push itself had completed (GitHub refs verified after);
+  the push step now relaxes the preference just around `git push`. Redaction check ran clean
+  again: no [redacted]/[redacted]/[redacted-account]/[redacted-domain] in content, messages or identities.
+- Release notes on both forges summarize the `[0.2.0]` changelog section; the GitHub copy
+  adds a read-only-mirror footer. Neither release body names an internal host.
 
 ### 2026-12-15 01:22 EST (GMT-5) - Root LICENSE: joint copyright line (upstream + team handles)
 
