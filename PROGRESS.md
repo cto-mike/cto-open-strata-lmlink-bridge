@@ -15,6 +15,11 @@
 
 ## Resume here
 
+- **Wizard shipped (2026-12-15 20:47 EST):** `wizard.ps1` / `python wizard.py` (`bridge/wizard.py`) —
+  interactive guided setup: detects LM Studio + runtime + Strata run configs, then either runs the
+  regular install (same machine) or walks the split-host Q&A (address/port/api key, live probe,
+  stand-in config, install, or `--no-models` backend-only). Reuses the verified install/probe paths;
+  **90 tests green**. The macOS path (`python3 wizard.py`) is not re-tested yet. Journal entry below.
 - **Current position:** **Phase 3 COMPLETE** (2026-12-12): mmproj discovery from `vision` config fields,
   `/v1/models` fields satisfied by upstream Strata (patcher present, state `upstream` — no patch applied),
   guardrail/status coverage tested (FR-8), and the three tunings done: `wait_for_strata_s` derived from
@@ -817,6 +822,41 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-15 20:47 EST (GMT-5) - interactive wizard shipped (`bridge/wizard.py`, `wizard.ps1`)
+
+- Implemented the option mikeomni chose in the 20:45 Q&A: an interactive wizard for users not
+  comfortable with the CLI. New module `bridge/wizard.py` + root shim `wizard.py` + launcher
+  `wizard.ps1` (pauses at the end for double-click use; `--no-pause` skips that).
+- Design: the wizard only *picks answers* - every action runs through the verified code paths
+  (`installer.main` for installs, its own lenient probe for checks). It never refactors the
+  installer or `configtool.cmd_probe` (the probe there exits; the wizard's returns data).
+  - `find_runtime` / `find_run_configs`: detection mirrors `fallback_backend`/`run_configs`
+    (manifest check; `--native` + `model_name` filter) but without exiting; `--instances` /
+    `--strata-dir` are forwarded to the install call so detection and install read the same files.
+  - Same-machine case (run configs found): confirms, then plain install (+ passthrough flags like
+    `--manage`). Split-host case: asks address/port/api key (getpass when a tty), probes the server
+    live, offers its served model names as the default model name, asks for the GGUF path - empty
+    means `--no-models` backend-only install - otherwise writes the stand-in run config
+    (TROUBLESHOOTING's exact shape, `--standin` overridable, default `client-model.json`) and
+    installs from it. Ends with the `lms runtime select` / restart / load steps.
+  - Missing LM Studio or llama.cpp runtime: clear exit with the fix, before any questions.
+- Tests: 8 new in `tests/test_wizard.py` (stand-in shape; runtime/config detection + filters;
+  probe lenient against a mock upstream and a dead port; three end-to-end flows - same machine,
+  split-host backend-only, split-host with GGUF - asserting bridge.json, links and the stand-in
+  file). Detection isolated via nonexistent `--instances`/`--strata-dir` so tests never touch the
+  real user Strata folder. Full suite **90 passed** (82 before).
+- Docs: README quick start + "Two computers" caveat point at the wizard; TROUBLESHOOTING
+  split-host section gains a "prefer a guided flow?" callout; `config.ps1 checklist` steps 2-3
+  mention it; CHANGELOG [Unreleased] Added + Docs.
+- **macOS re-test note:** the module is plain Python (works on macOS/Linux: `python3 wizard.py`);
+  only `wizard.ps1` is Windows-only. The Mac wizard path has NOT been re-tested yet - run the
+  suite and a `python3 wizard.py` pass on the Mac before calling it cross-platform verified.
+- Live Strata server (pid 11872 / port 18500) untouched: probes in tests hit a local mock; the
+  only real-network call in the suite is the dead-port leniency check (connection refused, 127.0.0.1:1).
+
+**Next action:** commit; optionally re-test the wizard on the Mac (see note above); parked:
+binary/GUI wizard (judged heavier, macOS-unhelpful).
 
 ### 2026-12-15 20:45 EST (GMT-5) - server-mode dependency Q&A; TROUBLESHOOTING made explicit
 

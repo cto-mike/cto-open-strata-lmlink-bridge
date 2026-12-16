@@ -1,0 +1,182 @@
+"""Wizard tests: detection, stand-in shape, probe leniency, and the three flows (same machine,
+split host with GGUF, split host backend-only) against a fake LM Studio home - no real LM Studio
+or Strata needed. Detection is isolated with --instances/--strata-dir so the tests never see the
+real user's Strata folder."""
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import pytest
+
+from bridge import installer, wizard
+
+FALLBACK = ("llama.cpp-win-x86_64-nvidia-cuda13-avx2-9.9.9" if installer.IS_WINDOWS
+            else "llama.cpp-linux-x86_64-nvidia-cuda12-avx2-9.9.9")
+
+
+def make_home(tmp):
+    home = tmp / "lmstudio"
+    (home / "extensions" / "backends").mkdir(parents=True)
+    fb = home / "extensions" / "backends" / FALLBACK
+    fb.mkdir()
+    (fb / "backend-manifest.json").write_text(json.dumps({
+        "engine": "llama.cpp", "manifest_version": "4", "name": FALLBACK.rsplit("-", 1)[0],
+        "platform": "win" if installer.IS_WINDOWS else "linux",
+        "engine_protocol_server": {"runtime_kind": "llama-server", "executable_relative_path": "llama-server"},
+    }, indent=2))
+    (fb / installer.SERVER_EXE).write_bytes(b"\x00" * 8192)
+    (fb / ("lmstudiocore.dll" if installer.IS_WINDOWS else "libllama.so")).write_bytes(b"dll-bytes")
+    return home
+
+
+def fake_exe(tmp):
+    exe = tmp / "strata-bridge.exe"
+    exe.write_bytes(b"E" * 2048)
+    return exe
+
+
+def dest(home):
+    return home / "extensions" / "backends" / f"{installer.NAME}-{installer.VERSION}"
+
+
+def wizard_args(home, tmp, instances=None, strata_dir=None):
+    """Wizard args for a test: isolated detection (nonexistent folders unless given), plus the
+    install flags the wizard passes through (a fake engine, the fake fallback, no patching)."""
+    a = ["--lmstudio-home", str(home), "--standin", str(tmp / "client-model.json"),
+         "--instances", str(instances or tmp / "no-instances"),
+         "--strata-dir", str(strata_dir or tmp / "no-strata")]
+    return a + ["--fallback", FALLBACK, "--no-patch-strata", "--engine-exe", str(fake_exe(tmp))]
+
+
+class _ScriptedInput:
+    """Feeds the wizard's questions from a list, in order; records what was asked."""
+
+    def __init__(self, lines):
+        self.lines = list(lines)
+        self.asked = []
+
+    def __call__(self, prompt=""):
+        self.asked.append(prompt)
+        return self.lines.pop(0)
+
+
+class _Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        if self.path == "/health":
+            body = json.dumps({"status": "ok", "model": "served-model"}).encode()
+        elif self.path == "/v1/models":
+            body = json.dumps({"data": [{"id": "served-model"}]}).encode()
+        else:
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+@pytest.fixture
+def mock_upstream():
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}"
+    srv.shutdown()
+    srv.server_close()
+
+
+# --------------------------------------------------------------------------------------------- units
+
+def test_build_standin_shape():
+    gguf = Path("D:/models/m.gguf")                     # str(Path) normalizes separators per platform
+    s = wizard.build_standin("qwen4-35b-a3b-ud", "192.168.1.50", 18500, "", gguf)
+    assert s == {"model_name": "qwen4-35b-a3b-ud", "host": "192.168.1.50", "port": 18500,
+                 "api_key": None, "args": ["--native", str(gguf)]}   # empty key -> None
+
+
+def test_find_runtime(tmp_path):
+    assert wizard.find_runtime(make_home(tmp_path)) == FALLBACK
+    empty = tmp_path / "empty"
+    (empty / "extensions" / "backends").mkdir(parents=True)
+    assert wizard.find_runtime(empty) is None
+    assert wizard.find_runtime(tmp_path / "nowhere") is None      # no backends folder at all
+
+
+def test_find_run_configs_filters(tmp_path):
+    d = tmp_path / ("instances" if installer.IS_WINDOWS else "strata")
+    d.mkdir()
+    good = d / ("a.json" if installer.IS_WINDOWS else "strata-m.json")
+    good.write_text(json.dumps({"model_name": "m", "args": ["--native", "g"], "port": 1}))
+    (d / ("b.json" if installer.IS_WINDOWS else "strata-b.json")).write_text(
+        json.dumps({"model_name": "m2", "args": ["--mmproj", "x"]}))     # no --native: skipped
+    found = (wizard.find_run_configs(instances=str(d)) if installer.IS_WINDOWS
+             else wizard.find_run_configs(strata_dir=str(d)))
+    assert found == [good]
+
+
+def test_find_run_configs_missing_dirs(tmp_path):
+    assert wizard.find_run_configs(instances=str(tmp_path / "nope"),
+                                   strata_dir=str(tmp_path / "nope")) == []
+
+
+def test_probe_server_ok_and_lenient(mock_upstream):
+    health, ids, err = wizard.probe_server(mock_upstream)
+    assert health == {"status": "ok", "model": "served-model"} and ids == ["served-model"] and err is None
+    health, ids, err = wizard.probe_server("http://127.0.0.1:1")
+    assert health is None and ids is None and err                # unreachable: a message, not an exception
+
+
+# --------------------------------------------------------------------------------------------- flows
+
+def test_wizard_same_machine(tmp_path):
+    home = make_home(tmp_path)
+    inst = tmp_path / "instances"
+    inst.mkdir()
+    gguf = tmp_path / "models" / "test.gguf"
+    gguf.parent.mkdir()
+    gguf.write_bytes(b"G" * 50)
+    cfg = inst / "m.json"
+    cfg.write_text(json.dumps({"model_name": "local-model", "host": "127.0.0.1", "port": 59999,
+                               "args": ["--native", str(gguf)], "api_key": "k"}))
+    inp = _ScriptedInput(["Y"])                              # "yes, Strata runs here"
+    assert wizard.main(wizard_args(home, tmp_path, instances=inst), input_fn=inp) == 0
+    reg = json.loads((dest(home) / "bridge.json").read_text())
+    assert [m["name"] for m in reg["models"]] == ["local-model"]
+    assert (home / "models" / "strata" / "local-model" / "local-model.gguf").is_file()
+
+
+def test_wizard_split_host_backend_only(tmp_path, capsys):
+    home = make_home(tmp_path)
+    inp = _ScriptedInput(["127.0.0.1", "1", "", "my-model", ""])
+    # host, port (nothing listens -> the wizard warns and carries on), key, name, no GGUF
+    assert wizard.main(wizard_args(home, tmp_path), input_fn=inp) == 0
+    reg = json.loads((dest(home) / "bridge.json").read_text())
+    assert reg["models"] == []                               # backend only
+    assert not (tmp_path / "client-model.json").exists()     # no stand-in written
+    out = capsys.readouterr().out
+    assert "BACKEND ONLY" in out and "could not reach" in out
+
+
+def test_wizard_split_host_with_gguf(tmp_path, capsys, mock_upstream):
+    home = make_home(tmp_path)
+    gguf = tmp_path / "models" / "local-copy.gguf"
+    gguf.parent.mkdir()
+    gguf.write_bytes(b"G" * 100)
+    port = mock_upstream.rsplit(":", 1)[1]
+    inp = _ScriptedInput(["127.0.0.1", port, "k", "", str(gguf)])
+    # host, port, key, model name (empty -> the served default), GGUF path
+    assert wizard.main(wizard_args(home, tmp_path), input_fn=inp) == 0
+    standin = json.loads((tmp_path / "client-model.json").read_text())
+    assert standin["model_name"] == "served-model" and standin["host"] == "127.0.0.1"
+    assert standin["port"] == int(port) and standin["api_key"] == "k"
+    reg = json.loads((dest(home) / "bridge.json").read_text())
+    m = reg["models"][0]
+    assert m["name"] == "served-model" and m["url"] == mock_upstream and m["api_key"] == "k"
+    assert m["gguf"] == str(gguf)
+    assert (home / "models" / "strata" / "served-model" / "served-model.gguf").is_file()
+    out = capsys.readouterr().out
+    assert "answers" in out and "Served models" in out      # the wizard confirmed the server live

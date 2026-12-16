@@ -322,6 +322,7 @@ def cmd_checklist(a) -> None:
     alias = installer.as_alias(f"{installer.NAME}-{installer.VERSION}")
     install_cmd = ".\\install.ps1" if win else "python install.py"
     cfg_cmd = ".\\config.ps1" if win else "python -m bridge.installer config"
+    wiz_cmd = ".\\wizard.ps1" if win else "python wizard.py"
     instances = ("%USERPROFILE%\\.strata\\data\\native-instances\\*.json" if win
                  else "$STRATA_DIR/strata-*.json")
     backend = "<LM Studio home>\\extensions\\backends" if win else "<LM Studio home>/extensions/backends"
@@ -357,6 +358,8 @@ On the CLIENT machine (LM Studio / Bionic)
      least one llama.cpp runtime present - the installer borrows that runtime's libraries.
   2. Strata on the SAME machine:  {install_cmd}
        the installer reads the run configs, links the GGUFs, and points bridge.json at them.
+       Prefer questions to commands? {wiz_cmd} - it detects the situation, asks what it cannot
+       know, and runs this install for you.
   3. Strata on ANOTHER machine: its run configs do not exist here, so the installer cannot read
      them - write a minimal stand-in (fields: model_name, host = the server's real address,
      port, api_key, and args containing --native plus a local GGUF path) and install with:
@@ -370,6 +373,8 @@ On the CLIENT machine (LM Studio / Bionic)
      or re-run the --config install once the GGUF is in place.
      Entries can be retargeted later (no start recipe = the bridge never starts Strata here):
        python -m bridge.installer config add-model --name <model> --url http://<server>:<port> [--api-key KEY]
+     {wiz_cmd} does this case interactively: asks for the server's address/port/api key, probes
+     it, offers the model names it serves, writes the stand-in, installs, and verifies.
   4. Check the registry and the server:
        python -m bridge.installer config validate
        python -m bridge.installer config probe <the url above>

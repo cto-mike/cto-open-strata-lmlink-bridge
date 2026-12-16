@@ -32,6 +32,14 @@ Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 20
   from scratch). The closing note prints the add-a-model-later paths: `--config <stand-in>`, or
   `config add-model` + a GGUF inside `models\strata\<name>\` (the engine's folder rule matches it
   without a `gguf` field). Covered by three new tests.
+- `wizard.ps1` / `python wizard.py` (`bridge/wizard.py`): guided setup for users who would rather
+  answer questions than remember invocations. It detects what is on the machine (LM Studio, a
+  llama.cpp runtime, Strata's run configs), then branches: the standard same-machine case runs the
+  regular install; a split-host machine gets asked for the server's address/port/api key, is
+  probed live (with the model names it serves offered as the default), gets the stand-in run
+  config written for it, installs from it — or, with no GGUF yet, installs backend-only — and
+  finishes with the LM Studio next steps. Everything runs through the verified install/probe code
+  paths; the wizard only picks the answers. Covered by eight new tests.
 
 ### Changed
 
@@ -70,6 +78,11 @@ Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 20
   Desktop's **server mode** must already be on (any OpenAI-compatible server works the same way);
   the opt-in managed mode (`install --manage`) is the only case where the engine starts the server
   itself, and split-host entries never carry a start recipe. No code change.
+- The new wizard is pointed to from the docs (2026-12-15): README quick start + the "Two computers"
+  caveat, TROUBLESHOOTING's split-host section ("prefer a guided flow?" callout), and
+  `config.ps1 checklist` steps 2–3 (same-machine and split-host). Note for re-testing: the wizard
+  module is plain Python and runs on macOS/Linux too (`python3 wizard.py`); only the `wizard.ps1`
+  launcher is Windows-only, and the Mac side has not been re-tested yet.
 
 ## [0.2.0] - 2026-12-15
 

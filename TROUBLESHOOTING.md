@@ -207,6 +207,12 @@ But the **installer is a same-machine tool**, and that trips people up:
 
 The working split-host procedure with the current code:
 
+> **Prefer a guided flow?** `.\wizard.ps1` (Windows; macOS/Linux: `python3 wizard.py`) covers
+> steps 1–3 as questions: it detects whether this is a split-host machine, asks for the server's
+> address/port/api key, probes it and offers the model names it serves, asks where the GGUF is
+> (empty = backend-only install), writes the stand-in config below, installs, and prints the
+> verification steps. Same code paths as the commands — it only picks the answers.
+
 1. **Copy the GGUF to the client machine.** LM Studio only exposes models it has *indexed*, and
    entries come from files — the bridge never reads the file's contents (pure proxy), but without a
    local file there is nothing to load and nothing for Bionic to see. (Full model: ~24 GB for the

@@ -45,6 +45,10 @@ Requirements: Windows 10/11, LM Studio installed, Strata set up with at least on
 lms runtime select strata-windows-x86_64@0.2.0
 ```
 
+Prefer questions to commands? `.\wizard.ps1` — a guided flow that detects your setup, asks for
+what it cannot know (server address, api key, model location — including the split-host case below)
+and runs the same install for you.
+
 Then in LM Studio: load any of your Strata models from the `strata` folder — LM Studio starts the
 bridge, which talks to your running Strata server. Any other GGUF model keeps using llama.cpp.
 
@@ -183,6 +187,7 @@ rule for the port).
 > stand-in config (`install.ps1 --config client-model.json`) and needs a local copy of the GGUF
 > for LM Studio to index — the full procedure is in
 > [TROUBLESHOOTING.md](TROUBLESHOOTING.md) → *"Split-host setup: Strata on another machine"*.
+> `wizard.ps1` walks this case interactively (address, port, api key, probe, stand-in, install).
 > The server machine itself stays a pure server at runtime: no LM Studio, no LM Link.
 
 ## Quick start (macOS)
