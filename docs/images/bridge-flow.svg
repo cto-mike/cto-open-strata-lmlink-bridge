@@ -2,7 +2,7 @@
   <!-- Remote Strata Server -->
   <rect x="50" y="50" width="200" height="120" rx="8" fill="#2d2d30" stroke="#0078d4" stroke-width="2"/>
   <text x="150" y="80" fill="#cccccc" font-size="14" font-weight="bold" text-anchor="middle">Remote Strata</text>
-  <text x="150" y="100" fill="#888888" font-size="12" text-anchor="middle">192.168.11.152:47832</text>
+  <text x="150" y="100" fill="#888888" font-size="12" text-anchor="middle">strata-server.local:47832</text>
   <text x="150" y="120" fill="#aaaaaa" font-size="11" text-anchor="middle">serving</text>
   <text x="150" y="140" fill="#aaaaaa" font-size="11" text-anchor="middle">inkling-2-mini-sq-20</text>
   

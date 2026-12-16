@@ -182,7 +182,7 @@ incoming-auth territory; use `config.ps1` (see "Two computers" in the README).
 ## Symptom: split-host load stalls near the end (~97%), then "Server stopped." / model unloads
 
 Observed on the live split-host test (2026-12-16 ~02:00 EST): the remote Strata
-(`192.168.11.152:47832`) was up and serving, the wizard install was clean (placeholder GGUF), but
+(`strata-server.local:47832`) was up and serving, the wizard install was clean (placeholder GGUF), but
 LM Studio's load bar stalled near 100%, then showed "Server stopped." and unloaded the model. The
 remote server was fine - this was an older bridge readiness gate:
 

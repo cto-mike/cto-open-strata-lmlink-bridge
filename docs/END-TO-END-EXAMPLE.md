@@ -5,7 +5,7 @@ This guide walks through a complete setup from installing the bridge on Windows 
 ## Prerequisites
 
 - **Windows 11** machine with LM Studio installed
-- **Remote Strata server** running on another machine (example: `192.168.11.152:47832`)
+- **Remote Strata server** running on another machine (example: `strata-server.local:47832`)
 - **Bionic** installed and connected to the same LM Studio instance (via LM Link or direct)
 - Model loaded on the remote Strata server (example: `inkling-2-mini-sq-20`)
 
@@ -26,7 +26,7 @@ The installer:
 
 On the **remote Strata server** machine:
 
-1. Find the Strata server's address and port (example: `http://192.168.11.152:47832`)
+1. Find the Strata server's address and port (example: `http://strata-server.local:47832`)
 2. Get the API key from the Strata UI or the run config file (usually in `~/.strata/instances/*.json`)
 
 **Note:** The API key rotates when you switch models in Strata. If you get a 401 error, refresh the key.
@@ -54,11 +54,11 @@ Strata bridge installer
 
 Does Strata run on this machine? [Y/n] n
 
-Remote Strata server address (e.g., 192.168.1.50): 192.168.11.152
+Remote Strata server address (e.g., 192.168.1.50): strata-server.local
 Port: 47832
 API key: ****...**** (hidden)
 
-Probing http://192.168.11.152:47832...
+Probing http://strata-server.local:47832...
   /health: (no /health endpoint - 404; that's fine)
   /v1/models: serves: inkling-2-mini-sq-20
   context: 131072 tokens - the wizard records this as the entry's props.context_length
@@ -102,7 +102,7 @@ Close and reopen LM Studio. The backend is scanned at startup.
 - The bridge starts and probes the remote Strata server
 - The log (`strata-bridge.log`) shows:
   ```
-  [2026-12-16 05:03:11] start: model=D:\AI\lmstudio\models\strata\pc2-inkling-2-mini-sq-20\cslb-pc2-inkling-2-mini-sq-20.gguf -> http://192.168.11.152:47832 name=pc2-inkling-2-mini-sq-20 port=50310
+  [2026-12-16 05:03:11] start: model=D:\AI\lmstudio\models\strata\pc2-inkling-2-mini-sq-20\cslb-pc2-inkling-2-mini-sq-20.gguf -> http://strata-server.local:47832 name=pc2-inkling-2-mini-sq-20 port=50310
   [2026-12-16 05:03:11] listening on 127.0.0.1:50310
   [2026-12-16 05:03:12] ready: upstream serves inkling-2-mini-sq-20
   [2026-12-16 05:03:12] props: n_ctx=131072 slots=1
@@ -179,10 +179,10 @@ The bridge sits between the remote Strata server and LM Studio, synthesizing the
 
 ```powershell
 # Probe the remote Strata server
-.\config.ps1 probe http://192.168.11.152:47832 --api-key <key>
+.\config.ps1 probe http://strata-server.local:47832 --api-key <key>
 
 # Add or update a model entry
-.\config.ps1 add-model --name pc2-inkling-2-mini-sq-20 --url http://192.168.11.152:47832 --api-key <key> --set props.context_length=131072
+.\config.ps1 add-model --name pc2-inkling-2-mini-sq-20 --url http://strata-server.local:47832 --api-key <key> --set props.context_length=131072
 
 # Check the bridge status
 .\status.ps1
@@ -202,4 +202,4 @@ See `TROUBLESHOOTING.md` for detailed diagnostics on:
 ---
 
 **Last updated:** 2026-12-16 05:17 EST (GMT-5)  
-**Tested on:** Windows 11 dev machine → remote Strata `192.168.11.152:47832`, model `inkling-2-mini-sq-20`, bridge suite 123 green (commit `3ca164e`).
+**Tested on:** Windows 11 dev machine → remote Strata `strata-server.local:47832`, model `inkling-2-mini-sq-20`, bridge suite 123 green (commit `3ca164e`).

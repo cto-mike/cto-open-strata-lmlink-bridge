@@ -68,7 +68,7 @@
   **Next:** unchanged — the PENDING split-host re-test. Caution: do NOT run `clean --dummies`
   before it; that re-test loads the very placeholder entry. Journal below.
 - **Split-host load-stall fix: /health fallback + `serves` rename mapping (2026-12-16 02:16 EST):**
-  the user's live split-host test (remote Strata `http://192.168.11.152:47832`, entry
+  the user's live split-host test (remote Strata `http://strata-server.local:47832`, entry
   `pc2-inkling-2-mini-sq-20`) stalled at ~97% loading, then "Server stopped." / model unloaded.
   Diagnosis: nothing was broken remotely - the engine's readiness gate waited on a `/health`
   `loaded:true` that this remote Strata build does not have (404), so LM Studio aborted and killed
@@ -76,7 +76,7 @@
   the wrong-model give-up next. Fix: readiness falls back to `/v1/models`, `/props` is synthesized
   when the upstream lacks it, a rejected key fails fast, and a new `serves` field in bridge.json
   maps renamed entries to the served id (the wizard offers to record it). **111 tests green.**
-  **Next:** re-run the wizard against `http://192.168.11.152:47832` (accept the placeholder and the
+  **Next:** re-run the wizard against `http://strata-server.local:47832` (accept the placeholder and the
   serves offer), restart LM Studio, load + chat - that is the PENDING TESTED.md row. Journal below.
 - **Split-host placeholder GGUF (2026-12-16 01:40 EST):** the backend-only install (Enter at the
   GGUF prompt) registers no model, so the remote model never appears in LM Studio's picker (user hit
@@ -84,15 +84,15 @@
   zero tensors) in the bridge's working directory, named after the served model, and do the full
   install; declining keeps backend-only. The installer's leftover cleanup no longer deletes `.gguf`
   files from the bridge dir. **101 tests green.** **Next:** re-run the wizard against
-  `http://192.168.11.152:47832` (accept the placeholder), restart LM Studio, load + chat — that also
+  `http://strata-server.local:47832` (accept the placeholder), restart LM Studio, load + chat — that also
   settles whether LM Studio indexes a placeholder file. Journal below.
 - **Remote Strata key verified live; serves inkling-2-mini-sq-20 (2026-12-16 00:59 EST):** the
-  user ran `config.ps1 probe ... --api-key <key>` against `192.168.11.152:47832` and got exit 0
+  user ran `config.ps1 probe ... --api-key <key>` against `strata-server.local:47832` and got exit 0
   with `serves: inkling-2-mini-sq-20` (the `/health` 404 is tolerated as designed). Key + model
   list confirmed; chat/inference is the remaining gap. **Next:** re-run the wizard to install,
   then a load/chat test through the bridge. Journal below.
 - **Wizard probe: reachable ≠ rejected; key-paste fingerprint (2026-12-16 00:47 EST):** on a fresh
-  remote Strata (`192.168.11.152:47832`) the wizard said "could not reach", but live probes showed the
+  remote Strata (`strata-server.local:47832`) the wizard said "could not reach", but live probes showed the
   server **is reachable** (`/v1/models` → 401 without key; `/health` → 404, not a route on this
   build). The wizard probe now classifies *reachable* vs *rejected* correctly (any HTTP answer =
   reachable; only timeout/refused = "could not reach"; 401/403/405 = "reachable but rejected the
@@ -1038,7 +1038,7 @@ in case the bridge needs cleaning." Scope confirmed with the user up front: dumm
   `--connections` keeps dummies; `--dummies` full removal keeps the real model; `--all`).
   **116 green** (full run ~3 min; the pytest-asyncio stderr warning is pre-existing noise).
 - Live check (read-only by design): `python clean.py` on the dev machine found 2 known-good records
-  (both split-host `http://192.168.11.152:47832`, plaintext api key inside - deleting them is a
+  (both split-host `http://strata-server.local:47832`, plaintext api key inside - deleting them is a
   key-hygiene win) and 1 dummy (`pc2-inkling-2-mini-sq-20`, placeholder + picker under
   `D:\AI\lmstudio\models\strata\`). Nothing removed. **Caution:** the PENDING split-host re-test
   loads that very placeholder entry - do not run `clean --dummies` before it.
@@ -1048,7 +1048,7 @@ in case the bridge needs cleaning." Scope confirmed with the user up front: dumm
 ### 2026-12-16 02:16 EST (GMT-5) - Split-host load stall: /health fallback, /props synthesis, `serves` rename mapping
 
 **Symptom (user's live test, ~02:00 EST).** Split-host installed via the wizard (placeholder GGUF),
-remote Strata `http://192.168.11.152:47832` serving `inkling-2-mini-sq-20`, picker entry
+remote Strata `http://strata-server.local:47832` serving `inkling-2-mini-sq-20`, picker entry
 `pc2-inkling-2-mini-sq-20`. LM Studio's load bar stalled at ~97%, then "Server stopped." and the
 model unloaded. Question asked: does LM Studio do extra preparation before 100%, and did something
 break?
@@ -1095,7 +1095,7 @@ synthesis on a Strata-kind upstream), wizard (stand-in `serves`, run-config pass
 serves note under "wrong model shown"; CHANGELOG [Unreleased] Fixed section; TESTED.md: FAIL
 (diagnosed) row for the live attempt + PENDING re-test row.
 
-**Live re-test:** PENDING - re-run the wizard against `192.168.11.152:47832` (accept placeholder +
+**Live re-test:** PENDING - re-run the wizard against `strata-server.local:47832` (accept placeholder +
 serves offer), restart LM Studio, load + chat.
 
 ### 2026-12-16 01:40 EST (GMT-5) - Split-host: wizard generates a placeholder GGUF; picker entry without a 24 GB copy
@@ -1131,7 +1131,7 @@ serves offer), restart LM Studio, load + chat.
 
 ### 2026-12-16 00:59 EST (GMT-5) - Remote Strata api key verified live; server serves inkling-2-mini-sq-20
 
-- User ran `.\config.ps1 probe http://192.168.11.152:47832 --api-key <key>` on the dev machine:
+- User ran `.\config.ps1 probe http://strata-server.local:47832 --api-key <key>` on the dev machine:
   `health: (no /health endpoint - 404; that's fine, /v1/models below is the real test)` then
   `serves: inkling-2-mini-sq-20`, exit 0. The reworked probe + `/health`-404 tolerance work
   end-to-end against the live remote server, and the user's api key is valid (no REJECTED/401).
@@ -1139,13 +1139,13 @@ serves offer), restart LM Studio, load + chat.
   all along; the wizard/probe now say so. TESTED.md PARTIAL row updated (key + model list
   verified; chat/inference still pending).
 - **Next:** re-run the wizard to install the split-host config against
-  `http://192.168.11.152:47832`, then a load/chat test through the bridge - the remaining
+  `http://strata-server.local:47832`, then a load/chat test through the bridge - the remaining
   Phase 4b gap.
 
 ### 2026-12-16 00:47 EST (GMT-5) - Wizard probe: "reachable" ≠ "rejected"; api-key paste fingerprint; config probe health-404 tolerance
 
-- User set up a **new remote Strata server** at `http://192.168.11.152:47832` and ran the wizard. It
-  said "could not reach http://192.168.11.152:47832 (health: <urlopen error timed out>)"; pasting the
+- User set up a **new remote Strata server** at `http://strata-server.local:47832` and ran the wizard. It
+  said "could not reach http://strata-server.local:47832 (health: <urlopen error timed out>)"; pasting the
   API key with CTRL-V/right-click showed nothing; and a browser at the bare `/v1` path said "Not
   found". The user aborted the wizard install and asked to **verify the connection first**.
 - **Live read-only probes** against the remote box (never the protected local server): `GET /health`
@@ -1177,7 +1177,7 @@ serves offer), restart LM Studio, load + chat.
   and how to read it); CHANGELOG [Unreleased]; TESTED.md connectivity row.
 - **Note:** the 2026-12-15 22:30 entry had been misplaced in this newest-first block; it is now
   moved to its correct position (top, directly after this entry).
-- **Next:** the user verifies the remote key with `.\config.ps1 probe http://192.168.11.152:47832
+- **Next:** the user verifies the remote key with `.\config.ps1 probe http://strata-server.local:47832
   --api-key <key>` (should list the served model + exit 0), then re-runs the wizard to install.
 
 ### 2026-12-15 22:30 EST (GMT-5) - Wizard: runtime-select offer + known-good records; user's load PASS
