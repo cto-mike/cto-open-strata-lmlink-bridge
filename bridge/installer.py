@@ -743,6 +743,99 @@ def uninstall(a) -> None:
         say("reverted", f"{path}: the /v1/models patch")
 
 
+def _placeholder_gguf(p: Path) -> bool:
+    """True if p is a wizard-generated placeholder model: the 24-byte structural GGUF stub
+    (wizard.GGUF_STUB) that wizard.make_placeholder writes. The bridge never reads a model file's
+    contents, so the stub exists only so LM Studio indexes a picker entry - these are the "dummy"
+    models `clean` removes."""
+    from . import wizard
+    try:
+        return p.is_file() and p.stat().st_size == len(wizard.GGUF_STUB) \
+            and p.read_bytes() == wizard.GGUF_STUB
+    except OSError:
+        return False
+
+
+def clean(a) -> None:
+    """Remove leftover state the wizard and installer leave behind, so a messy experiment can be
+    reset without uninstalling the whole engine:
+
+      * saved connections - the known-good records (wizard.known_good_dir): snapshots of
+        configurations that worked. A split-host record stores the server address AND the api key
+        in plaintext, so clearing them is also a key-hygiene step.
+      * dummy models - bridge.json entries whose local file is a placeholder GGUF. Each is removed
+        fully: the placeholder file, its picker link under models/strata/<name>/, and the registry
+        entry itself.
+
+    With no --connections / --dummies / --all flag it only LISTS what is there and deletes nothing,
+    so it is safe to run at any time. Real (non-placeholder) models and the installed engine are
+    never touched; strata-launch.json and stand-in run configs are left alone."""
+    home = lms_home(a.lmstudio_home)
+    from . import wizard
+
+    goods = wizard.list_known_goods(home)
+    kg_dir = wizard.known_good_dir(home)
+
+    reg_path = dest_dir(home) / "bridge.json"
+    cfg = read_json(reg_path)
+    models = cfg.get("models", []) if isinstance(cfg, dict) else []
+    dummies = [(m.get("name", "?"), Path(m["gguf"])) for m in models
+               if isinstance(m, dict) and m.get("gguf") and _placeholder_gguf(Path(m["gguf"]))]
+
+    print(f"LM Studio home     {home}")
+    n = len(goods)
+    print(f"Saved connections  {n} known-good record" + ("s" if n != 1 else "")
+          + (f"  ({kg_dir})" if n else ""))
+    for _, prof in goods:
+        print(f"    {wizard.describe_good(prof)}")
+    n = len(dummies)
+    print(f"Dummy models       {n} placeholder-backed registry entr" + ("y" if n == 1 else "ies"))
+    for name, g in dummies:
+        print(f"    {name}  (placeholder {g.name}; picker {models_root(home) / 'strata' / name})")
+
+    if not (a.connections or a.dummies or a.all):
+        print("\nNothing removed (listing only). Re-run with --connections, --dummies or --all to delete.")
+        return
+
+    if a.connections or a.all:
+        for f, _ in goods:
+            try:
+                f.unlink()
+                say("removed", f)
+            except OSError as e:
+                print(f"  could not remove {f}: {e}")
+        if kg_dir.is_dir() and not any(kg_dir.iterdir()):
+            kg_dir.rmdir()
+            say("removed", kg_dir)
+
+    if a.dummies or a.all:
+        kept = [m for m in models
+                if not (isinstance(m, dict) and m.get("gguf") and _placeholder_gguf(Path(m["gguf"])))]
+        for name, g in dummies:
+            if g.is_file():                                     # the placeholder file itself
+                try:
+                    g.unlink()
+                    say("removed", g)
+                except OSError as e:
+                    print(f"  could not remove {g}: {e}")
+            folder = models_root(home) / "strata" / name        # its picker link
+            if folder.is_dir():
+                for p in sorted(folder.iterdir()):
+                    if p.is_dir():
+                        continue
+                    try:
+                        p.unlink()
+                        say("removed", p)
+                    except OSError as e:
+                        print(f"  could not remove {p}: {e}")
+                if not any(folder.iterdir()):
+                    folder.rmdir()
+                    say("removed", folder)
+        if isinstance(cfg, dict) and len(kept) != len(models):   # drop the entries from the registry
+            cfg["models"] = kept
+            write(reg_path, (json.dumps(cfg, indent=2) + "\n").encode())
+
+
 def status(a) -> None:
     home = lms_home(a.lmstudio_home)
     print(f"LM Studio home   {home}")
@@ -910,6 +1003,16 @@ def build_parser():
                            help="leave a Strata the bridge started running when LM Studio unloads the model")
             p.add_argument("--no-patch-strata", action="store_true",
                            help="leave Strata's serve/server.py alone (the /v1/models patch)")
+    p = sub.add_parser("clean", help="remove leftover state: saved connection records (known-good "
+                       "snapshots, incl. any stored api key) and dummy models (placeholder-backed "
+                       "entries). With no delete flag it only lists what is there.")
+    add_common(p)
+    p.add_argument("--connections", action="store_true",
+                   help="delete the saved connection records (the known-good snapshots)")
+    p.add_argument("--dummies", action="store_true",
+                   help="delete each dummy model fully: its placeholder GGUF, its picker link and "
+                        "its bridge.json registry entry")
+    p.add_argument("--all", action="store_true", help="delete both saved connections and dummy models")
     from . import configtool
     p = sub.add_parser("config", help="inspect, validate and edit the project's JSON configs; each file is "
                       "labelled SERVER (the Strata machine) or CLIENT (the LM Studio / Bionic machine)")
@@ -921,8 +1024,8 @@ def main(argv: list[str] | None = None) -> int:
     a = build_parser().parse_args(argv)
     from . import configtool
     {"install": install, "uninstall": uninstall, "status": status, "doctor": doctor,
-     "config": configtool.run}[a.cmd](a)
-    if a.cmd in ("install", "uninstall"):
+     "clean": clean, "config": configtool.run}[a.cmd](a)
+    if a.cmd in ("install", "uninstall", "clean"):
         print(f"{changes} change(s)." if changes else "Nothing to change.")
     return 0
 

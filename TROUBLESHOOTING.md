@@ -100,6 +100,27 @@ link-name changes appear only after a restart.
 Note on the `skipped … port <port> is already taken` lines: stale run configs claiming a port a
 live instance already owns are deduplicated by design; the live config wins.
 
+## Symptom: leftover state after experiments — stale saved connections, phantom picker entries
+
+Wizard runs and interrupted installs can leave state behind: **known-good records** (the wizard's
+saved connections — they hold the server address and, on split-host setups, the api key **in
+plaintext**) and **dummy models** (registry entries backed by the 24-byte placeholder GGUF, with a
+picker link under `models\strata\<name>\`).
+
+`.\clean.ps1` lists exactly what is there and changes nothing. To remove it:
+
+```powershell
+.\clean.ps1 --connections   # delete the saved connection records (also clears the stored api keys)
+.\clean.ps1 --dummies       # delete each dummy fully: placeholder GGUF + picker link + registry entry
+.\clean.ps1 --all           # both
+```
+
+It only touches placeholder-backed entries — real models and the installed engine are never touched
+— and `strata-launch.json` (the key self-heal record) is left alone. Deleting the records only
+removes the wizard's one-pick reload list; nothing else reads them. After removing dummy models,
+restart LM Studio so the picker re-indexes. (If a *real* model's picker entry is what you want gone,
+that is an uninstall/reinstall concern, not `clean`.)
+
 ## Symptom: `405 … authentication_error … Invalid or missing API key`
 
 The canonical failure: a **stale API key in `bridge.json`**.

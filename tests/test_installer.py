@@ -456,3 +456,94 @@ def test_key_status_ok_missing_rejected(tmp_path):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+# --------------------------------------------------------------------------------------------- clean
+
+def make_config(tmp, name, gguf, port=59997):
+    """A Strata run config pointing --native at an arbitrary file (a placeholder or a real GGUF)."""
+    inst = tmp / "instances"
+    inst.mkdir(exist_ok=True)
+    cfg = inst / f"{name}.json"
+    cfg.write_text(json.dumps({"model_name": name, "port": port, "host": "127.0.0.1",
+                               "args": ["--native", str(gguf)], "api_key": "k"}))
+    return cfg
+
+
+def install_dummy_and_real(tmp_path):
+    """One real model (real GGUF) + one dummy model (wizard placeholder), both installed.
+    Returns (home, real_gguf, dummy_gguf)."""
+    from bridge import wizard
+    home, _ = make_home(tmp_path)
+    real_cfg, real_gguf = make_instance(tmp_path)                 # test-strata, gguf b"G"*100
+    dummy_gguf = wizard.make_placeholder(home, "dummy-model")     # dest/dummy-model.gguf (GGUF_STUB)
+    dummy_cfg = make_config(tmp_path, "dummy-model", dummy_gguf, port=59998)
+    run_install(home, [real_cfg, dummy_cfg], tmp_path)
+    return home, real_gguf, dummy_gguf
+
+
+def test_clean_nothing_to_clean(tmp_path, capsys):
+    home, _ = make_home(tmp_path)                                 # no install, no known-good records
+    installer.changes = 0
+    installer.main(["clean", "--lmstudio-home", str(home), "--all"])
+    out = capsys.readouterr().out
+    assert "0 known-good records" in out
+    assert "0 placeholder-backed registry entries" in out
+
+
+def test_clean_listing_removes_nothing(tmp_path, capsys):
+    from bridge import wizard
+    home, real_gguf, dummy_gguf = install_dummy_and_real(tmp_path)
+    wizard.save_known_good(home, {"kind": "split-host", "url": "http://a:1", "api_key": "sec", "model": "m"})
+    installer.changes = 0
+    installer.main(["clean", "--lmstudio-home", str(home)])       # no delete flag: list only
+    out = capsys.readouterr().out
+    assert "listing only" in out
+    assert dummy_gguf.is_file()                                   # placeholder kept
+    assert (home / "models" / "strata" / "dummy-model" / "dummy-model.gguf").is_file()
+    assert wizard.list_known_goods(home)                          # record kept
+    reg = json.loads((dest(home) / "bridge.json").read_text())
+    assert {m["name"] for m in reg["models"]} == {"test-strata", "dummy-model"}
+
+
+def test_clean_connections_removes_known_good_only(tmp_path):
+    from bridge import wizard
+    home, real_gguf, dummy_gguf = install_dummy_and_real(tmp_path)
+    g = wizard.save_known_good(home, {"kind": "split-host", "url": "http://a:1", "api_key": "sec", "model": "m"})
+    installer.changes = 0
+    installer.main(["clean", "--lmstudio-home", str(home), "--connections"])
+    assert not g.exists() and wizard.list_known_goods(home) == []
+    assert dummy_gguf.is_file()                                   # dummy + registry untouched
+    reg = json.loads((dest(home) / "bridge.json").read_text())
+    assert {m["name"] for m in reg["models"]} == {"test-strata", "dummy-model"}
+
+
+def test_clean_dummies_full_removal_keeps_real(tmp_path):
+    from bridge import wizard
+    home, real_gguf, dummy_gguf = install_dummy_and_real(tmp_path)
+    g = wizard.save_known_good(home, {"kind": "same-machine", "models": ["x"]})
+    dummy_picker = home / "models" / "strata" / "dummy-model" / "dummy-model.gguf"
+    assert dummy_picker.is_file()
+    installer.changes = 0
+    installer.main(["clean", "--lmstudio-home", str(home), "--dummies"])
+    assert not dummy_gguf.exists()                                # placeholder file gone
+    assert not dummy_picker.exists()                              # picker link gone
+    assert not (home / "models" / "strata" / "dummy-model").exists()   # emptied folder gone
+    reg = json.loads((dest(home) / "bridge.json").read_text())
+    assert [m["name"] for m in reg["models"]] == ["test-strata"]  # registry entry gone
+    assert real_gguf.is_file()                                    # real model untouched
+    assert (home / "models" / "strata" / "test-strata" / "test-strata.gguf").is_file()
+    assert g.is_file()                                            # known-good untouched by --dummies
+
+
+def test_clean_all_removes_everything(tmp_path):
+    from bridge import wizard
+    home, real_gguf, dummy_gguf = install_dummy_and_real(tmp_path)
+    g = wizard.save_known_good(home, {"kind": "same-machine", "models": ["x"]})
+    installer.changes = 0
+    installer.main(["clean", "--lmstudio-home", str(home), "--all"])
+    assert not g.exists() and not dummy_gguf.exists()
+    assert not (home / "models" / "strata" / "dummy-model").exists()
+    reg = json.loads((dest(home) / "bridge.json").read_text())
+    assert [m["name"] for m in reg["models"]] == ["test-strata"]
+    assert real_gguf.is_file()

@@ -18,6 +18,14 @@
 
 ## Resume here
 
+- **`clean` command: saved connections + dummy models, listing by default (2026-12-16 03:00 EST):**
+  new `clean.ps1` / `python clean.py` — with no flags it only lists leftover state (known-good
+  records, incl. their plaintext api keys, and placeholder-backed dummy models); `--connections` /
+  `--dummies` / `--all` remove it (a dummy goes fully: placeholder GGUF + picker link + bridge.json
+  entry; real models and the engine are never touched). Listing verified live on the dev machine
+  (2 records + the `pc2-inkling-2-mini-sq-20` dummy found, nothing removed). **116 tests green.**
+  **Next:** unchanged — the PENDING split-host re-test. Caution: do NOT run `clean --dummies`
+  before it; that re-test loads the very placeholder entry. Journal below.
 - **Split-host load-stall fix: /health fallback + `serves` rename mapping (2026-12-16 02:16 EST):**
   the user's live split-host test (remote Strata `http://192.168.11.152:47832`, entry
   `pc2-inkling-2-mini-sq-20`) stalled at ~97% loading, then "Server stopped." / model unloaded.
@@ -876,6 +884,34 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-16 03:05 EST (GMT-5) - `clean` command: saved connections + dummy models, listing by default
+
+User request: "add a tool or config option to clear previously saved connections and dummy models
+in case the bridge needs cleaning." Scope confirmed with the user up front: dummies get removed
+**fully** (placeholder file + picker link + registry entry), connections = known-good records only
+(the live `bridge.json` and the installed engine are not touched by that part).
+
+- `bridge/installer.py`: new `clean` subcommand + `_placeholder_gguf` helper. No flags = **list
+  only** (safe by default): counts and describes the known-good records (`wizard.list_known_goods` /
+  `describe_good`) and the dummy models - registry entries whose `gguf` file byte-equals
+  `wizard.GGUF_STUB` (the 24-byte placeholder; a real GGUF never matches). `--connections` deletes
+  the record files (+ the folder when empty); `--dummies` deletes each placeholder, its
+  `models\strata\<name>` picker files and folder, and rewrites `bridge.json` without those entries;
+  `--all` = both. `wizard` is imported **inside** the function (wizard imports installer at module
+  level - a top-level import would be circular). Thin wrappers `clean.py` / `clean.ps1` mirror the
+  uninstall pattern; `clean` joins the changes-summary in `main`. Also added to
+  `tools/make_release.ps1` so the release zip carries it.
+- Tests: 5 new in `tests/test_installer.py` (nothing-to-clean edge; listing removes nothing;
+  `--connections` keeps dummies; `--dummies` full removal keeps the real model; `--all`).
+  **116 green** (full run ~3 min; the pytest-asyncio stderr warning is pre-existing noise).
+- Live check (read-only by design): `python clean.py` on the dev machine found 2 known-good records
+  (both split-host `http://192.168.11.152:47832`, plaintext api key inside - deleting them is a
+  key-hygiene win) and 1 dummy (`pc2-inkling-2-mini-sq-20`, placeholder + picker under
+  `D:\AI\lmstudio\models\strata\`). Nothing removed. **Caution:** the PENDING split-host re-test
+  loads that very placeholder entry - do not run `clean --dummies` before it.
+- Docs: README command list, CHANGELOG [Unreleased] Added, TROUBLESHOOTING "leftover state"
+  section, TESTED.md row.
 
 ### 2026-12-16 02:16 EST (GMT-5) - Split-host load stall: /health fallback, /props synthesis, `serves` rename mapping
 

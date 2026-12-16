@@ -60,6 +60,14 @@ Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 20
   registered key: if the server serves a different model or rejects the key, it says so in plain
   words with the fix — so a model switch in Strata no longer looks like a mysterious "exited before
   becoming healthy". Covered by two new tests (ten for the wizard).
+- New `clean` command (`clean.ps1` / `python clean.py`): reset leftover state without uninstalling.
+  With no flags it only **lists** what could be removed: the wizard's saved connection records
+  (known-good snapshots — a split-host record stores the server address and api key in plaintext)
+  and the dummy models (registry entries backed by a placeholder GGUF). `--connections` deletes the
+  records (a key-hygiene win), `--dummies` removes each dummy fully — placeholder file, picker link
+  and `bridge.json` entry — and `--all` does both. Real models, the installed engine and
+  `strata-launch.json` are never touched. Five new tests (suite: 116); the listing verified live on
+  the dev machine 2026-12-16 02:58 EST (2 records + 1 dummy found, nothing removed).
 
 ### Changed
 

@@ -1,5 +1,5 @@
 # Builds the standalone release zip: dist/strata-lmlink-bridge-<version>-windows-x86_64.zip
-# Everything a user needs to install/uninstall/status/doctor on a clean machine, nothing else
+# Everything a user needs to install/uninstall/status/doctor/clean on a clean machine, nothing else
 # (no .git, no upstream reference clone, no venvs, no caches, no dist).
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -10,8 +10,8 @@ if ($pyproject -match 'version\s*=\s*"([^"]+)"') { $version = $Matches[1] } else
 
 $include = @(
     "bridge", "engine", "config", "tests", "tools",
-    "install.py", "uninstall.py", "status.py", "doctor.py", "config.py",
-    "install.ps1", "uninstall.ps1", "status.ps1", "doctor.ps1", "config.ps1",
+    "install.py", "uninstall.py", "status.py", "doctor.py", "config.py", "clean.py",
+    "install.ps1", "uninstall.ps1", "status.ps1", "doctor.ps1", "config.ps1", "clean.ps1",
     "pyproject.toml", "README.md", "LICENSE", "SPEC.md", "PLAN.md", "PROGRESS.md",
     "CHANGELOG.md", "docs"
 )

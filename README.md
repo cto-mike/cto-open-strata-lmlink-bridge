@@ -71,6 +71,7 @@ Check / troubleshoot:
 .\status.ps1     # what is installed, what is missing
 .\doctor.ps1     # settings + environment checks with warnings
 .\config.ps1 validate   # check every JSON config (each file labelled SERVER or CLIENT)
+.\clean.ps1      # list saved connections + dummy models; --connections/--dummies/--all removes them
 .\uninstall.ps1  # remove everything the install added (idempotent)
 ```
 
