@@ -104,28 +104,34 @@ def config_model_name(f: Path) -> str:
 # --------------------------------------------------------------------------------------------- stand-in config
 
 def build_standin(model_name: str, host: str, port: int, api_key: str | None, gguf: Path,
-                  serves: str | None = None) -> dict:
+                  serves: str | None = None, context_length: int | None = None) -> dict:
     """The minimal stand-in run config TROUBLESHOOTING.md documents; `install --config` accepts it.
     `host` must be the server's REAL address (the installer rewrites 0.0.0.0 to 127.0.0.1, a
     same-machine convenience that would point a split host at itself). `serves`: the id the
     upstream actually serves when the picker name is a rename - install keeps it in bridge.json
-    so the bridge matches the entry against the served id, not the display name."""
+    so the bridge matches the entry against the served id, not the display name.
+    `context_length`: the window the upstream reports for the model - install keeps it as the
+    entry's `props.context_length`, which the bridge advertises through its synthesized /props
+    when the upstream has none (without it the advertised window is the 4096 fallback and
+    Bionic refuses longer chats: TROUBLESHOOTING "Not enough context space")."""
     d = {"model_name": model_name, "host": host, "port": port,
          "api_key": api_key or None, "args": ["--native", str(gguf)]}
     if serves:
         d["serves"] = serves
+    if context_length:
+        d["props"] = {"context_length": int(context_length)}
     return d
 
 
 # --------------------------------------------------------------------------------------------- probe
 
-Probe = namedtuple("Probe", "reachable health ids err status")
+Probe = namedtuple("Probe", "reachable health ids err status ctx", defaults=(None,))
 
 
 def probe_server(url: str, api_key: str | None = None, timeout: float = 8.0) -> Probe:
     """Probe an OpenAI-compatible server; never raises.
 
-    Returns Probe(reachable, health, ids, err, status):
+    Returns Probe(reachable, health, ids, err, status, ctx):
       reachable - any HTTP answer (even 4xx/5xx) proves the server is there; only
                   connection-level failures (timeout / refused / DNS) mean unreachable.
       health    - parsed /health body, when that endpoint exists (optional on some builds:
@@ -133,6 +139,10 @@ def probe_server(url: str, api_key: str | None = None, timeout: float = 8.0) -> 
       ids       - model ids from /v1/models, when it answered with a parseable list.
       err       - connection-level failure message (only meaningful when unreachable).
       status    - HTTP status of the /v1/models answer (200, 401, ...), else None.
+      ctx       - the context_length all listed models agree on (an int), else None: Strata's
+                  /v1/models reports it per model, and the wizard records it as the entry's
+                  props.context_length so the bridge's synthesized /props advertises the real
+                  window instead of the 4096 fallback (Bionic refuses chats over that).
 
     Deliberately gentler than `config probe` (configtool.cmd_probe): the wizard asks questions,
     it does not exit - an unreachable server is a warning here, a failure there."""
@@ -157,10 +167,15 @@ def probe_server(url: str, api_key: str | None = None, timeout: float = 8.0) -> 
         except ValueError:
             pass
     body, m_err, m_conn = fetch("/v1/models")
-    ids, status = None, None
+    ids, ctx, status = None, None, None
     if body is not None:
         try:
-            ids = [x.get("id") for x in json.loads(body).get("data", []) if isinstance(x, dict)]
+            data = json.loads(body).get("data", [])
+            ids = [x.get("id") for x in data if isinstance(x, dict)]
+            ctxs = {x["context_length"] for x in data if isinstance(x, dict)
+                    and isinstance(x.get("context_length"), int)}
+            if len(ctxs) == 1:
+                ctx = ctxs.pop()
         except ValueError:
             pass
         status = 200
@@ -168,7 +183,7 @@ def probe_server(url: str, api_key: str | None = None, timeout: float = 8.0) -> 
         status = m_err.code
     reachable = body is not None or h_err is not None or m_err is not None
     err = f"health: {h_conn or m_conn}" if not reachable else None
-    return Probe(reachable, health, ids, err, status)
+    return Probe(reachable, health, ids, err, status, ctx)
 
 
 def notice_after_install(home: Path) -> None:
@@ -534,10 +549,13 @@ the server's address, its port, its api key, and where the model file (GGUF) is 
   either re-run this wizard once the GGUF is on this machine, or copy it into LM Studio's models
   folder under models\\strata\\<name>\\ and register it with:
     .\\config.ps1 add-model --name <model> --url %s%s""" % (url, f" --api-key <key>" if key else ""))
-    rc = install_split_values(home, host, port, key or None, name, gguf, standin, passthrough, fwd, serves)
+    ctx_now = p.ctx                       # p is reused below for the saved record
+    rc = install_split_values(home, host, port, key or None, name, gguf, standin, passthrough, fwd,
+                              serves, ctx_now)
     if rc == 0:
         p = save_known_good(home, {"kind": "split-host", "url": url, "host": host, "port": port,
                                    "api_key": key or None, "model": name, "serves": serves,
+                                   "context_length": ctx_now,
                                    "gguf": str(gguf) if gguf else None})
         if p:
             print(f"\n  saved a known-good record: {p.name} - the wizard offers it for a "
@@ -547,12 +565,14 @@ the server's address, its port, its api key, and where the model file (GGUF) is 
 
 def install_split_values(home: Path, host: str, port: int, key: str | None, name: str,
                          gguf: Path | None, standin: Path, passthrough: list[str],
-                         fwd: list[str], serves: str | None = None) -> int:
+                         fwd: list[str], serves: str | None = None,
+                         context_length: int | None = None) -> int:
     """Install a split-host entry from already-answered values (no questions in here)."""
     if gguf is None:
         return installer.main(["install", "--no-models", "--lmstudio-home", str(home),
                                *fwd, *passthrough])
-    standin.write_text(json.dumps(build_standin(name, host, port, key, gguf, serves), indent=2) + "\n",
+    standin.write_text(json.dumps(build_standin(name, host, port, key, gguf, serves, context_length),
+                                  indent=2) + "\n",
                        encoding="utf-8")
     print(f"\n  wrote {standin} - the stand-in run config (keep it: re-running `install --config` "
           f"with it updates the entry without the questions)")
@@ -565,8 +585,10 @@ def install_saved_split(home: Path, prof: dict, standin: Path, passthrough: list
     """Reload a saved split-host configuration without the questions: probe first (the key may be
     stale, the server may serve something else now), then install from the saved values."""
     url = prof.get("url") or None
+    probed_ctx = None
     if url:
         p = probe_server(url, prof.get("api_key") or None)
+        probed_ctx = p.ctx
         if p.status in (401, 403, 405):
             print(f"\n  probe: {url} answered but rejected the saved api key (stale?) - installing "
                   f"anyway; refresh the key by re-running the wizard on the server machine.")
@@ -583,7 +605,8 @@ def install_saved_split(home: Path, prof: dict, standin: Path, passthrough: list
         gguf = None
     rc = install_split_values(home, prof.get("host") or "127.0.0.1", int(prof.get("port") or 18500),
                               prof.get("api_key"), prof.get("model") or "", gguf,
-                              standin, passthrough, fwd, prof.get("serves"))
+                              standin, passthrough, fwd, prof.get("serves"),
+                              prof.get("context_length") or probed_ctx)
     return rc, url
 
 

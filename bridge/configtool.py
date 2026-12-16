@@ -442,6 +442,11 @@ def cmd_probe(a) -> None:
             m = json.loads(r.read())
         ids = [x.get("id") for x in m.get("data", []) if isinstance(x, dict)]
         print("serves: " + (", ".join(str(i) for i in ids) if ids else "(empty model list)"))
+        ctxs = {x.get("context_length") for x in m.get("data", []) if isinstance(x, dict)
+                and isinstance(x.get("context_length"), int)}
+        if len(ctxs) == 1:
+            print(f"context: {ctxs.pop()} tokens - the wizard records this as the entry's "
+                  f"props.context_length so the bridge advertises the real window")
     except (OSError, ValueError) as e:
         failed("models", e)
         ok = False

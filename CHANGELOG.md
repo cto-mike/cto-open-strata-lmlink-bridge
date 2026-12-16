@@ -16,6 +16,15 @@ Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 20
 
 ### Added
 
+- The split-host wizard now records the model's **real context window**: during setup it probes
+  `/v1/models`, and when the upstream reports a `context_length` (Strata does) it stores it in the
+  `bridge.json` entry as `props.context_length` - the number the bridge advertises through its
+  synthesized `/props`. Without it the advertised window is the 4096 fallback and Bionic refuses
+  longer chats client-side ("Not enough context space …", diagnosed live 2026-12-16 04:18–04:50
+  EST); the known-good reload path prefers a fresh probe over a stale record, and `config probe`
+  prints the upstream's `context:` line so existing entries can be fixed with
+  `config add-model --name <entry> --set props.context_length=<number>`. Four new assertions
+  across the wizard, installer and config-tool tests (suite: 123).
 - The wizard now finishes the last-mile step users kept forgetting: at the end of setup it offers to
   run `lms runtime select <alias>` for you (without it LM Studio hands the strata GGUF to the native
   llama.cpp engine → `check_tensor_dims ... not found`; confirmed on the dev machine 2026-12-15

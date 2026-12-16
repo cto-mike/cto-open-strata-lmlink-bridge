@@ -18,6 +18,19 @@
 
 ## Resume here
 
+- **Bionic context fix applied live + wizard now captures the real window (2026-12-16 05:10 EST):**
+  the 04:45 bullet's diagnosis was half wrong — LM Studio's slider / `--ctx-size` is NOT the lever
+  (the user typed 131072, LM Studio rejected/clamped it to `--ctx-size 1310`, and the log still
+  read `props: n_ctx=4096` after the 04:46:34 restart). The advertised window comes from the
+  bridge.json entry's `props.context_length` (default 4096) via the synthesized `/props`. Applied
+  the fix to the live entry `pc2-inkling-2-mini-sq-20` (`config add-model --set
+  props.context_length=131072`, verified in bridge.json; upstream truth probed read-only:
+  `context_length: 131072`). **User action: reload the model in LM Studio (engine caches the
+  entry at start) and start a fresh Bionic chat** — log should then show `props: n_ctx=131072`.
+  Durable code: the split-host wizard now probes `/v1/models` and records the reported
+  `context_length` as the entry's `props` (known-good reload prefers a fresh probe; `config probe`
+  prints the `context:` line for fixing existing entries). Suite 123 green (3 new tests).
+  TROUBLESHOOTING section corrected to the real lever; TESTED row awaits the user's Bionic check.
 - **Prefix live-verified; Bionic blocked on advertised context 4096 — user fix, docs written (2026-12-16 04:45 EST):**
   the `cslb-` rename worked on the user's machine (engine started on the cslb link 04:18:29 EST,
   LM Studio chat green). Bionic refuses chats with "Not enough context space …": LM Studio
@@ -912,6 +925,32 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-16 05:10 EST (GMT-5) - Bionic context: live fix applied (props.context_length=131072); wizard auto-captures it
+
+- The user tried the LM Studio-side fix: typed 131072 into the load settings' Context Length
+  (field outlined red), reloaded (engine restarted 04:46:34) - no effect. Evidence: the engine
+  launched with `--ctx-size 1310` (LM Studio clamped the value it didn't accept) and the log still
+  read `props: n_ctx=4096`. **The 04:45 diagnosis was half wrong:** the advertised window does not
+  come from `--ctx-size` at all - the bridge synthesizes `/props` from the bridge.json entry's
+  `props.context_length`, defaulting to 4096 (`bridge/core.py` synth_props; C# engine mirror).
+  LM Studio's slider only feeds `--ctx-size`, which the bridge ignores for props.
+- Live fix applied with the project's own tooling: `config add-model --name pc2-inkling-2-mini-sq-20
+  --set props.context_length=131072` (upsert; verified in bridge.json). Upstream truth re-confirmed
+  read-only: `/v1/models` → `context_length: 131072`. User must **reload the model in LM Studio**
+  (engine caches the entry at startup) and start a fresh Bionic chat; log should then show
+  `props: n_ctx=131072`. TESTED row awaits that confirmation.
+- Durable code: split-host wizard now captures the window automatically -
+  `probe_server` returns `ctx` (the agreed `context_length` across listed models), `build_standin`
+  writes it as `props`, `run_configs` carries `props` into the entry, the known-good record saves
+  it (reload prefers a fresh probe over a stale record), and `config probe` prints a `context:`
+  line so existing entries have a documented fix path. Tests: probe ctx capture + None case,
+  standin props, run_configs props passthrough/absence, config-probe output (suite 120 → 123, all
+  green). Note for future sessions: `python -m bridge.configtool` exits 0 silently (no main
+  guard) - always go through `python -m bridge.installer config ...` / `config.ps1`.
+- Docs: TROUBLESHOOTING "Not enough context space" section rewritten around the real lever
+  (probe → add-model --set → reload → fresh chat; wizard auto-capture; stub metadata demoted to
+  red herring); CHANGELOG [Unreleased] Added entry.
 
 ### 2026-12-16 04:45 EST (GMT-5) - Prefix live PASS; Bionic "Not enough context space" root-caused (advertised ctx 4096)
 

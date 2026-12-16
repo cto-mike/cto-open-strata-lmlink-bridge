@@ -88,6 +88,26 @@ class _HandlerNoHealth(_Handler):
         super().do_GET()
 
 
+class _HandlerCtx(BaseHTTPRequestHandler):
+    """/v1/models that reports context_length - what the Strata server does, and the source of
+    the entry's props.context_length (without it the bridge advertises the 4096 fallback)."""
+
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        if self.path == "/v1/models":
+            body = json.dumps({"data": [{"id": "served-model", "context_length": 131072}]}).encode()
+        else:
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
 class _HandlerAuthRequired(_Handler):
     def do_GET(self):
         self.send_error(401)
@@ -120,6 +140,15 @@ def auth_upstream():
     srv.server_close()
 
 
+@pytest.fixture
+def ctx_upstream():
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), _HandlerCtx)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}"
+    srv.shutdown()
+    srv.server_close()
+
+
 # --------------------------------------------------------------------------------------------- units
 
 def test_build_standin_shape():
@@ -134,6 +163,13 @@ def test_build_standin_serves():
     s = wizard.build_standin("pc2-m", "192.168.1.50", 18500, "", gguf, serves="m")
     assert s["serves"] == "m" and s["model_name"] == "pc2-m"
     assert "serves" not in wizard.build_standin("m", "192.168.1.50", 18500, "", gguf)
+
+
+def test_build_standin_context_length():
+    gguf = Path("D:/models/m.gguf")
+    s = wizard.build_standin("m", "192.168.1.50", 18500, "", gguf, context_length=131072)
+    assert s["props"] == {"context_length": 131072}          # carried into the entry, advertised as n_ctx
+    assert "props" not in wizard.build_standin("m", "192.168.1.50", 18500, "", gguf)
 
 
 def test_find_runtime(tmp_path):
@@ -207,7 +243,12 @@ def test_run_configs_carries_serves(tmp_path, monkeypatch):
                          "args": ["--native", "g"]})
     assert installer.run_configs([], False, tmp_path / "dest", **kw)[0]["serves"] == "m"
     kw = cfgdir("without", {"model_name": "m2", "port": 18500, "args": ["--native", "g"]})
-    assert "serves" not in installer.run_configs([], False, tmp_path / "dest", **kw)[0]
+    m = installer.run_configs([], False, tmp_path / "dest", **kw)[0]
+    assert "serves" not in m and "props" not in m           # both ride along only when present
+    # "props" (the context window the probe recorded) takes the same path into the bridge.json entry
+    kw = cfgdir("props", {"model_name": "m3", "port": 18500, "props": {"context_length": 131072},
+                          "args": ["--native", "g"]})
+    assert installer.run_configs([], False, tmp_path / "dest", **kw)[0]["props"] == {"context_length": 131072}
 
 
 def test_notice_after_install_mismatch(tmp_path, capsys, mock_upstream):
@@ -239,9 +280,17 @@ def test_probe_server_ok_and_lenient(mock_upstream):
     p = wizard.probe_server(mock_upstream)
     assert p.reachable and p.status == 200
     assert p.health == {"status": "ok", "model": "served-model"} and p.ids == ["served-model"]
-    assert p.err is None
+    assert p.err is None and p.ctx is None                # nothing reports a window -> None
     p = wizard.probe_server("http://127.0.0.1:1")
     assert not p.reachable and p.health is None and p.ids is None and p.err   # a message, not an exception
+
+
+def test_probe_captures_context_length(ctx_upstream):
+    """Strata's /v1/models reports context_length per model; the probe records it so the split-host
+    install writes it as the entry's props.context_length - the number the bridge then advertises
+    through its synthesized /props (TROUBLESHOOTING: 'Not enough context space')."""
+    p = wizard.probe_server(ctx_upstream)
+    assert p.reachable and p.ids == ["served-model"] and p.ctx == 131072
 
 
 def test_probe_reachable_when_health_missing(no_health_upstream):

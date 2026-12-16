@@ -180,6 +180,35 @@ def mock_upstream():
     srv.server_close()
 
 
+class _HandlerCtx(_Handler):
+    """/v1/models with context_length - the probe shows it, the wizard records it as props."""
+
+    def do_GET(self):
+        if self.path == "/v1/models":
+            body = json.dumps({"data": [{"id": "served-model", "context_length": 131072}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        super().do_GET()
+
+
+def test_probe_reports_context_length(capsys):
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), _HandlerCtx)
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        configtool.cmd_probe(ns(url=f"http://127.0.0.1:{srv.server_address[1]}",
+                                api_key=None, timeout=5))
+        out = capsys.readouterr().out
+        assert "context: 131072" in out and "props.context_length" in out
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
 def test_probe_reports_served_model(mock_upstream, capsys):
     configtool.cmd_probe(ns(url=mock_upstream, api_key=None, timeout=5))
     out = capsys.readouterr().out

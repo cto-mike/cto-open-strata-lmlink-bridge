@@ -357,7 +357,8 @@ def run_configs(paths: list[str], manage: bool, dest: Path, instances: str | Non
                        "api_key": c.get("api_key"), "config": str(f), "mmproj": mmproj,
                        "ready_s": int(c.get("engine_ready_s") or 0),
                        "start": start(f, port) if manage else None, "ready": ready,
-                       **({"serves": c["serves"]} if c.get("serves") else {})})
+                       **({"serves": c["serves"]} if c.get("serves") else {}),
+                       **({"props": c["props"]} if c.get("props") else {})})
     if not models:
         sys.exit(f"no Strata run configs found ({files[0].parent if files else 'the run configs folder'}): "
                  f"run Strata's setup first, or pass --config")

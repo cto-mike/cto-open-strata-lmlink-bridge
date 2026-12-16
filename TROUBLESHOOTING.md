@@ -239,10 +239,11 @@ Conversations that exceed Strata's window fail upstream, not at the bridge.
 
 ## Symptom: Bionic says "Not enough context space …" while LM Studio chats fine
 
-- LM Studio launches the bridge with `--ctx-size` taken from **its own** context setting for the
-  model, and the bridge advertises that number to clients. The placeholder GGUF has no metadata,
-  so LM Studio falls back to a small default — observed 2026-12-16: engine command line
-  `--ctx-size 4096`, log `props: n_ctx=4096 slots=1`.
+- This Strata build has no `/props` endpoint (404), so the bridge **synthesizes** one for LM
+  Studio from the `bridge.json` entry: the advertised window is the entry's
+  `props.context_length`, **defaulting to 4096** when absent. LM Studio's `--ctx-size` load
+  setting does NOT feed this number - observed 2026-12-16: with the engine launched at
+  `--ctx-size 1310` the log still read `props: n_ctx=4096 slots=1`.
 - Bionic pre-checks the conversation against that **advertised** number before sending anything,
   so a chat whose system prompt + tools + history exceed 4K tokens is refused client-side:
   "Not enough context space …". LM Studio itself copes at 4096 by trimming history, which is why
@@ -250,12 +251,22 @@ Conversations that exceed Strata's window fail upstream, not at the bridge.
 - The **real** window is unchanged and usually much larger — the upstream Strata reported
   `context_length: 131072` (128K) for `inkling-2-mini-sq-20` via `/v1/models` in the same session.
   Nothing about the bridge shrinks it; only the locally advertised number matters to the client.
-- Fix: raise **Context Length** for the bridge model in LM Studio's model load settings, reload
-  the model, and start a fresh chat (the old conversation may still exceed even a bigger window
-  once tools are counted). Bionic's own Settings → Context Override is the other knob to check.
-- If LM Studio's slider for the placeholder model is capped at the small default, the durable fix
-  is to give the placeholder GGUF real metadata (`general.architecture` + `<arch>.context_length`)
-  so LM Studio derives a proper ceiling — see the wizard (`GGUF_STUB`).
+- Fix for an existing entry: record the upstream's number and reload the model in LM Studio (the
+  engine reads the entry at startup):
+  1. `.\config.ps1 probe http://<server>:<port> --api-key <key>` — the `context:` line shows the
+     window upstream reports (Strata's `/v1/models` includes `context_length` per model).
+  2. `.\config.ps1 add-model --name <entry-name> --set props.context_length=<that number>`
+     (upserts the entry; the other fields stay untouched).
+  3. Reload the model in LM Studio, then start a **fresh** chat - the old conversation may still
+     exceed even a bigger window once tools are counted. `strata-bridge.log` should then show
+     `props: n_ctx=<the number>`.
+- New registrations need no step: the wizard probes `/v1/models` during split-host setup and
+  records the reported `context_length` in the entry as `props` automatically (same for the
+  known-good reload path, which prefers a fresh probe over a stale record).
+- Bionic's own Settings → Context Override is the other knob to check if the advertised number is
+  already right. The placeholder GGUF's missing metadata is a red herring here (the metadata fix -
+  `general.architecture` + `<arch>.context_length`, see `GGUF_STUB` - only matters for LM
+  Studio's own load settings, which the bridge ignores).
 - Duplicate picker entries ("one local icon, one network icon", same name): Bionic can list the
   same LM Studio model through two providers — the direct local one and an LM Link connection.
   Cosmetic only; pick either working entry (same model behind both) and remove the redundant
