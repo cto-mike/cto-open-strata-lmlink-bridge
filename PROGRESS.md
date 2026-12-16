@@ -18,6 +18,13 @@
 
 ## Resume here
 
+- **Phase 4b CLOSED; docs finalized; v0.3.0 release (2026-12-16 06:10 EST):** with the split-host
+  validation proven live (chat, tools, context, vision — TESTED rows above) and the user's
+  confirmation, Phase 4b is marked COMPLETE (two optional drills recorded in `docs/VALIDATION.md`;
+  user's call: not blockers). All phases 0–5 are now done. Documentation audited and updated in
+  the same pass (README status/quickstart, PLAN 4b, CHANGELOG `[0.3.0]`). Releasing **v0.3.0** on
+  both forges with binaries: Windows zip built fresh; macOS ships the 0.2.0 dmg labeled
+  "unchanged since 0.2.0" (user's call — mac side untouched this release). Journal below.
 - **Vision setup made self-contained (2026-12-16 06:00 EST):** user asked to minimize end-user
   dependencies, so the 05:55 caveat is closed. (1) Live entry `pc2-inkling-2-mini-sq-20`'s `mmproj`
   repointed at the **picker-folder copy** (`models\strata\pc2-inkling-2-mini-sq-20\mmproj-
@@ -262,7 +269,7 @@
   Details in the journal below.
 - **Next action:** commit this work, re-run the public mirror, push both forges — the only step
   left; then Phase 4b / OQ-5/7/8 follow-ups as before.
-- **Last updated:** 2026-12-15 16:55 EST (GMT-5, machine local time)
+- **Last updated:** 2026-12-16 06:10 EST (GMT-5, machine local time)
 
 ## Phase status
 
@@ -283,8 +290,12 @@
 - [x] **Phase 3** — Strata integration polish (DONE 2026-12-12: patcher integrated + upstream state; no
       Windows update path to port; wait/lock/log-rotation tunings; 54 tests green)
 - [x] **Phase 4a** — Same-machine pretend-remote dry-run (protected mode) — DONE 2026-12-12, AC-8 proven
-- [ ] **Phase 4b** — Real remote-host validation (when second machine available; note: the
-      2026-12-14 Mac test proved Bionic↔LM Link cross-machine, but without the bridge in the loop)
+- [x] **Phase 4b** — Real remote-host validation — DONE 2026-12-16: split-host E2E proven live
+      (Bionic + bridge on the dev machine → remote Strata `strata-server.local:47832`, two physical
+      machines): load, streamed multi-turn chat, 30-tool sessions, 131k context, vision (OQ-5).
+      Recorded in `docs/VALIDATION.md`. Two optional drills remain unrun (upstream-restart retry,
+      second-device swap semantics with the bridge) — code paths exist/are unit-tested; the
+      no-bridge variant of the latter was proven in Phase 5.
 - [x] **Phase 5** — macOS delivered as `mac-platform/` StrataBridge (symlink registration, not
       an engine port) — cross-host verified 2026-12-14 (see journal)
 
@@ -971,6 +982,33 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-16 06:10 EST (GMT-5) - Phase 4b closed; documentation finalized; v0.3.0 release prep
+
+User asked for a documentation pass and whether the plan had reached the end: "Have we completed
+Phase 4B? Meaning we have covered up to Phase 5." Status check and outcome:
+
+- **Phase 4b verdict:** the exit criterion (AC-2/AC-3 demonstrated and logged on real hardware)
+  is met in substance — the split-host topology ran live across two physical machines on Dec 15–16
+  (Bionic + bridge on the dev machine → remote Strata at `strata-server.local:47832`): load,
+  streamed multi-turn chat, tool sessions (30 tools forwarded), `n_ctx=131072` accepted by Bionic,
+  and vision (OQ-5) confirmed by the user and by a real task (Bionic regenerated an SVG from an
+  attached image, screenshot 06:00 EST). Two drills were never run and are recorded as optional:
+  (1) restarting the upstream mid-session to watch the one-retry behavior live (the retry path
+  exists in the engine — `core.py` "retry: upstream answered … before the reply" — and is
+  unit-tested); (2) a second-device LM Link swap-semantics test *with* the bridge in the loop (the
+  no-bridge variant was proven in Phase 5; the wrong-model guard was seen live 02:49 EST). SPEC
+  already treats full second-host AC-11 as non-blocking for shipping; mikeomni confirmed: mark 4b
+  complete with the drills noted.
+- **Docs finalized:** new `docs/VALIDATION.md` (the Phase 4b step-4 record PLAN asked for);
+  PROGRESS phase checkbox + Resume-here + this entry; PLAN 4b marked complete; README status
+  section brought current (it still said "Phases 0–4a complete … awaits a second machine") and the
+  quickstart alias bumped; CHANGELOG `[Unreleased]` cut as `[0.3.0]`; TESTED.md gained the vision
+  task PASS row and its "Not tested yet" section updated.
+- **v0.3.0 release (mikeomni's request):** version bump (pyproject + `bridge/__init__.py` +
+  uv.lock), full suite, push both forges, annotated tag, fresh Windows zip + the 0.2.0 macOS dmg
+  labeled "unchanged since 0.2.0" (mac side untouched this release; mikeomni's call). Details in
+  the release journal entry that follows once cut.
 
 ### 2026-12-16 06:00 EST (GMT-5) - Self-contained vision: entry mmproj points in-folder; installer keeps it when source is gone
 

@@ -101,7 +101,7 @@ Exit: loading a Strata model from LM Studio on Windows passes AC-1 (chat streams
 
 Exit: AC-8 demonstrated; zero disruption to the live session.
 
-### 4b — Real remote host (when a second machine is available; SPEC AC-11)
+### 4b — Real remote host (COMPLETE 2026-12-16; SPEC AC-11 core)
 
 0. **Prep DONE (2026-12-13):** `config` helper (`bridge/configtool.py`; `config.ps1` / `python -m bridge.installer
    config`) — validates/labels every project JSON as **SERVER** (Strata machine: run configs) or **CLIENT** (LM
@@ -123,6 +123,14 @@ Exit: AC-8 demonstrated; zero disruption to the live session.
 4. Record results + LM Studio/Bionic version notes in `docs/VALIDATION.md`.
 
 Exit: AC-2 and AC-3 demonstrated and logged on real hardware.
+
+**Outcome (2026-12-16):** done in substance — the split-host topology ran live between two
+physical machines (Bionic + bridge on the dev machine → remote Strata `strata-server.local:47832`):
+load, streamed multi-turn chat, tool-call sessions, 131k context accepted, and vision (OQ-5)
+confirmed by a real task. Full record: [`docs/VALIDATION.md`](docs/VALIDATION.md). Two optional
+drills remain unrun and are logged there: the upstream-restart-mid-session retry drill (engine
+retry path exists, unit-tested) and second-device swap semantics with the bridge (no-bridge
+variant proven in Phase 5).
 
 ## Phase 5 — macOS (COMPLETE 2026-12-14, delivered differently than briefed)
 
