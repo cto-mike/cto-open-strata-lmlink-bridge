@@ -9,7 +9,7 @@
 
 | Date (offset) | Platform / machine | Model | Load path | Result | Notes / evidence |
 |---|---|---|---|---|---|
-| 2026-12-16 00:26–00:45 EST (GMT-5) | Windows 11 dev machine → remote Strata `192.168.11.152:47832` (no model loaded) | — (connectivity only) | n/a — wizard/probe verification, no inference | **PARTIAL** | Read-only probes: `/health` → 404 (not a route on this build), `/v1/models` → 401 without a key = server **reachable**, key required. The reworked wizard probe + `config.ps1 probe` now report this correctly (previously both misread a reachable-but-`/health`-404 server as unreachable). The user's earlier "timed out" was transient. Model list + chat still need the user's key — not yet run. |
+| 2026-12-16 00:26–00:59 EST (GMT-5) | Windows 11 dev machine → remote Strata `192.168.11.152:47832` (no model loaded) | — (connectivity only; server serves inkling-2-mini-sq-20) | n/a — wizard/probe verification, no inference | **PARTIAL** | Read-only probes: `/health` → 404 (not a route on this build), `/v1/models` → 401 without a key = server **reachable**, key required. The reworked wizard probe + `config.ps1 probe` now report this correctly (previously both misread a reachable-but-`/health`-404 server as unreachable). The user's earlier "timed out" was transient. **00:59 follow-up:** user ran `config.ps1 probe http://192.168.11.152:47832 --api-key <key>` → exit 0 with `serves: inkling-2-mini-sq-20` (key valid; the `/health` 404 was tolerated as designed). Chat/inference still pending — wizard install is next. |
 | 2026-12-15 22:13 EST (GMT-5) | Windows 11, dev machine (mikeomni) | Qwen4-35B-A3B-UD-Q4_K_XL | strata-bridge runtime | **PASS** | User confirmed load + hello response after a wizard re-run + `lms runtime select strata-windows-x86_64@0.2.0` + LM Studio restart. The earlier post-restart failure carried the same `check_tensor_dims` signature as the FAIL row below — the GGUF went to the native llama.cpp loader because the strata runtime was not the *selected* engine; the registry was fine. The wizard now offers to run the select itself. |
 | 2026-12-15 ~21:22 EST (GMT-5) | Windows 11, dev machine | Inkling-2-Mini (live-server switch attempt) | native llama.cpp 2.87.0 loader (load fell back off the bridge) | **FAIL** | `check_tensor_dims: per_layer_token_embd.weight not found` — this llama.cpp build cannot load the GGUF; the bridge itself never ran (by-design give-up with a stale registry). See TROUBLESHOOTING "switched the model in Strata". |
 | 2026-12-13/14 session (shrapnelrp, GMT+8) | macOS 26.7.3, MacBook Air M3 24 GB (Strata 0.2.29, LM Studio 0.4.31+1) | Qwen4 35B UD-Q4_K_XL | StrataBridge symlinks + LM Studio's own engine, reached over LM Link from a Windows 11 PC (Bionic) | **PASS** | Cross-host end-to-end. ~15 tok/s peak, RAM-bound at 24 GB; never run the same model in Strata and Bionic at once (MAC-FINDINGS §8, journal 2026-12-14 07:28). |
@@ -20,9 +20,9 @@
 ## Not tested yet
 
 - **Split-host bridge topology** (bridge on one machine, Strata on another — Phase 4b): a remote
-  Strata server now exists (`192.168.11.152:47832`) and connectivity is confirmed (see PARTIAL row
-  above), but the full install/load/chat path over the split-host topology is still pending the
-  user's key + a complete run. Only the split-host *config* path (stand-in + probe) is exercised.
+  Strata server now exists (`192.168.11.152:47832`) and connectivity + api key are confirmed
+  (see PARTIAL row above), but the full install/load/chat path over the split-host topology is
+  still pending a complete run. Only the split-host *config* path (stand-in + probe) is exercised.
 - **macOS wizard path** (`python3 wizard.py`): the wizard module is plain Python and should run,
   but the Mac side has not been re-tested.
 - **Models beyond the rows above:** the tested scenarios are Qwen4-35B-A3B variants (and the

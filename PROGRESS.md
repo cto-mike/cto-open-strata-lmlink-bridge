@@ -18,6 +18,11 @@
 
 ## Resume here
 
+- **Remote Strata key verified live; serves inkling-2-mini-sq-20 (2026-12-16 00:59 EST):** the
+  user ran `config.ps1 probe ... --api-key <key>` against `192.168.11.152:47832` and got exit 0
+  with `serves: inkling-2-mini-sq-20` (the `/health` 404 is tolerated as designed). Key + model
+  list confirmed; chat/inference is the remaining gap. **Next:** re-run the wizard to install,
+  then a load/chat test through the bridge. Journal below.
 - **Wizard probe: reachable ≠ rejected; key-paste fingerprint (2026-12-16 00:47 EST):** on a fresh
   remote Strata (`192.168.11.152:47832`) the wizard said "could not reach", but live probes showed the
   server **is reachable** (`/v1/models` → 401 without key; `/health` → 404, not a route on this
@@ -852,6 +857,19 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-16 00:59 EST (GMT-5) - Remote Strata api key verified live; server serves inkling-2-mini-sq-20
+
+- User ran `.\config.ps1 probe http://192.168.11.152:47832 --api-key <key>` on the dev machine:
+  `health: (no /health endpoint - 404; that's fine, /v1/models below is the real test)` then
+  `serves: inkling-2-mini-sq-20`, exit 0. The reworked probe + `/health`-404 tolerance work
+  end-to-end against the live remote server, and the user's api key is valid (no REJECTED/401).
+- This closes the "could not reach" investigation from the 00:47 entry: the server was reachable
+  all along; the wizard/probe now say so. TESTED.md PARTIAL row updated (key + model list
+  verified; chat/inference still pending).
+- **Next:** re-run the wizard to install the split-host config against
+  `http://192.168.11.152:47832`, then a load/chat test through the bridge - the remaining
+  Phase 4b gap.
 
 ### 2026-12-16 00:47 EST (GMT-5) - Wizard probe: "reachable" ≠ "rejected"; api-key paste fingerprint; config probe health-404 tolerance
 
