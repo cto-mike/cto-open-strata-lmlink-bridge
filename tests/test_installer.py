@@ -103,6 +103,40 @@ def test_model_linked_same_content(tmp_path):
     assert os.path.samefile(linked, gguf) or linked.read_bytes() == gguf.read_bytes()
 
 
+def test_install_no_models_backend_only(tmp_path):
+    # Split-host clients have no Strata run configs on this machine: --no-models installs the
+    # backend alone (no exit about missing run configs), with an empty registry.
+    home, _ = make_home(tmp_path)
+    run_install(home, [], tmp_path, extra=("--no-models",))
+    d = dest(home)
+    reg = json.loads((d / "bridge.json").read_text())
+    assert reg["models"] == []
+    assert reg["fallback_backend"].endswith(FALLBACK)
+    assert (d / "backend-manifest.json").is_file()
+    assert (d / "strata-launch.json").is_file()
+    assert run_install(home, [], tmp_path, extra=("--no-models",)) == 0      # idempotent
+
+
+def test_no_models_keeps_existing_registry_and_links(tmp_path):
+    # --no-models must not wipe a registry (or its links) an earlier run installed.
+    home, _ = make_home(tmp_path)
+    cfg, _ = make_instance(tmp_path)
+    run_install(home, [cfg], tmp_path)
+    linked = home / "models" / "strata" / "test-strata" / "test-strata.gguf"
+    assert linked.is_file()
+    run_install(home, [], tmp_path, extra=("--no-models",))
+    reg = json.loads((dest(home) / "bridge.json").read_text())
+    assert [m["name"] for m in reg["models"]] == ["test-strata"]
+    assert linked.is_file()                               # the link survived (no prune)
+
+
+def test_no_models_with_config_is_rejected(tmp_path):
+    home, _ = make_home(tmp_path)
+    cfg, _ = make_instance(tmp_path)
+    with pytest.raises(SystemExit):
+        run_install(home, [cfg], tmp_path, extra=("--no-models",))
+
+
 def test_link_named_after_model_not_source_file(tmp_path):
     # The picker name (what LM Studio indexes and Bionic shows) comes from the run config's
     # model_name, never the source GGUF's codename filename (test.gguf here).

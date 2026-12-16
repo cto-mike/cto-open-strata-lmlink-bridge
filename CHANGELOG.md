@@ -26,6 +26,12 @@ Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 20
   wants a key, none configured), each with the actionable fix — a stale key is caught before any
   chat fails. `config.ps1 probe` likewise distinguishes "no key sent" from "key rejected"
   (incl. Strata's 405 + authentication_error shape).
+- `install.ps1 --no-models`: backend-only install for split-host clients that do not have Strata's
+  run configs on the machine — no exit about missing run configs, an empty registry on a fresh
+  machine, and an existing registry + its links are kept untouched (never pruned, never rewritten
+  from scratch). The closing note prints the add-a-model-later paths: `--config <stand-in>`, or
+  `config add-model` + a GGUF inside `models\strata\<name>\` (the engine's folder rule matches it
+  without a `gguf` field). Covered by three new tests.
 
 ### Changed
 

@@ -818,6 +818,28 @@ updated (above).
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
 
+### 2026-12-15 20:40 EST (GMT-5) - `install --no-models`: backend-only install for split-host clients
+
+- Follow-up to the 20:15 entry: implemented the "runtime first, model later" option for split-host
+  clients. `bridge/installer.py`:
+  - New `--no-models` flag: skips `run_configs()` (the "no Strata run configs found" exit), so a
+    machine without Strata can install the backend + borrowed libraries and get a clean registry.
+  - The model side is read-only under the flag: an existing `bridge.json` model list is kept
+    as-is (never wiped), `strata-launch.json` is not rewritten when it exists, and model links
+    are neither created nor pruned (`prune_models` guarded). Fresh machine → empty registry.
+  - `--no-models` + `--config` is rejected (contradiction: one registers nothing, the other
+    reads a registration file).
+  - The closing note prints the add-a-model-later paths: re-run `--config` once the GGUF arrives,
+    or `config add-model` + a GGUF inside `models\strata\<name>\` (the engine's folder rule
+    matches it without a `gguf` field — strata-bridge.cs:647-650).
+- Tests: 3 new in tests/test_installer.py (backend-only install + idempotency; existing registry
+  and links kept; `--config` rejected). Installer module: 27 passed.
+- Docs: TROUBLESHOOTING split-host section gained a "Runtime first, model later?" paragraph, and
+  the add-model chicken-and-egg bullet now points at `--no-models`; checklist client step 3
+  mentions the flag; CHANGELOG [Unreleased] Added.
+- Caveat: the flag is unit-tested only; the full split-host path still awaits Phase 4b field
+  verification on a second machine.
+
 ### 2026-12-15 20:15 EST (GMT-5) - split-host truth check: installer is same-machine only; checklist + docs corrected
 
 - mikeomni asked whether the README's claim "the Strata host does not need LM Studio or LM Link"

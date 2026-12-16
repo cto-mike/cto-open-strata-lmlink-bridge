@@ -407,7 +407,12 @@ def install(a) -> None:
     home = lms_home(a.lmstudio_home)
     fb = fallback_backend(home, a.fallback)
     dest = dest_dir(home)
-    models = run_configs(a.config, a.manage, dest, a.instances)
+    if a.no_models and a.config:
+        sys.exit("--no-models registers no models: drop --config, or drop --no-models")
+    # --no-models: the model side is read-only. An existing registry (from an earlier --config or
+    # add-model run) is kept as it is; on a fresh machine there is nothing to register.
+    models = ([m for m in read_json(dest / "bridge.json").get("models", []) if isinstance(m, dict)]
+              if a.no_models else run_configs(a.config, a.manage, dest, a.instances))
 
     # The picker name is a client-side choice: keep a link_name already set in the installed
     # bridge.json (matched by model name) so a reinstall does not reset it.
@@ -469,7 +474,7 @@ def install(a) -> None:
 
     protected_ports = list(a.protect_port or [])
     for x in models:                                       # FR-10: an upstream already serving its model is protected
-        if upstream_serving(x["url"], x["name"]):
+        if x.get("url") and upstream_serving(x["url"], x["name"]):
             x["protected"] = True
             p = int(x["url"].rsplit(":", 1)[1].rstrip("/"))
             if p not in protected_ports:
@@ -488,7 +493,8 @@ def install(a) -> None:
                       "has managed: true (FR-10)",
               "models": {x["name"]: {k: x[k] for k in ("start", "ready", "config", "url")
                                      if x.get(k) is not None} for x in models}}
-    write(dest / "strata-launch.json", (json.dumps(launch, indent=2) + "\n").encode())
+    if not (a.no_models and (dest / "strata-launch.json").is_file()):
+        write(dest / "strata-launch.json", (json.dumps(launch, indent=2) + "\n").encode())
 
     for n in libs:                                          # the libraries LM Studio may load for this engine
         share_lib(dest / n, fb / n)
@@ -499,7 +505,7 @@ def install(a) -> None:
             say("removed", p)
 
     wanted = set()
-    for x in models:
+    for x in ([] if a.no_models else models):              # --no-models: never create or change model links
         folder = models_root(home) / "strata" / x["name"]
         print(f"model {x['name']} -> {x['url']}\n  ({x['config']}; "
               + (f"started with {x['start']['from']})" if x["start"] else "Strata started by you)"))
@@ -533,7 +539,8 @@ def install(a) -> None:
             if p.name not in keep:
                 p.unlink()
                 say("removed", p)
-    prune_models(home, keep=wanted)
+    if not a.no_models:                                          # --no-models: existing links are never touched
+        prune_models(home, keep=wanted)
 
     if not a.no_patch_strata:
         patch_strata(a.strata_dir)
@@ -551,6 +558,20 @@ def install(a) -> None:
     if newer := newer_llama(home, fb):
         print(f"note: LM Studio has a newer llama.cpp ({newer.name}); other models keep running on {fb.name}. "
               f"To move them: install --fallback {newer.name}")
+    if a.no_models:
+        print("""
+  note      backend installed; the model registry and its links are untouched (kept as they are,
+            or empty on a fresh machine). To add a model:
+            - Strata runs on this machine after all?   re-run install without --no-models
+            - Strata on another machine?   copy its GGUF into the strata subfolder of LM Studio's
+              models directory (models\\strata\\<name>\\), write a minimal stand-in run config
+              (model_name, host = the server's real address, port, api_key, args containing
+              --native), then run:  install --config client-model.json
+            - or by hand:  config add-model --name <model> --url http://<server>:<port>
+              [--api-key KEY]  - the engine matches a GGUF inside models\\strata\\<name>\\ to the
+              entry of that name (the bridge never reads the file's contents)
+            then verify with:  config probe http://<server>:<port>
+            (full procedure: TROUBLESHOOTING.md, "Split-host setup: Strata on another machine")""")
 
 
 def patch_strata(strata_arg: str | None) -> None:
@@ -841,6 +862,10 @@ def build_parser():
                            help="a Strata run config (repeatable; default: the platform's run configs)")
             p.add_argument("--instances", help="Windows: the Strata instances folder "
                            "(default $STRATA_INSTANCES_DIR or ~/.strata/data/native-instances)")
+            p.add_argument("--no-models", action="store_true",
+                           help="install the backend only, without registering models: for split-host "
+                                "clients that do not have Strata's run configs on this machine. Add "
+                                "models later with --config <stand-in> or config add-model")
             p.add_argument("--engine-exe", help="the engine program to install (Windows: a .exe; default: "
                            "engine/" + ENGINE + " in the project folder)")
             p.add_argument("--allow-missing-engine", action="store_true",

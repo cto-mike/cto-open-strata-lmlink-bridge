@@ -192,7 +192,7 @@ But the **installer is a same-machine tool**, and that trips people up:
   borrows that runtime's libraries); without one it exits: *"no llama.cpp backend found to fall
   back to"*.
 - `config.ps1 add-model` needs an installed `bridge.json` ("run install first"), so it cannot be
-  the first step on a fresh client either.
+  the first step on a fresh client either — `install.ps1 --no-models` can (below).
 
 The working split-host procedure with the current code:
 
@@ -222,6 +222,15 @@ The working split-host procedure with the current code:
    model id and a key status of `ok`.
 5. `lms runtime select strata-windows-x86_64-<version>`, restart LM Studio, load the model.
 
+**Runtime first, model later?** If the GGUF has not arrived yet (or you want to prove the runtime
+works before copying 24 GB), install the backend alone: `.\install.ps1 --no-models` — no exit
+about missing run configs, empty registry, and it never touches existing entries or links. Then
+either re-run the `--config` install above, or copy the GGUF into LM Studio's models directory
+under `strata\<model-name>\` and register it by hand:
+`.\config.ps1 add-model --name <model> --url http://<server>:<port> --api-key <key>` — the engine
+matches a GGUF inside `strata\<entry-name>\` to the entry of that name, so no `gguf` field is
+needed.
+
 Afterwards the entry behaves like any other: `doctor.ps1` probes the key from the client (REJECTED
 = the server rotated it → push the new key with `config.ps1 add-model --api-key …`), and renaming
 for Bionic uses the same `link_name` mechanism (set it, re-run `install.ps1 --config …`, restart
@@ -230,8 +239,9 @@ same-machine: **no self-heal** — the client has no run config to re-read — s
 pushed manually; see the next section.
 
 *(Not yet field-tested on real split hardware — the dev box runs Strata + LM Studio + Bionic on one
-host. The procedure above is verified against the code; Phase 4b will confirm it on a second
-machine.)*
+host. The procedure above is verified against the code; the `--no-models` flag is covered by unit
+tests (backend-only install, registry kept, idempotent); Phase 4b will confirm the whole path on a
+second machine.)*
 
 ## API keys across two hosts (split-host)
 

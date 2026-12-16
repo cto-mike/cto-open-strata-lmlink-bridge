@@ -364,6 +364,10 @@ On the CLIENT machine (LM Studio / Bionic)
      The GGUF must exist on this machine too: LM Studio only exposes models it has indexed
      (the bridge is a pure proxy and never reads the file's contents). Note: host 0.0.0.0 is
      rewritten to 127.0.0.1 by the installer - a same-machine convenience, never for split hosts.
+     No GGUF on this machine yet? Install the runtime first with {install_cmd} --no-models
+     (backend only, empty registry) and add the model later: copy the GGUF into the
+     models\\strata\\<name>\\ folder of LM Studio's models directory, then add-model (below),
+     or re-run the --config install once the GGUF is in place.
      Entries can be retargeted later (no start recipe = the bridge never starts Strata here):
        python -m bridge.installer config add-model --name <model> --url http://<server>:<port> [--api-key KEY]
   4. Check the registry and the server:
