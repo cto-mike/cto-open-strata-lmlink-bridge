@@ -16,6 +16,16 @@ Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 20
 
 ### Added
 
+- The split-host wizard now records the model's **input modalities** too: Strata's `/v1/models`
+  reports `architecture.input_modalities` per model (e.g. `["text", "image"]`), and the wizard
+  stores that as the entry's `props.modalities` when the listed models agree and something beyond
+  text is present. The bridge already merges entry modalities over its `vision: false` defaults, so
+  a vision model registered through the wizard now shows the image capability in Bionic instead of
+  looking text-only (gap observed live 2026-12-16 05:17 EST; TROUBLESHOOTING: "vision … not
+  offered"). Existing entries: `config add-model --name <entry> --set
+  props.modalities.vision=true` then reload. Tool calls were always forwarded unchanged; there is
+  no `/props` field for tool support in this stack (client-side detection only). Three new tests
+  (suite: 126).
 - The split-host wizard now records the model's **real context window**: during setup it probes
   `/v1/models`, and when the upstream reports a `context_length` (Strata does) it stores it in the
   `bridge.json` entry as `props.context_length` - the number the bridge advertises through its

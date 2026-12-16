@@ -18,6 +18,22 @@
 
 ## Resume here
 
+- **Context fix PASS live; wizard now captures modalities (vision) too (2026-12-16 05:35 EST):**
+  the user confirmed the context fix ("It seems to have worked" — log 05:03:11 `props: n_ctx=131072
+  slots=1`, three chat turns through 05:04:06; TESTED row flipped to PASS). New gap reported during
+  an SVG-generation test in Bionic: the bridge-served model shows no tool-use/vision capability.
+  Root cause: the synthesized `/props` defaults `modalities` to all-false and the entry never said
+  otherwise, even though upstream reports `architecture.input_modalities: ["text", "image"]` (probe
+  re-verified read-only 05:26 EST). Durable fix: the wizard probe now parses `input_modalities`
+  (records `props.modalities` when the listed models agree and something beyond text is present),
+  wired through both install paths + the known-good record; the bridge already merged entry
+  modalities over its defaults. Suite 126 green (3 new tests). Existing entries: `config add-model
+  --set props.modalities.vision=true` + reload (TROUBLESHOOTING section added). Tool-use: chat
+  `tools` were always forwarded (log shows `tools=N`); no `/props` field exists for it — client-side
+  detection only, documented as such. Also this session: internal LAN address substituted with
+  `strata-server.local` across all docs before any GitHub push; new `docs/END-TO-END-EXAMPLE.md` +
+  three SVG diagrams. **Next:** user reloads the entry (or re-runs the wizard) and checks whether
+  Bionic now offers image input; flip the TESTED.md PENDING row.
 - **Bionic context fix applied live + wizard now captures the real window (2026-12-16 05:10 EST):**
   the 04:45 bullet's diagnosis was half wrong — LM Studio's slider / `--ctx-size` is NOT the lever
   (the user typed 131072, LM Studio rejected/clamped it to `--ctx-size 1310`, and the log still
@@ -925,6 +941,41 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-16 05:35 EST (GMT-5) - Context fix PASS; wizard captures modalities (vision); docs sanitized + end-to-end guide
+
+- The user confirmed the context fix live: "It seems to have worked" - bridge log 05:03:11 `props:
+  n_ctx=131072 slots=1`, three chat turns (33/2/1 messages) through 05:04:06, Bionic accepts the
+  larger window. TESTED.md row flipped to PASS. The red box in LM Studio's load settings is just
+  its UI flagging the value on the placeholder GGUF - the bridge reads `props.context_length`.
+- **New gap (user-reported 05:17 EST):** during a Bionic test generating an SVG, the bridge-served
+  model showed no tool-use/vision capability. Root cause: the synthesized `/props` defaults
+  `modalities` to all-false and nothing overrode it - even though a read-only probe re-verified
+  05:26 EST that upstream reports `architecture.input_modalities: ["text", "image"]` (plus
+  `output_modalities: ["text"]`) for `inkling-2-mini-sq-20`.
+- Durable fix (this commit): `probe_server` parses `input_modalities` when every listing that
+  reports it agrees and something beyond text is present -> `Probe.mods`; `build_standin` writes
+  `props.modalities`; both install paths (Q&A + known-good reload, which prefers a fresh probe)
+  carry it; the known-good record stores it; the wizard's probe report prints what it records
+  (`records: context_length=..., modalities=vision`). No bridge-runtime change needed: both
+  runtimes already merge the entry's modalities over the all-false defaults. Existing entries:
+  `config add-model --set props.modalities.vision=true` + reload (`--set` handles nested keys).
+  **Tool-use:** chat requests' `tools` array is forwarded unchanged (log shows `tools=N`); this
+  stack has no `/props` field for tool support, so a client hiding tool options is doing
+  client-side detection - documented, not fixable bridge-side.
+- Tests: `_HandlerMods`/`_HandlerTextOnlyMods` + `test_probe_captures_modalities` /
+  `test_probe_ignores_text_only_modalities` / `test_build_standin_modalities` - **suite 126 green**.
+  Live verification PENDING (TESTED row): reload or re-run the wizard, then check Bionic offers
+  image input for the entry.
+- Same session, before this: internal LAN address `192.168.x.x` substituted with
+  `strata-server.local` across PROGRESS/TESTED/TROUBLESHOOTING/docs + the flow SVG (commit
+  f6da1ec) so nothing internal is pushed to GitHub; scanned for real api keys - none in tracked
+  files. New `docs/END-TO-END-EXAMPLE.md` (install -> wizard -> LM Studio -> chat -> Bionic ->
+  SVG test) with three SVG diagrams built from the user's screenshots (commit bdfdda2).
+
+**Next action:** user reloads the model (or re-runs the wizard) and confirms Bionic shows the image
+capability; then flip the TESTED row. GitHub mirror still waiting on repo creation - repo is now
+safe to push.
 
 ### 2026-12-16 05:10 EST (GMT-5) - Bionic context: live fix applied (props.context_length=131072); wizard auto-captures it
 

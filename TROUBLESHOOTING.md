@@ -272,6 +272,27 @@ Conversations that exceed Strata's window fail upstream, not at the bridge.
   Cosmetic only; pick either working entry (same model behind both) and remove the redundant
   provider in Bionic's settings if the duplicates bother you.
 
+## Symptom: vision (image input) not offered in Bionic for a bridge-served model
+
+- The bridge synthesizes `/props` with `modalities: {vision: false, video: false, audio: false}`
+  as **defaults**, because most upstreams are text-only. A vision-capable model behind the bridge
+  looks text-only to the client unless the entry says otherwise.
+- The upstream does report it: Strata's `/v1/models` includes `architecture.input_modalities` per
+  model (e.g. `["text", "image"]` for `inkling-2-mini-sq-20`, observed 2026-12-16). Since
+  2026-12-16 the wizard probes this and records the entry's `props.modalities` automatically when
+  the listed models agree and something beyond text is present; the bridge merges entry modalities
+  over its defaults, so Bionic then shows the image capability.
+- Fix for an **existing** entry (installed before this change):
+  1. `.\config.ps1 probe http://<server>:<port> --api-key <key>` — check the model's input
+     modalities (Strata's `/v1/models` reports them per model).
+  2. `.\config.ps1 add-model --name <entry-name> --set props.modalities.vision=true`
+     (upserts the entry; `--set` handles nested keys, other fields stay untouched).
+  3. Reload the model in LM Studio — the bridge reads the entry at startup.
+- Tool-use is a separate thing: the bridge already forwards chat requests' `tools` unchanged (the
+  log line shows `tools=N`), and it works in either direction; this stack has no `/props` field
+  that advertises tool support, so a client that hides its tool options for this model is doing
+  client-side detection, not following the bridge.
+
 ## Symptom: wrong model shown, or "serving another model"
 
 - `status.ps1` / `doctor.ps1` compare `/health`'s `model` against the `bridge.json` entry name.

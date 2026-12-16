@@ -108,6 +108,43 @@ class _HandlerCtx(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
+class _HandlerMods(_HandlerCtx):
+    """/v1/models that reports architecture.input_modalities - what a Strata build with a vision
+    model does; the probe turns it into the entry's props.modalities (the bridge merges those over
+    its vision:false defaults, so without this Bionic hides the image capability)."""
+
+    def do_GET(self):
+        if self.path == "/v1/models":
+            body = json.dumps({"data": [{"id": "served-model", "context_length": 131072,
+                                         "architecture": {"input_modalities": ["text", "image"],
+                                                          "output_modalities": ["text"]}}]}).encode()
+        else:
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class _HandlerTextOnlyMods(_HandlerCtx):
+    """Text-only architecture: nothing beyond the bridge's defaults -> the probe records nothing."""
+
+    def do_GET(self):
+        if self.path == "/v1/models":
+            body = json.dumps({"data": [{"id": "served-model",
+                                         "architecture": {"input_modalities": ["text"]}}]}).encode()
+        else:
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
 class _HandlerAuthRequired(_Handler):
     def do_GET(self):
         self.send_error(401)
@@ -149,6 +186,24 @@ def ctx_upstream():
     srv.server_close()
 
 
+@pytest.fixture
+def mods_upstream():
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), _HandlerMods)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}"
+    srv.shutdown()
+    srv.server_close()
+
+
+@pytest.fixture
+def text_only_mods_upstream():
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), _HandlerTextOnlyMods)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}"
+    srv.shutdown()
+    srv.server_close()
+
+
 # --------------------------------------------------------------------------------------------- units
 
 def test_build_standin_shape():
@@ -170,6 +225,15 @@ def test_build_standin_context_length():
     s = wizard.build_standin("m", "192.168.1.50", 18500, "", gguf, context_length=131072)
     assert s["props"] == {"context_length": 131072}          # carried into the entry, advertised as n_ctx
     assert "props" not in wizard.build_standin("m", "192.168.1.50", 18500, "", gguf)
+
+
+def test_build_standin_modalities():
+    gguf = Path("D:/models/m.gguf")
+    s = wizard.build_standin("m", "192.168.1.50", 18500, "", gguf, context_length=131072,
+                             modalities={"vision": True, "video": False, "audio": False})
+    assert s["props"] == {"context_length": 131072,
+                          "modalities": {"vision": True, "video": False, "audio": False}}
+    assert "props" not in wizard.build_standin("m", "192.168.1.50", 18500, "", gguf)  # no modalities -> no props
 
 
 def test_find_runtime(tmp_path):
@@ -291,6 +355,21 @@ def test_probe_captures_context_length(ctx_upstream):
     through its synthesized /props (TROUBLESHOOTING: 'Not enough context space')."""
     p = wizard.probe_server(ctx_upstream)
     assert p.reachable and p.ids == ["served-model"] and p.ctx == 131072
+
+
+def test_probe_captures_modalities(mods_upstream):
+    """architecture.input_modalities with 'image' -> the probe reports vision=True, which the
+    install records as props.modalities; the bridge merges those over its vision:false defaults
+    so Bionic shows the image capability the model actually has."""
+    p = wizard.probe_server(mods_upstream)
+    assert p.reachable and p.mods == {"vision": True, "video": False, "audio": False}
+    assert p.ctx == 131072                                   # context_length still parsed alongside
+
+
+def test_probe_ignores_text_only_modalities(text_only_mods_upstream):
+    """A text-only architecture matches the bridge's defaults - nothing to record."""
+    p = wizard.probe_server(text_only_mods_upstream)
+    assert p.reachable and p.mods is None
 
 
 def test_probe_reachable_when_health_missing(no_health_upstream):

@@ -104,7 +104,8 @@ def config_model_name(f: Path) -> str:
 # --------------------------------------------------------------------------------------------- stand-in config
 
 def build_standin(model_name: str, host: str, port: int, api_key: str | None, gguf: Path,
-                  serves: str | None = None, context_length: int | None = None) -> dict:
+                  serves: str | None = None, context_length: int | None = None,
+                  modalities: dict | None = None) -> dict:
     """The minimal stand-in run config TROUBLESHOOTING.md documents; `install --config` accepts it.
     `host` must be the server's REAL address (the installer rewrites 0.0.0.0 to 127.0.0.1, a
     same-machine convenience that would point a split host at itself). `serves`: the id the
@@ -113,25 +114,33 @@ def build_standin(model_name: str, host: str, port: int, api_key: str | None, gg
     `context_length`: the window the upstream reports for the model - install keeps it as the
     entry's `props.context_length`, which the bridge advertises through its synthesized /props
     when the upstream has none (without it the advertised window is the 4096 fallback and
-    Bionic refuses longer chats: TROUBLESHOOTING "Not enough context space")."""
+    Bionic refuses longer chats: TROUBLESHOOTING "Not enough context space").
+    `modalities`: {"vision": bool, ...} the upstream's architecture reports - kept as
+    `props.modalities`; the bridge merges entry modalities over its {"vision": false, ...}
+    defaults, so this is what makes Bionic show the vision (image) capability."""
     d = {"model_name": model_name, "host": host, "port": port,
          "api_key": api_key or None, "args": ["--native", str(gguf)]}
     if serves:
         d["serves"] = serves
+    props = {}
     if context_length:
-        d["props"] = {"context_length": int(context_length)}
+        props["context_length"] = int(context_length)
+    if modalities:
+        props["modalities"] = dict(modalities)
+    if props:
+        d["props"] = props
     return d
 
 
 # --------------------------------------------------------------------------------------------- probe
 
-Probe = namedtuple("Probe", "reachable health ids err status ctx", defaults=(None,))
+Probe = namedtuple("Probe", "reachable health ids err status ctx mods", defaults=(None,))
 
 
 def probe_server(url: str, api_key: str | None = None, timeout: float = 8.0) -> Probe:
     """Probe an OpenAI-compatible server; never raises.
 
-    Returns Probe(reachable, health, ids, err, status, ctx):
+    Returns Probe(reachable, health, ids, err, status, ctx, mods):
       reachable - any HTTP answer (even 4xx/5xx) proves the server is there; only
                   connection-level failures (timeout / refused / DNS) mean unreachable.
       health    - parsed /health body, when that endpoint exists (optional on some builds:
@@ -143,6 +152,11 @@ def probe_server(url: str, api_key: str | None = None, timeout: float = 8.0) -> 
                   /v1/models reports it per model, and the wizard records it as the entry's
                   props.context_length so the bridge's synthesized /props advertises the real
                   window instead of the 4096 fallback (Bionic refuses chats over that).
+      mods      - {"vision", "video", "audio"} booleans from the models' architecture
+                  .input_modalities, else None: recorded as the entry's props.modalities, which
+                  the bridge merges over its vision:false defaults (without it Bionic hides the
+                  image capability the model actually has). Only reported when the listed models
+                  agree and at least one non-text modality is present.
 
     Deliberately gentler than `config probe` (configtool.cmd_probe): the wizard asks questions,
     it does not exit - an unreachable server is a warning here, a failure there."""
@@ -167,7 +181,7 @@ def probe_server(url: str, api_key: str | None = None, timeout: float = 8.0) -> 
         except ValueError:
             pass
     body, m_err, m_conn = fetch("/v1/models")
-    ids, ctx, status = None, None, None
+    ids, ctx, mods, status = None, None, None, None
     if body is not None:
         try:
             data = json.loads(body).get("data", [])
@@ -176,14 +190,24 @@ def probe_server(url: str, api_key: str | None = None, timeout: float = 8.0) -> 
                     and isinstance(x.get("context_length"), int)}
             if len(ctxs) == 1:
                 ctx = ctxs.pop()
-        except ValueError:
+            # architecture.input_modalities, e.g. ["text", "image"] -> vision; only when the
+            # models that report it agree, and only when something beyond text is present
+            # (text-only models match the bridge's defaults - nothing to record).
+            mod_sets = {frozenset(x["architecture"]["input_modalities"]) for x in data
+                        if isinstance(x, dict) and isinstance(x.get("architecture"), dict)
+                        and isinstance(x["architecture"].get("input_modalities"), list)}
+            if len(mod_sets) == 1:
+                ins = mod_sets.pop()
+                cand = {"vision": "image" in ins, "video": "video" in ins, "audio": "audio" in ins}
+                mods = cand if any(cand.values()) else None
+        except (ValueError, KeyError, TypeError):
             pass
         status = 200
     elif m_err is not None:
         status = m_err.code
     reachable = body is not None or h_err is not None or m_err is not None
     err = f"health: {h_conn or m_conn}" if not reachable else None
-    return Probe(reachable, health, ids, err, status, ctx)
+    return Probe(reachable, health, ids, err, status, ctx, mods)
 
 
 def notice_after_install(home: Path) -> None:
@@ -509,6 +533,15 @@ the server's address, its port, its api key, and where the model file (GGUF) is 
     if p.ids is not None:
         print(f"\n  {url} answers." + (" Served models: " + ", ".join(str(i) for i in p.ids)
                                       if p.ids else " (no models listed)"))
+        recorded = []
+        if p.ctx:
+            recorded.append(f"context_length={p.ctx}")
+        if p.mods:
+            recorded.append("modalities=" + "+".join(k for k in ("vision", "video", "audio")
+                                                      if p.mods.get(k)))
+        if recorded:
+            print("  records: " + ", ".join(recorded) +
+                  " (entry props - the bridge advertises them to LM Studio and Bionic)")
     elif p.status in (401, 403, 405):
         print(f"\n  {url} answered but rejected the api key (HTTP {p.status}): the server IS "
               f"reachable - the key is stale, wrong, or the server expects a different one. Get the")
@@ -550,12 +583,13 @@ the server's address, its port, its api key, and where the model file (GGUF) is 
   folder under models\\strata\\<name>\\ and register it with:
     .\\config.ps1 add-model --name <model> --url %s%s""" % (url, f" --api-key <key>" if key else ""))
     ctx_now = p.ctx                       # p is reused below for the saved record
+    mods_now = p.mods
     rc = install_split_values(home, host, port, key or None, name, gguf, standin, passthrough, fwd,
-                              serves, ctx_now)
+                              serves, ctx_now, mods_now)
     if rc == 0:
         p = save_known_good(home, {"kind": "split-host", "url": url, "host": host, "port": port,
                                    "api_key": key or None, "model": name, "serves": serves,
-                                   "context_length": ctx_now,
+                                   "context_length": ctx_now, "modalities": mods_now,
                                    "gguf": str(gguf) if gguf else None})
         if p:
             print(f"\n  saved a known-good record: {p.name} - the wizard offers it for a "
@@ -566,12 +600,14 @@ the server's address, its port, its api key, and where the model file (GGUF) is 
 def install_split_values(home: Path, host: str, port: int, key: str | None, name: str,
                          gguf: Path | None, standin: Path, passthrough: list[str],
                          fwd: list[str], serves: str | None = None,
-                         context_length: int | None = None) -> int:
+                         context_length: int | None = None,
+                         modalities: dict | None = None) -> int:
     """Install a split-host entry from already-answered values (no questions in here)."""
     if gguf is None:
         return installer.main(["install", "--no-models", "--lmstudio-home", str(home),
                                *fwd, *passthrough])
-    standin.write_text(json.dumps(build_standin(name, host, port, key, gguf, serves, context_length),
+    standin.write_text(json.dumps(build_standin(name, host, port, key, gguf, serves,
+                                                context_length, modalities),
                                   indent=2) + "\n",
                        encoding="utf-8")
     print(f"\n  wrote {standin} - the stand-in run config (keep it: re-running `install --config` "
@@ -585,10 +621,10 @@ def install_saved_split(home: Path, prof: dict, standin: Path, passthrough: list
     """Reload a saved split-host configuration without the questions: probe first (the key may be
     stale, the server may serve something else now), then install from the saved values."""
     url = prof.get("url") or None
-    probed_ctx = None
+    probed_ctx, probed_mods = None, None
     if url:
         p = probe_server(url, prof.get("api_key") or None)
-        probed_ctx = p.ctx
+        probed_ctx, probed_mods = p.ctx, p.mods
         if p.status in (401, 403, 405):
             print(f"\n  probe: {url} answered but rejected the saved api key (stale?) - installing "
                   f"anyway; refresh the key by re-running the wizard on the server machine.")
@@ -606,7 +642,8 @@ def install_saved_split(home: Path, prof: dict, standin: Path, passthrough: list
     rc = install_split_values(home, prof.get("host") or "127.0.0.1", int(prof.get("port") or 18500),
                               prof.get("api_key"), prof.get("model") or "", gguf,
                               standin, passthrough, fwd, prof.get("serves"),
-                              prof.get("context_length") or probed_ctx)
+                              prof.get("context_length") or probed_ctx,
+                              prof.get("modalities") or probed_mods)
     return rc, url
 
 

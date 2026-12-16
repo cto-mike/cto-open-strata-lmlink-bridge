@@ -146,20 +146,13 @@ Send a test message: **"Make me an SVG of a Pelican riding a bicycle."**
 [2026-12-16 05:03:58] chat: 2 messages stream=True max_tokens=None tools=30
 ```
 
-**Known gaps:**
-- **Tool-use and vision not advertised:** The bridge's synthesized `/props` doesn't include tool-use or vision capabilities, even though the upstream model supports them. Bionic may not show these options for bridge-served models.
-  - **Vision workaround:** Manually add `"modalities": {"vision": true}` to the entry's `props` in `bridge.json`:
-    ```json
-    {
-      "name": "pc2-inkling-2-mini-sq-20",
-      "props": {
-        "context_length": 131072,
-        "modalities": {"vision": true}
-      }
-    }
-    ```
-    Then reload the model in LM Studio.
-  - **Tool-use:** Requires a code change to advertise in `/props` (not yet implemented). The bridge forwards tool calls correctly (the log shows `tools=30`), but Bionic's UI doesn't show the tool-use option because the bridge doesn't advertise it.
+**Vision / tool-use notes:**
+- **Vision (image input):** since 2026-12-16 the wizard captures the model's `architecture.input_modalities` from `/v1/models` and records `props.modalities` in the entry, so a vision model registered through the wizard shows the image capability in Bionic automatically. For an entry installed **before** that change, either re-run the wizard or set it by hand:
+  ```powershell
+  .\config.ps1 add-model --name pc2-inkling-2-mini-sq-20 --set props.modalities.vision=true
+  ```
+  then reload the model in LM Studio (the bridge reads the entry at startup).
+- **Tool-use:** chat requests' `tools` are forwarded unchanged (the log shows `tools=N`) and work in either direction. This stack has no `/props` field for tool support, so if a client hides its tool options for a bridge-served model that is client-side detection, not a bridge limitation.
 
 ## Diagram: The Complete Flow
 
