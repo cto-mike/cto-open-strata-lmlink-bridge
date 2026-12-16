@@ -285,3 +285,11 @@ def test_check_bridge_link_name():
     assert configtool._check_bridge({"models": [dict(base, link_name="Qwen4-35B")]}) == []
     probs = configtool._check_bridge({"models": [dict(base, link_name="")]})
     assert any("link_name" in p for p in probs)
+
+
+def test_check_bridge_name_prefix():
+    base = {"name": "m", "url": "http://h:1", "gguf": "g.gguf"}
+    assert configtool._check_bridge({"models": [base], "name_prefix": "cslb-"}) == []
+    assert configtool._check_bridge({"models": [base], "name_prefix": ""}) == []   # "" disables it
+    probs = configtool._check_bridge({"models": [base], "name_prefix": 5})
+    assert any("name_prefix" in p for p in probs)

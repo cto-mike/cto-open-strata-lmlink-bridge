@@ -399,8 +399,9 @@ GGUF_STUB = b"GGUF" + (3).to_bytes(4, "little") + (0).to_bytes(8, "little") + (0
 def placeholder_path(home: Path, name: str) -> Path:
     """Where a generated placeholder lives: the bridge's working directory (where bridge.json and
     the engine live), named after the model. The picker name comes from the linked copy in LM
-    Studio's model store (link_base), never from this file."""
-    return installer.dest_dir(home) / (installer.link_base({"name": name}) + ".gguf")
+    Studio's model store (link_base), never from this file - so no cslb- prefix here; the prefix
+    is applied when the picker link is made."""
+    return installer.dest_dir(home) / (installer.link_base({"name": name}, prefix="") + ".gguf")
 
 
 def make_placeholder(home: Path, name: str) -> Path | None:

@@ -44,7 +44,7 @@
 
 | What you see | Where it comes from | How to change it |
 |---|---|---|
-| Picker entry name | The **filename** of the linked GGUF. The installer names it after the run config's `model_name` (e.g. `qwen4-35b-a3b-ud-q4_k_xl.gguf`) — **not** the source file's name, so a codename like `Trunk40` no longer surfaces. A `link_name` field in the `bridge.json` entry overrides it. | `config.ps1 add-model --name <n> --set link_name=<name>`, then re-run `install.ps1` (the override is kept across reinstalls; the old link is pruned) and reload the model in LM Studio. |
+| Picker entry name | The **filename** of the linked GGUF. The installer names it after the run config's `model_name` with a distinctive `cslb-` prefix (e.g. `cslb-qwen4-35b-a3b-ud-q4_k_xl.gguf`) — **not** the source file's name, so a codename like `Trunk40` no longer surfaces, and bridge-served models are tellable apart from real local GGUFs in Bionic. A `link_name` field in the `bridge.json` entry overrides it (kept as-is, no prefix); `name_prefix` at the top of `bridge.json` changes or disables the prefix (`""`). | `config.ps1 add-model --name <n> --set link_name=<name>`, then re-run `install.ps1` (the override is kept across reinstalls; the old link is pruned) and reload the model in LM Studio. |
 | Loaded model's display name (e.g. `qwen4-35b-a3b-ud`) | Passthrough of Strata's `/props` `model_alias` — the run config's `model_name` (`qwen4-35b-a3b-ud-q4_k_xl`), with LM Studio stripping the quant suffix. **Not** the GGUF's internal metadata (`general.name` is `Qwen4-35B-A3B` and is not used for this). | Change the Strata model or its `model_name`; the display name follows on the next load. |
 | `bridge.json` `name`, log lines, `run\` files | Run-config `model_name`. | Strata run config. |
 
@@ -53,12 +53,14 @@ So: if you change the Strata model served on a port, the **loaded** display name
 `model_name` (or `link_name`) — and updates on the next `install.ps1` run.
 
 In LM Studio itself the source column badges Strata-served entries (`strata`), but **Bionic over
-LM Link shows only the name LM Studio indexed** — the badge does not travel. To make a
-bridge-served entry self-identifying in Bionic too, give the link a marker via `link_name`, e.g.
-`config.ps1 add-model --name <n> --set link_name=<n>-via-strata-bridge`, then re-run
-`install.ps1` and restart LM Studio. The dev machine's link is
-`qwen4-35b-a3b-ud-via-strata-bridge.gguf`, so Bionic lists it as "Qwen4 35B A3B Ud Via Strata
-Bridge" — distinguishable at a glance from the local llama.cpp copy of the same model.
+LM Link shows only the name LM Studio indexed** — the badge does not travel. Since 2026-12-16 the
+installer prefixes bridge-served picker names automatically (`cslb-`, from `"name_prefix"` in
+`bridge.json`; `""` disables it, an explicit `link_name` wins as-is), so Bionic entries are
+self-identifying out of the box — `cslb-inkling-2-mini-sq-20` instead of a bare name that looks
+like a local GGUF. Re-run `install.ps1` once after upgrading to rename existing entries (the old
+link is pruned), restart LM Studio, and pick the **new** entry in Bionic (the orphaned old id is
+harmless — see below). A custom marker is still available via `link_name`, e.g.
+`config.ps1 add-model --name <n> --set link_name=<n>-via-strata-bridge`.
 
 **After a rename, Bionic may keep the old name around.** LM Link/Bionic caches the indexed model
 id (`strata/<folder>/<file>.gguf`). When the installer renames or relinks the GGUF, the old id is

@@ -113,7 +113,7 @@ def test_model_linked_same_content(tmp_path):
     home, _ = make_home(tmp_path)
     cfg, gguf = make_instance(tmp_path)
     run_install(home, [cfg], tmp_path)
-    linked = home / "models" / "strata" / "test-strata" / "test-strata.gguf"
+    linked = home / "models" / "strata" / "test-strata" / "cslb-test-strata.gguf"
     assert linked.is_file()
     assert os.path.samefile(linked, gguf) or linked.read_bytes() == gguf.read_bytes()
 
@@ -137,7 +137,7 @@ def test_no_models_keeps_existing_registry_and_links(tmp_path):
     home, _ = make_home(tmp_path)
     cfg, _ = make_instance(tmp_path)
     run_install(home, [cfg], tmp_path)
-    linked = home / "models" / "strata" / "test-strata" / "test-strata.gguf"
+    linked = home / "models" / "strata" / "test-strata" / "cslb-test-strata.gguf"
     assert linked.is_file()
     run_install(home, [], tmp_path, extra=("--no-models",))
     reg = json.loads((dest(home) / "bridge.json").read_text())
@@ -154,12 +154,13 @@ def test_no_models_with_config_is_rejected(tmp_path):
 
 def test_link_named_after_model_not_source_file(tmp_path):
     # The picker name (what LM Studio indexes and Bionic shows) comes from the run config's
-    # model_name, never the source GGUF's codename filename (test.gguf here).
+    # model_name - prefixed so bridge-served models are recognizable - never the source GGUF's
+    # codename filename (test.gguf here).
     home, _ = make_home(tmp_path)
     cfg, gguf = make_instance(tmp_path, name="qwen4-35b-ud")
     run_install(home, [cfg], tmp_path)
     folder = home / "models" / "strata" / "qwen4-35b-ud"
-    assert (folder / "qwen4-35b-ud.gguf").is_file()
+    assert (folder / "cslb-qwen4-35b-ud.gguf").is_file()
     assert not (folder / gguf.name).exists()
 
 
@@ -199,8 +200,8 @@ def test_split_shards_renamed_keep_numbering(tmp_path):
     cfg.write_text(json.dumps(c))
     run_install(home, [cfg], tmp_path)
     folder = home / "models" / "strata" / "qwen-ud"
-    assert (folder / "qwen-ud-00001-of-00002.gguf").is_file()
-    assert (folder / "qwen-ud-00002-of-00002.gguf").is_file()
+    assert (folder / "cslb-qwen-ud-00001-of-00002.gguf").is_file()
+    assert (folder / "cslb-qwen-ud-00002-of-00002.gguf").is_file()
     assert not (folder / "trunk40-00001-of-00002.gguf").exists()
 
 
@@ -229,7 +230,7 @@ def test_links_into_configured_downloads_folder(tmp_path):
     (home / "settings.json").write_text(json.dumps({"downloadsFolder": str(store)}))
     cfg, gguf = make_instance(tmp_path)
     run_install(home, [cfg], tmp_path)
-    linked = store / "strata" / "test-strata" / "test-strata.gguf"
+    linked = store / "strata" / "test-strata" / "cslb-test-strata.gguf"
     assert linked.is_file()
     assert not (home / "models" / "strata").exists()
 
@@ -500,7 +501,7 @@ def test_clean_listing_removes_nothing(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "listing only" in out
     assert dummy_gguf.is_file()                                   # placeholder kept
-    assert (home / "models" / "strata" / "dummy-model" / "dummy-model.gguf").is_file()
+    assert (home / "models" / "strata" / "dummy-model" / "cslb-dummy-model.gguf").is_file()
     assert wizard.list_known_goods(home)                          # record kept
     reg = json.loads((dest(home) / "bridge.json").read_text())
     assert {m["name"] for m in reg["models"]} == {"test-strata", "dummy-model"}
@@ -522,7 +523,7 @@ def test_clean_dummies_full_removal_keeps_real(tmp_path):
     from bridge import wizard
     home, real_gguf, dummy_gguf = install_dummy_and_real(tmp_path)
     g = wizard.save_known_good(home, {"kind": "same-machine", "models": ["x"]})
-    dummy_picker = home / "models" / "strata" / "dummy-model" / "dummy-model.gguf"
+    dummy_picker = home / "models" / "strata" / "dummy-model" / "cslb-dummy-model.gguf"
     assert dummy_picker.is_file()
     installer.changes = 0
     installer.main(["clean", "--lmstudio-home", str(home), "--dummies"])
@@ -532,7 +533,7 @@ def test_clean_dummies_full_removal_keeps_real(tmp_path):
     reg = json.loads((dest(home) / "bridge.json").read_text())
     assert [m["name"] for m in reg["models"]] == ["test-strata"]  # registry entry gone
     assert real_gguf.is_file()                                    # real model untouched
-    assert (home / "models" / "strata" / "test-strata" / "test-strata.gguf").is_file()
+    assert (home / "models" / "strata" / "test-strata" / "cslb-test-strata.gguf").is_file()
     assert g.is_file()                                            # known-good untouched by --dummies
 
 
@@ -547,3 +548,52 @@ def test_clean_all_removes_everything(tmp_path):
     reg = json.loads((dest(home) / "bridge.json").read_text())
     assert [m["name"] for m in reg["models"]] == ["test-strata"]
     assert real_gguf.is_file()
+
+
+# --------------------------------------------------------------------------------------------- picker name prefix
+
+def test_link_base_prefix_rules():
+    # The cslb- prefix marks bridge-served models in the LM Studio/Bionic picker.
+    assert installer.link_base({"name": "foo"}) == "cslb-foo"                     # default prefix
+    assert installer.link_base({"name": "foo"}, prefix="") == "foo"               # "" disables it
+    assert installer.link_base({"name": "cslb-foo"}) == "cslb-foo"                # never double-prefixed
+    assert installer.link_base({"name": "foo bar"}) == "cslb-foo-bar"             # sanitized first
+    # An explicit link_name is a deliberate choice: it wins as-is, no prefix.
+    assert installer.link_base({"name": "foo", "link_name": "Bar Baz"}) == "Bar-Baz"
+
+
+def test_install_prefixes_picker_names_routing_unchanged(tmp_path):
+    home, _ = make_home(tmp_path)
+    cfg, _ = make_instance(tmp_path)
+    run_install(home, [cfg], tmp_path)
+    reg = json.loads((dest(home) / "bridge.json").read_text())
+    assert reg["name_prefix"] == "cslb-"
+    assert [m["name"] for m in reg["models"]] == ["test-strata"]     # routing name stays bare
+    folder = home / "models" / "strata" / "test-strata"              # folder = entry name
+    assert (folder / "cslb-test-strata.gguf").is_file()
+    assert not (folder / "cslb-cslb-test-strata.gguf").exists()
+    # The engine still routes the prefixed link to its entry (folder rule) - reinstalling twice
+    # must not accumulate prefixes either.
+    from bridge import config as cfgmod
+    c = cfgmod.load_config(str(dest(home) / "bridge.json"))
+    entry = cfgmod.find_entry(c, str(folder / "cslb-test-strata.gguf"))
+    assert entry is not None and entry["name"] == "test-strata"
+    run_install(home, [cfg], tmp_path)
+    assert (folder / "cslb-test-strata.gguf").is_file()
+
+
+def test_reinstall_renames_link_and_honours_custom_prefix(tmp_path):
+    # "name_prefix" in bridge.json is the knob: change or empty it and the next install relinks
+    # (old picker file pruned) - this is how existing entries get renamed automatically.
+    home, _ = make_home(tmp_path)
+    cfg, _ = make_instance(tmp_path)
+    run_install(home, [cfg], tmp_path)
+    folder = home / "models" / "strata" / "test-strata"
+    p = dest(home) / "bridge.json"
+    reg = json.loads(p.read_text())
+    reg["name_prefix"] = ""                            # user disables the prefix
+    p.write_text(json.dumps(reg))
+    run_install(home, [cfg], tmp_path)
+    assert (folder / "test-strata.gguf").is_file()          # new bare link
+    assert not (folder / "cslb-test-strata.gguf").exists()          # old prefixed link pruned
+    assert json.loads(p.read_text())["name_prefix"] == ""           # choice persists

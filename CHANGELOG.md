@@ -68,6 +68,12 @@ Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 20
   and `bridge.json` entry — and `--all` does both. Real models, the installed engine and
   `strata-launch.json` are never touched. Five new tests (suite: 116); the listing verified live on
   the dev machine 2026-12-16 02:58 EST (2 records + 1 dummy found, nothing removed).
+- Bridge-served models now show a distinctive **`cslb-` prefix in the LM Studio/Bionic picker**: the
+  installer links each GGUF as `cslb-<model>.gguf` (the folder and the routing `name` stay
+  unchanged, so nothing about matching or `serves` changes), meaning a bridge model is never
+  mistaken for a real local GGUF in Bionic. `"name_prefix"` at the top of `bridge.json` changes
+  or disables the prefix (`""`); an explicit `link_name` still wins as-is. Existing entries are
+  renamed automatically by re-running the installer. Four new tests (suite: 120).
 
 ### Changed
 

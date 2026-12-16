@@ -106,9 +106,10 @@ at any OpenAI-compatible server (the engine synthesizes `/props` for upstreams t
 
 To control the name LM Studio's picker shows (and Bionic sees over LM Link), add
 `--set link_name=<name>`: the installer links the GGUF under that name and keeps the choice across
-reinstalls. By default the link is named after the model, never the source file's name. LM Studio
-badges Strata-served models with a `strata` source tag, but Bionic shows only the indexed name — so
-a marker in `link_name` (e.g. `--set link_name=qwen4-35b-a3b-ud-via-strata-bridge`) is what makes
+reinstalls. By default the link is named after the model — prefixed `cslb-` so bridge-served models
+never look like local GGUFs (set `"name_prefix"` at the top of `bridge.json` to change or disable
+the prefix; an explicit `link_name` is kept as-is, no prefix). LM Studio badges Strata-served models
+with a `strata` source tag, but Bionic shows only the indexed name — the prefix is what makes
 bridge-served entries self-identifying on the Bionic side too.
 
 ## Architecture: where each piece lives

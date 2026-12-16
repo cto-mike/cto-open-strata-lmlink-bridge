@@ -90,6 +90,10 @@ def _check_bridge(c: dict) -> list[str]:
     ports = c.get("protected_ports")
     if ports is not None and (not isinstance(ports, list) or any(not isinstance(p, int) for p in ports)):
         problems.append("'protected_ports' must be a list of ports")
+    np = c.get("name_prefix")
+    if np is not None and not isinstance(np, str):
+        problems.append("'name_prefix' must be a string - the prefix bridge-served models show in "
+                        "the picker (cslb- by default; \"\" disables the prefix)")
     return problems
 
 

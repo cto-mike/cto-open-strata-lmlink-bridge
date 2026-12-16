@@ -18,6 +18,15 @@
 
 ## Resume here
 
+- **`cslb-` picker-name prefix implemented; live verification outstanding (2026-12-16 04:15 EST):**
+  bridge-served models now link as `cslb-<model>.gguf` — the picker name Bionic shows — while the
+  routing `name`, the `strata/<name>` folder and `serves` stay untouched, so engine matching is
+  unaffected. `"name_prefix"` at the top of bridge.json changes or disables the prefix (`""`), is
+  carried across reinstalls; an explicit `link_name` still wins as-is. Suite 120 green (4 new
+  tests). Docs: CHANGELOG, TROUBLESHOOTING naming table + Bionic paragraph, README.
+  **Next:** user re-runs `.\install.ps1` (or the wizard) to rename the existing entry, restarts LM
+  Studio, and picks the new `cslb-inkling-2-mini-sq-20` entry in Bionic (the old entry may linger
+  as a harmless orphan — documented); then flip the TESTED.md PENDING row. Journal below.
 - **Split-host E2E PASS; `clean --all` used; picker-name prefix requested (2026-12-16 03:50 EST):**
   the user ran `clean.ps1 --all` (both known-good records + the `pc2-inkling-2-mini-sq-20` dummy
   removed), re-ran the wizard, and the re-registered entry `inkling-2-mini-sq-20` loaded ready in
@@ -893,6 +902,27 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-16 04:15 EST (GMT-5) - `cslb-` picker-name prefix for bridge-served models
+
+- Implemented the user's request (confirmed by questions: prefix `cslb-`, all bridge-served
+  entries, existing entries renamed on reinstall). Design: the prefix lands on the **picker link
+  filename only** (`link_base`), which is what LM Studio indexes and Bionic shows; the entry
+  `name`, the `strata/<name>` folder, the routing rules and `serves` are untouched, so engine
+  matching (folder rule / gguf realpath) is unaffected and the serves-offer comparison stays
+  honest. An explicit `link_name` wins as-is (no prefix, no double-prefix); top-level
+  `"name_prefix"` in bridge.json changes or disables the prefix (`""`), is written by install and
+  carried across reinstalls; `_check_bridge` validates it. The wizard placeholder keeps its bare
+  name (a source file, never shown in the picker). Existing entries rename by re-running the
+  installer: the old link is pruned by the existing keep-set logic, the new prefixed link made.
+- Tests: link_base rules (default/empty/double-prefix/sanitization/explicit link_name), install
+  prefixes + routing unchanged + reinstall idempotent, custom/empty-prefix relink + prune,
+  configtool validation. Updated 11 existing assertions to the prefixed names. Suite: **120
+  passed** (was 116).
+- Docs: CHANGELOG [Unreleased]; TROUBLESHOOTING naming-table row + Bionic paragraph rewritten (the
+  automatic prefix replaces the manual `via-strata-bridge` marker advice, which stays available as
+  `link_name`); README link_name paragraph. TESTED.md gains a PENDING row for the live rename
+  verification.
 
 ### 2026-12-16 03:50 EST (GMT-5) - Split-host re-test PASS (user-confirmed); `clean --all` used live; name-prefix request
 

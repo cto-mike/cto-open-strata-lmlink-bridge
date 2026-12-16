@@ -294,7 +294,7 @@ def test_wizard_same_machine(tmp_path, capsys):
     assert wizard.main(wizard_args(home, tmp_path, instances=inst), input_fn=inp) == 0
     reg = json.loads((dest(home) / "bridge.json").read_text())
     assert [m["name"] for m in reg["models"]] == ["local-model"]
-    assert (home / "models" / "strata" / "local-model" / "local-model.gguf").is_file()
+    assert (home / "models" / "strata" / "local-model" / "cslb-local-model.gguf").is_file()
     out = capsys.readouterr().out
     assert "newest: local-model" in out                      # detection names the live model
     assert "could not reach" in out                          # and the post-install check is honest
@@ -329,7 +329,7 @@ def test_wizard_split_host_placeholder(tmp_path, capsys, mock_upstream):
     reg = json.loads((dest(home) / "bridge.json").read_text())
     m = reg["models"][0]
     assert m["name"] == "served-model" and m["gguf"] == str(ph)
-    assert (home / "models" / "strata" / "served-model" / "served-model.gguf").is_file()
+    assert (home / "models" / "strata" / "served-model" / "cslb-served-model.gguf").is_file()
     out = capsys.readouterr().out
     assert "wrote placeholder" in out
 
@@ -350,7 +350,7 @@ def test_wizard_split_host_with_gguf(tmp_path, capsys, mock_upstream):
     m = reg["models"][0]
     assert m["name"] == "served-model" and m["url"] == mock_upstream and m["api_key"] == "k"
     assert m["gguf"] == str(gguf)
-    assert (home / "models" / "strata" / "served-model" / "served-model.gguf").is_file()
+    assert (home / "models" / "strata" / "served-model" / "cslb-served-model.gguf").is_file()
     out = capsys.readouterr().out
     assert "answers" in out and "Served models" in out      # the wizard confirmed the server live
 

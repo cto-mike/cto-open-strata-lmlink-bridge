@@ -27,6 +27,12 @@ Everything the upstream hardcoded for Strata lives here as data:
 A generic OpenAI profile (kind "openai") may omit "gguf" and set "match_all": true to catch
 any model LM Studio loads; it may carry a "props" object used to synthesize /props when the
 upstream has none (context_length, total_slots, chat_template, ...).
+
+The optional top-level "name_prefix" (string, "cslb-" by default) prefixes the picker names of
+models the installer links - so bridge-served models are recognizable in LM Studio/Bionic and
+never mistaken for real local GGUFs. Entries with an explicit link_name keep that name as-is;
+"" disables the prefix. The prefix is display-only: "name" (routing, folder rules, "serves")
+is never changed by it.
 """
 import json
 import os

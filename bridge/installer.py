@@ -41,6 +41,7 @@ from .__init__ import __version__ as VERSION
 HERE = Path(__file__).resolve().parent
 IS_WINDOWS = shim.IS_WINDOWS
 NAME = "strata-windows-x86_64" if IS_WINDOWS else "strata-linux-x86_64-nvidia-cuda12"
+NAME_PREFIX = "cslb-"                        # picker-name prefix for bridge-served models (bridge.json "name_prefix")
 ENGINE = "strata-bridge.exe" if IS_WINDOWS else "strata-bridge"        # the program LM Studio starts
 SERVER_EXE = "llama-server.exe" if IS_WINDOWS else "llama-server"      # the fallback's program
 FALLBACK_EXE = "llama-server-fallback" + (".exe" if IS_WINDOWS else "")
@@ -371,12 +372,17 @@ def shards(gguf: Path) -> list[Path]:
     return [gguf]
 
 
-def link_base(x: dict) -> str:
+def link_base(x: dict, prefix: str = NAME_PREFIX) -> str:
     """The base name of the linked GGUF - what LM Studio indexes and Bionic shows. The run config's
     model_name (or the entry's optional link_name override), never the source file's name: an internal
-    codename in the file (trunk40.gguf) would otherwise become the model's public name."""
-    base = re.sub(r"[^\w.-]+", "-", str(x.get("link_name") or x["name"])).strip("-")
-    return base or str(x["name"])
+    codename in the file (trunk40.gguf) would otherwise become the model's public name. Without an
+    explicit link_name the picker name gets the bridge's distinctive prefix (cslb- by default), so
+    bridge-served models are not mistaken for real local GGUFs; an explicit link_name wins as-is."""
+    if x.get("link_name"):
+        base = re.sub(r"[^\w.-]+", "-", str(x["link_name"])).strip("-")
+        return base or str(x["name"])
+    base = re.sub(r"[^\w.-]+", "-", str(x["name"])).strip("-") or str(x["name"])
+    return prefix + base if prefix and not base.startswith(prefix) else base
 
 
 def key_status(url: str, api_key: str | None, timeout: float = 3.0) -> str | None:
@@ -427,17 +433,21 @@ def install(a) -> None:
         sys.exit("--no-models registers no models: drop --config, or drop --no-models")
     # --no-models: the model side is read-only. An existing registry (from an earlier --config or
     # add-model run) is kept as it is; on a fresh machine there is nothing to register.
-    models = ([m for m in read_json(dest / "bridge.json").get("models", []) if isinstance(m, dict)]
+    prev = read_json(dest / "bridge.json")
+    models = ([m for m in prev.get("models", []) if isinstance(m, dict)]
               if a.no_models else run_configs(a.config, a.manage, dest, a.instances))
 
     # The picker name is a client-side choice: keep a link_name already set in the installed
     # bridge.json (matched by model name) so a reinstall does not reset it.
     prev_links = {m.get("name"): m["link_name"]
-                  for m in read_json(dest / "bridge.json").get("models", [])
+                  for m in prev.get("models", [])
                   if isinstance(m, dict) and m.get("link_name")}
     for x in models:
         if not x.get("link_name") and prev_links.get(x["name"]):
             x["link_name"] = prev_links[x["name"]]
+    # Bridge-served models get a distinctive picker prefix so Bionic/LM Studio can tell them apart
+    # from real local GGUFs ("name_prefix" in bridge.json; "" disables the prefix).
+    name_prefix = str(prev.get("name_prefix", NAME_PREFIX))
 
     engine_src = Path(a.engine_exe) if a.engine_exe else (HERE.parent / "engine" / ENGINE)
     if IS_WINDOWS and (not engine_src.is_file() or engine_src.stat().st_size < 1024):
@@ -501,7 +511,7 @@ def install(a) -> None:
     cfg = {"version": 1, "fallback_backend": str(fb), "log_dir": str(dest),
            "wait_for_strata_s": wait, "lock_timeout_s": a.lock_timeout,
            "stop_on_unload": not a.keep_strata_running,
-           "managed": bool(a.manage), "protected_ports": protected_ports,
+           "managed": bool(a.manage), "protected_ports": protected_ports, "name_prefix": name_prefix,
            "models": [{k: v for k, v in x.items() if k not in ("config", "ready", "ready_s")} for x in models]}
     write(dest / "bridge.json", (json.dumps(cfg, indent=2) + "\n").encode())
     launch = {"version": 1, "managed": bool(a.manage),
@@ -535,7 +545,7 @@ def install(a) -> None:
             continue
         folder.mkdir(parents=True, exist_ok=True)
         wanted.add(folder)
-        base = link_base(x)
+        base = link_base(x, name_prefix)
         renamed = []
         for p in parts:
             # The link takes the model's name, not the source file's: LM Studio indexes (and Bionic
