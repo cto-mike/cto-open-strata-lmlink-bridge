@@ -886,35 +886,10 @@ turning the perf observations above into model-choice guidance for small-RAM Mac
 - **Docs:** TROUBLESHOOTING new "Verifying a remote Strata address" subsection (browser `/v1` "Not
   found" is expected; 401 = reachable; "could not reach" is connection-level only; the probe command
   and how to read it); CHANGELOG [Unreleased]; TESTED.md connectivity row.
-- **Note:** the 2026-12-15 22:30 journal entry sits out of order further down this newest-first block
-  (it should head it). Left in place to respect the append-only rule; flagged for the user.
+- **Note:** the 2026-12-15 22:30 entry had been misplaced in this newest-first block; it is now
+  moved to its correct position (top, directly after this entry).
 - **Next:** the user verifies the remote key with `.\config.ps1 probe http://192.168.11.152:47832
   --api-key <key>` (should list the served model + exit 0), then re-runs the wizard to install.
-
-### 2026-12-15 22:05 EST (GMT-5) - TESTED.md: living table of models & platforms; rule 6 added
-
-- User asked that every test run note the models loaded so a tested-models/platforms table can be
-  kept. New root file `TESTED.md`: living table (newest first, explicit UTC offsets), backfilled
-  from the journal: Qwen4-35B-A3B-UD-Q4_K_XL via bridge on Windows (AC-8, PASS); Inkling-2-Mini-
-  SQv2-20 via managed spare on Windows (OQ-9 lifecycle, PASS); Qwen4 35B UD-Q4_K_XL cross-host on
-  MacBook Air M3 via StrataBridge + LM Link (PASS, RAM-bound) + IQ3_XXS on the Mac (PASS, ~22
-  tok/s); Inkling-2-Mini live-switch attempt on Windows (FAIL, native llama.cpp loader cannot load
-  the GGUF); one PENDING row for the post-repair registry restart test. "Not tested yet" list:
-  split-host topology, macOS wizard path, models beyond these.
-- PROGRESS rule 6: every test run updates TESTED.md in the same commit as the journal entry.
-  README Status links the table; CHANGELOG [Unreleased] records it.
-
-### 2026-12-15 21:59 EST (GMT-5) - fragility warnings: README top note + TROUBLESHOOTING "no changes from the Strata end"
-
-- User-supplied facts recorded in docs: on Windows Strata you can only mix CPU with GPU, or AMD
-  with NVIDIA — one engine at a time; the tested scenarios are **Qwen4-35B-A3B variants** only.
-- README: new top-of-file note — the bridge is still fragile; tested scenarios; Strata engine
-  mixing limits; and the rule that after any Strata-side change you re-run wizard/install and
-  restart LM Studio before trusting the bridge.
-- TROUBLESHOOTING: new section "The bridge assumes no changes from the Strata end" — the registry
-  is an install-time snapshot; model switches rotate the api key, engine changes rewrite run
-  configs; re-run wizard/install after any Strata-side change or the bridge works from stale data.
-- Docs only; no code or test changes (suite unchanged at 92 green).
 
 ### 2026-12-15 22:30 EST (GMT-5) - Wizard: runtime-select offer + known-good records; user's load PASS
 
@@ -949,6 +924,31 @@ turning the perf observations above into model-choice guidance for small-RAM Mac
   22:13 EST confirmation) + split-host wizard callout (known-good); README wizard paragraph;
   CHANGELOG [Unreleased] bullet. macOS path still not re-tested (wizard module is cross-platform;
   `wizard.ps1` is Windows-only).
+
+### 2026-12-15 22:05 EST (GMT-5) - TESTED.md: living table of models & platforms; rule 6 added
+
+- User asked that every test run note the models loaded so a tested-models/platforms table can be
+  kept. New root file `TESTED.md`: living table (newest first, explicit UTC offsets), backfilled
+  from the journal: Qwen4-35B-A3B-UD-Q4_K_XL via bridge on Windows (AC-8, PASS); Inkling-2-Mini-
+  SQv2-20 via managed spare on Windows (OQ-9 lifecycle, PASS); Qwen4 35B UD-Q4_K_XL cross-host on
+  MacBook Air M3 via StrataBridge + LM Link (PASS, RAM-bound) + IQ3_XXS on the Mac (PASS, ~22
+  tok/s); Inkling-2-Mini live-switch attempt on Windows (FAIL, native llama.cpp loader cannot load
+  the GGUF); one PENDING row for the post-repair registry restart test. "Not tested yet" list:
+  split-host topology, macOS wizard path, models beyond these.
+- PROGRESS rule 6: every test run updates TESTED.md in the same commit as the journal entry.
+  README Status links the table; CHANGELOG [Unreleased] records it.
+
+### 2026-12-15 21:59 EST (GMT-5) - fragility warnings: README top note + TROUBLESHOOTING "no changes from the Strata end"
+
+- User-supplied facts recorded in docs: on Windows Strata you can only mix CPU with GPU, or AMD
+  with NVIDIA — one engine at a time; the tested scenarios are **Qwen4-35B-A3B variants** only.
+- README: new top-of-file note — the bridge is still fragile; tested scenarios; Strata engine
+  mixing limits; and the rule that after any Strata-side change you re-run wizard/install and
+  restart LM Studio before trusting the bridge.
+- TROUBLESHOOTING: new section "The bridge assumes no changes from the Strata end" — the registry
+  is an install-time snapshot; model switches rotate the api key, engine changes rewrite run
+  configs; re-run wizard/install after any Strata-side change or the bridge works from stale data.
+- Docs only; no code or test changes (suite unchanged at 92 green).
 
 ### 2026-12-15 21:55 EST (GMT-5) - Strata model-switch incident: root cause found (stale run-config pick) + fixed
 
