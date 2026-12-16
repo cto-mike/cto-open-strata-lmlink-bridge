@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" style="background: #1e1e1e; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;">
+  <!-- Title -->
+  <text x="20" y="30" fill="#cccccc" font-size="14" font-weight="bold">Bionic Model Picker</text>
+  
+  <!-- First entry (local icon) -->
+  <rect x="20" y="50" width="360" height="60" rx="6" fill="#2d2d30"/>
+  <circle cx="50" cy="80" r="16" fill="#4a9eff"/>
+  <text x="45" y="86" fill="#ffffff" font-size="16" font-weight="bold">L</text>
+  <text x="80" y="75" fill="#cccccc" font-size="13">CsIb Pc2 Inkling 2 Mini Sq 20</text>
+  <text x="80" y="95" fill="#888888" font-size="11">Local · strata bridge</text>
+  
+  <!-- Second entry (network icon) -->
+  <rect x="20" y="130" width="360" height="60" rx="6" fill="#2d2d30"/>
+  <circle cx="50" cy="160" r="16" fill="#50c878"/>
+  <path d="M 42 155 L 58 155 M 42 160 L 58 160 M 42 165 L 58 165" stroke="#ffffff" stroke-width="2" fill="none"/>
+  <text x="80" y="155" fill="#cccccc" font-size="13">CsIb Pc2 Inkling 2 Mini Sq 20</text>
+  <text x="80" y="175" fill="#888888" font-size="11">Network · LM Link</text>
+  
+  <!-- Explanation -->
+  <rect x="20" y="210" width="360" height="70" rx="6" fill="#3e3e42" stroke="#0078d4" stroke-width="1"/>
+  <text x="30" y="230" fill="#cccccc" font-size="12" font-weight="bold">Why two entries?</text>
+  <text x="30" y="250" fill="#aaaaaa" font-size="11">Bionic can list the same LM Studio model through two</text>
+  <text x="30" y="265" fill="#aaaaaa" font-size="11">providers: direct local connection and LM Link network.</text>
+  <text x="30" y="280" fill="#aaaaaa" font-size="11">Pick either — they're the same model behind both.</text>
+</svg>

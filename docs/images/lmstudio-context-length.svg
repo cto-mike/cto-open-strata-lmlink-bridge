@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" style="background: #1e1e1e; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;">
+  <!-- Title bar -->
+  <rect x="0" y="0" width="600" height="40" fill="#2d2d30"/>
+  <text x="20" y="25" fill="#cccccc" font-size="14">CsIb Pc2 Inkling 2 Mini Sq 20</text>
+  
+  <!-- Context Length section -->
+  <text x="20" y="80" fill="#cccccc" font-size="13">Context Length</text>
+  <rect x="20" y="90" width="400" height="8" rx="4" fill="#3e3e42"/>
+  <rect x="20" y="90" width="100" height="8" rx="4" fill="#0078d4"/>
+  
+  <!-- Red box around 131072 -->
+  <rect x="440" y="70" width="100" height="30" rx="4" fill="none" stroke="#e81123" stroke-width="2"/>
+  <text x="450" y="90" fill="#cccccc" font-size="14">131072</text>
+  
+  <!-- Other settings (simplified) -->
+  <text x="20" y="140" fill="#cccccc" font-size="13">GPU Offload</text>
+  <rect x="20" y="150" width="400" height="8" rx="4" fill="#3e3e42"/>
+  <rect x="20" y="150" width="400" height="8" rx="4" fill="#0078d4"/>
+  <text x="440" y="160" fill="#cccccc" font-size="13">100 %</text>
+  
+  <text x="20" y="200" fill="#cccccc" font-size="13">CPU Thread Pool Size</text>
+  <rect x="20" y="210" width="400" height="8" rx="4" fill="#3e3e42"/>
+  <rect x="20" y="210" width="200" height="8" rx="4" fill="#0078d4"/>
+  <text x="440" y="220" fill="#cccccc" font-size="13">9</text>
+  
+  <!-- Bottom buttons -->
+  <rect x="20" y="340" width="80" height="30" rx="4" fill="#3e3e42"/>
+  <text x="40" y="360" fill="#cccccc" font-size="13">Cancel</text>
+  
+  <rect x="440" y="340" width="140" height="30" rx="4" fill="#0078d4"/>
+  <text x="460" y="360" fill="#ffffff" font-size="13">Load Model  Ctrl + Enter</text>
+  
+  <!-- Note -->
+  <text x="20" y="390" fill="#888888" font-size="11" font-style="italic">Red box: LM Studio flags this value, but the bridge's props.context_length is what Bionic reads</text>
+</svg>
