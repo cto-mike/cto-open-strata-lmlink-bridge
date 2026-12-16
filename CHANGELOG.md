@@ -68,6 +68,18 @@ Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 20
   streaming and non-streaming chats alike; it also fills an empty `api_key` at startup the same
   way. Where that is impossible (split-host clients have no run config), the error shown in LM
   Studio now carries the fix hint instead of a bare auth failure.
+- The wizard's server probe now tells **unreachable** from **answered-but-rejected**: any HTTP answer
+  (a missing `/health`, a `401` wanting the key) counts as reachable — only connection-level failures
+  (timeout / refused / DNS) print "could not reach", now sub-classified as "server may be starting or
+  loading a model" vs "nothing listening on that port", each with guidance. A remote Strata whose
+  `/health` 404s no longer reads as down (confirmed against a live remote server, 2026-12-16). Probe
+  timeout raised 5 s → 8 s; no retries. `config.ps1 probe` had the same `/health`-404 bug and now
+  treats a missing health endpoint as fine — the `/v1/models` check is the gate. Four new tests
+  (full suite 99).
+- The wizard's api-key prompt still hides input, but now prints a fingerprint after reading —
+  `key received: N characters (ab...xy)` — so a pasted key can be confirmed without revealing it.
+  And two known-good saves landing on the same coarse clock tick no longer overwrite each other (the
+  microsecond part is bumped until the name is free, and the names still sort newest-first).
 
 ### Docs
 

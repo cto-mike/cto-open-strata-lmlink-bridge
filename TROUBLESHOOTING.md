@@ -5,7 +5,7 @@
 > link type (symlinks instead of hardlinks) and paths (`~/.lmstudio/...` instead of
 > `%USERPROFILE%\.lmstudio\...`).
 >
-> Last updated: 2026-12-15 22:20 EST (GMT-5).
+> Last updated: 2026-12-16 00:47 EST (GMT-5).
 
 ## How it fits together (30 seconds)
 
@@ -293,8 +293,9 @@ The working split-host procedure with the current code:
    the client itself.
 3. **Install:** `.\install.ps1 --config client-model.json` — backend, GGUF link and `bridge.json`
    (with `url` = `http://<server>:<port>` and the `api_key`) are written from that file.
-4. **Verify:** `.\config.ps1 probe http://<server>:<port> --api-key <key>` — must report the served
-   model id and a key status of `ok`.
+4. **Verify:** `.\config.ps1 probe http://<server>:<port> --api-key <key>` — must list the served
+   model under `serves:` and exit 0 (a missing `/health` endpoint is fine — see "Verifying a remote
+   Strata address" below).
 5. `lms runtime select strata-windows-x86_64-<version>`, restart LM Studio, load the model.
 
 **Runtime first, model later?** If the GGUF has not arrived yet (or you want to prove the runtime
@@ -317,6 +318,36 @@ pushed manually; see the next section.
 host. The procedure above is verified against the code; the `--no-models` flag is covered by unit
 tests (backend-only install, registry kept, idempotent); Phase 4b will confirm the whole path on a
 second machine.)*
+
+### Verifying a remote Strata address (before or after the wizard)
+
+Three things that look like failures but are not:
+
+- **A browser at `http://<server>:<port>/v1` says "Not found"** — expected: `/v1` is not a route.
+  The server's real endpoints are `/health` (optional — some builds answer `404` there) and
+  `/v1/models` (needs the api key: `401` without one, the model list with one). A `401` is proof the
+  server is **reachable** and only wants the key.
+- **"Could not reach" means a connection-level failure only** — timeout, refused connection, or DNS.
+  An HTTP answer of any status (a missing `/health`, a `401` on `/v1/models`) counts as reachable.
+  A timeout usually means the server is still starting or Strata is loading a model (its HTTP layer
+  can be unresponsive during a large load); the bridge waits for upstream at load time, so
+  installing now and starting the server later is safe. (Older wizard versions also called a
+  reachable-but-keyless server "could not reach" — re-run the wizard for the honest answer.)
+- **Pasting the api key shows nothing** — the prompt hides input by design. After you press Enter
+  the wizard prints a fingerprint (`key received: N characters (ab...xy)`); check the length and the
+  first/last characters match what you pasted. The key itself is never echoed.
+
+To verify the connection yourself at any time:
+
+```powershell
+.\config.ps1 probe http://<server>:<port> --api-key <key>
+```
+
+Reading the output: `serves: <model id>` + exit 0 = ready for the wizard. `REJECTED` in the hint =
+stale/wrong key (get the server admin's current key). "wants an api key" = no key was sent.
+`FAILED (…)` with no HTTP answer at all = the server is not listening or a firewall blocks the port.
+A `404` on `/health` alone is fine — some Strata builds do not expose it; the probe says so and moves
+on to `/v1/models`.
 
 ## API keys across two hosts (split-host)
 

@@ -18,6 +18,14 @@
 
 ## Resume here
 
+- **Wizard probe: reachable ≠ rejected; key-paste fingerprint (2026-12-16 00:47 EST):** on a fresh
+  remote Strata (`192.168.11.152:47832`) the wizard said "could not reach", but live probes showed the
+  server **is reachable** (`/v1/models` → 401 without key; `/health` → 404, not a route on this
+  build). The wizard probe now classifies *reachable* vs *rejected* correctly (any HTTP answer =
+  reachable; only timeout/refused = "could not reach"; 401/403/405 = "reachable but rejected the
+  key"), and `config.ps1 probe` got the same `/health`-404 tolerance fix. The api-key prompt now
+  prints a length + first/last fingerprint so a paste can be confirmed without revealing it.
+  **99 tests green.** Journal below.
 - **Wizard: runtime-select offer + known-good records (2026-12-15 22:30 EST):** the user's
   post-restart `check_tensor_dims` failure was the missing `lms runtime select`, not the registry —
   after wizard re-run + select, load + hello succeeded (TESTED.md PENDING row flipped to PASS).
@@ -844,6 +852,44 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-16 00:47 EST (GMT-5) - Wizard probe: "reachable" ≠ "rejected"; api-key paste fingerprint; config probe health-404 tolerance
+
+- User set up a **new remote Strata server** at `http://192.168.11.152:47832` and ran the wizard. It
+  said "could not reach http://192.168.11.152:47832 (health: <urlopen error timed out>)"; pasting the
+  API key with CTRL-V/right-click showed nothing; and a browser at the bare `/v1` path said "Not
+  found". The user aborted the wizard install and asked to **verify the connection first**.
+- **Live read-only probes** against the remote box (never the protected local server): `GET /health`
+  → **404** fast; `GET /v1/models` → **401** without a key. So the server **is reachable** and simply
+  wants a key — and `/health` is not a route on this build. The browser "Not found" on bare `/v1` is
+  expected (not a route). The wizard's "timed out" was a transient/strict-probe artifact, not a dead
+  server.
+- **Root cause in `wizard.probe_server`:** it treated a non-200 `/health` (here 404) as "unreachable",
+  so a perfectly reachable server that 404s `/health` read as dead. Rewritten to a
+  `Probe(reachable, health, ids, err, status)` namedtuple: `reachable` = *any* HTTP answer (even
+  4xx/5xx); `err` = connection-level failure only (timeout/refused); `status` = the HTTP code of the
+  `/v1/models` answer. Auth rejection (401/403/405) is now reported as "reachable but rejected the api
+  key", never "could not reach". `/health` 404 tolerated. Timeout default 5 s → 8 s. No retry logic.
+- **`config.ps1 probe` had the same bug** (`cmd_probe`): a `/health` 404 set `ok=False` → exit 1 even
+  when `/v1/models` worked. Since the remote server 404s `/health`, the recommended verification
+  command would have falsely failed. Fixed: a `/health` 404 now prints a tolerant note and the
+  `/v1/models` check is the gate; other `/health` errors stay fatal.
+- **Key-paste feedback:** `_ask_key` now prints a fingerprint after reading — `key received: N
+  characters (ab...xy)` (masked if ≤ 6 chars) — so a pasted key can be confirmed without revealing it.
+  Empty input says "no key entered - proceeding without one". Also fixed a `save_known_good` collision:
+  two saves on the same coarse clock tick bump the microsecond part so names stay unique **and** sort
+  newest-first (a `-2` suffix would break the sort).
+- **Tests:** three new wizard tests (probe reachable-when-`/health`-missing, probe auth-rejection-is-not-
+  unreachable, `_ask_key` fingerprint) + one configtool test (probe tolerates missing health). Flow
+  tests untouched (they assert "could not reach" for genuinely dead ports, which still holds).
+  **Full suite 99 passed** (was 95 at `f8717fc`; +4). Wizard subset 16.
+- **Docs:** TROUBLESHOOTING new "Verifying a remote Strata address" subsection (browser `/v1` "Not
+  found" is expected; 401 = reachable; "could not reach" is connection-level only; the probe command
+  and how to read it); CHANGELOG [Unreleased]; TESTED.md connectivity row.
+- **Note:** the 2026-12-15 22:30 journal entry sits out of order further down this newest-first block
+  (it should head it). Left in place to respect the append-only rule; flagged for the user.
+- **Next:** the user verifies the remote key with `.\config.ps1 probe http://192.168.11.152:47832
+  --api-key <key>` (should list the served model + exit 0), then re-runs the wizard to install.
 
 ### 2026-12-15 22:05 EST (GMT-5) - TESTED.md: living table of models & platforms; rule 6 added
 

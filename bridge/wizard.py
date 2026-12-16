@@ -31,8 +31,10 @@ import json
 import os
 import subprocess
 import sys
+from collections import namedtuple
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from . import installer
@@ -111,24 +113,56 @@ def build_standin(model_name: str, host: str, port: int, api_key: str | None, gg
 
 # --------------------------------------------------------------------------------------------- probe
 
-def probe_server(url: str, api_key: str | None = None, timeout: float = 5.0):
-    """(health, model ids, error) from an OpenAI-compatible server; never raises. Deliberately
-    gentler than `config probe` (configtool.cmd_probe): the wizard asks questions, it does not
-    exit - an unreachable server is a warning here, a failure there."""
+Probe = namedtuple("Probe", "reachable health ids err status")
+
+
+def probe_server(url: str, api_key: str | None = None, timeout: float = 8.0) -> Probe:
+    """Probe an OpenAI-compatible server; never raises.
+
+    Returns Probe(reachable, health, ids, err, status):
+      reachable - any HTTP answer (even 4xx/5xx) proves the server is there; only
+                  connection-level failures (timeout / refused / DNS) mean unreachable.
+      health    - parsed /health body, when that endpoint exists (optional on some builds:
+                  a 404 here is NOT "unreachable").
+      ids       - model ids from /v1/models, when it answered with a parseable list.
+      err       - connection-level failure message (only meaningful when unreachable).
+      status    - HTTP status of the /v1/models answer (200, 401, ...), else None.
+
+    Deliberately gentler than `config probe` (configtool.cmd_probe): the wizard asks questions,
+    it does not exit - an unreachable server is a warning here, a failure there."""
     url = url.rstrip("/")
     headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
-    health, ids, err = None, None, None
-    try:
-        with urlopen(Request(url + "/health", headers=headers), timeout=timeout) as r:
-            health = json.loads(r.read())
-    except (OSError, ValueError) as e:
-        err = f"health: {e}"
-    try:
-        with urlopen(Request(url + "/v1/models", headers=headers), timeout=timeout) as r:
-            ids = [x.get("id") for x in json.loads(r.read()).get("data", []) if isinstance(x, dict)]
-    except (OSError, ValueError) as e:
-        err = err or f"models: {e}"
-    return health, ids, err
+
+    def fetch(path):
+        """(body, HTTPError, connection-error): distinguishes an answer from no answer."""
+        try:
+            with urlopen(Request(url + path, headers=headers), timeout=timeout) as r:
+                return r.read(), None, None
+        except HTTPError as e:
+            return None, e, None
+        except (OSError, ValueError) as e:
+            return None, None, e
+
+    body, h_err, h_conn = fetch("/health")
+    health = None
+    if body is not None:
+        try:
+            health = json.loads(body)
+        except ValueError:
+            pass
+    body, m_err, m_conn = fetch("/v1/models")
+    ids, status = None, None
+    if body is not None:
+        try:
+            ids = [x.get("id") for x in json.loads(body).get("data", []) if isinstance(x, dict)]
+        except ValueError:
+            pass
+        status = 200
+    elif m_err is not None:
+        status = m_err.code
+    reachable = body is not None or h_err is not None or m_err is not None
+    err = f"health: {h_conn or m_conn}" if not reachable else None
+    return Probe(reachable, health, ids, err, status)
 
 
 def notice_after_install(home: Path) -> None:
@@ -145,15 +179,15 @@ def notice_after_install(home: Path) -> None:
         url, name = m.get("url"), m.get("name")
         if not url:
             continue
-        health, ids, err = probe_server(url, m.get("api_key"))
-        if err and any(c in err for c in ("401", "403", "405")):
+        p = probe_server(url, m.get("api_key"))
+        if p.status in (401, 403, 405):
             print(f"\n  note: {url} rejected the registered api key (stale?). Re-run this wizard "
                   f"(or install.ps1) to refresh it from Strata's run config; see TROUBLESHOOTING.md.")
-        elif ids is None:
-            print(f"\n  note: could not reach {url} ({err}). The entry will load once Strata is "
+        elif not p.reachable:
+            print(f"\n  note: could not reach {url} ({p.err}). The entry will load once Strata is "
                   f"running and serving '{name}'.")
-        elif ids and name not in ids:
-            print(f"\n  note: {url} currently serves {', '.join(ids)}, not '{name}'. Strata runs one "
+        elif p.ids and name not in p.ids:
+            print(f"\n  note: {url} currently serves {', '.join(p.ids)}, not '{name}'. Strata runs one "
                   f"model per port: switch Strata back to '{name}', or let it settle on the new model, "
                   f"re-run this wizard, then restart LM Studio. Loading '{name}' until then fails by "
                   f"design - the bridge gives up, see TROUBLESHOOTING.md.")
@@ -245,13 +279,19 @@ def registry_model_names(home: Path) -> list[str]:
 
 
 def save_known_good(home: Path, profile: dict) -> Path | None:
-    """Snapshot a configuration that installed cleanly; microseconds in the name keep two saves
-    in the same second from colliding."""
+    """Snapshot a configuration that installed cleanly. Second + microsecond in the name keeps two
+    saves in the same second apart; if the clock is coarse enough that they land on the same tick,
+    the microsecond part is bumped until the name is free - so records are never overwritten and
+    the names still sort newest-first."""
     d = known_good_dir(home)
     try:
         d.mkdir(parents=True, exist_ok=True)
         now = datetime.now(timezone.utc)
-        p = d / f"{now:%Y%m%dT%H%M%S}-{now.microsecond:06d}.json"
+        stamp, micro = f"{now:%Y%m%dT%H%M%S}", now.microsecond
+        p = d / f"{stamp}-{micro:06d}.json"
+        while p.exists():
+            micro += 1
+            p = d / f"{stamp}-{micro:06d}.json"
         p.write_text(json.dumps({"saved_at": now.astimezone().isoformat(timespec="seconds"),
                                  **profile}, indent=2) + "\n", encoding="utf-8")
         return p
@@ -297,10 +337,21 @@ def _ask(prompt: str, default: str | None = None, required: bool = False, input_
 
 
 def _ask_key(prompt: str, input_fn=input) -> str:
-    if sys.stdin.isatty():                          # hide the key while typing; pasting still works
+    """Hidden input (the key should not scroll by in plain sight), but a paste you cannot confirm
+    is a paste you cannot trust: print a fingerprint - length plus first/last two chars - so the
+    user can verify CTRL-V / right-click landed without revealing the key."""
+    hint = "Enter if the server has none; hidden, paste works, fingerprint shown after"
+    if sys.stdin.isatty():
         import getpass
-        return getpass.getpass(f"  {prompt} (Enter if the server has none): ").strip()
-    return input_fn(f"  {prompt} (Enter if the server has none): ").strip()
+        key = getpass.getpass(f"  {prompt} ({hint}): ").strip()
+    else:
+        key = input_fn(f"  {prompt} ({hint}): ").strip()
+    if key:
+        fp = f"{key[:2]}...{key[-2:]}" if len(key) > 6 else "*" * len(key)
+        print(f"  key received: {len(key)} characters ({fp})")
+    else:
+        print("  no key entered - proceeding without one")
+    return key
 
 
 # --------------------------------------------------------------------------------------------- the flow
@@ -355,16 +406,28 @@ the server's address, its port, its api key, and where the model file (GGUF) is 
     key = _ask_key("API key", input_fn)
     url = f"http://{host}:{port}"
 
-    health, ids, err = probe_server(url, key or None)
-    if err:
-        print(f"\n  could not reach {url} ({err})")
-        if any(code in (err or "") for code in ("401", "403", "405")):
-            print("  the server answered but rejected the request: the api key is likely stale or wrong.")
-        print("  The server must be running for the bridge to work (TROUBLESHOOTING.md: 'upstream")
-        print("  not reachable'). You can still install now and start the server later.")
+    p = probe_server(url, key or None)
+    if p.ids is not None:
+        print(f"\n  {url} answers." + (" Served models: " + ", ".join(str(i) for i in p.ids)
+                                      if p.ids else " (no models listed)"))
+    elif p.status in (401, 403, 405):
+        print(f"\n  {url} answered but rejected the api key (HTTP {p.status}): the server IS "
+              f"reachable - the key is stale, wrong, or the server expects a different one. Get the")
+        print("  current key from the server admin, then re-run the wizard.")
+    elif not p.reachable:
+        print(f"\n  could not reach {url} ({p.err})")
+        if "timed out" in (p.err or ""):
+            print("  no answer within the timeout: the server may still be starting, or Strata may be")
+            print("  loading a model (its HTTP layer can be unresponsive during a large load).")
+        else:
+            print("  nothing answered on that port: check that Strata is running on that machine and")
+            print("  that the port/firewall allows it.")
+        print("  The bridge waits for upstream at load time, so you can still install now and start")
+        print("  the server later (TROUBLESHOOTING.md: 'upstream not reachable').")
     else:
-        print(f"\n  {url} answers." + (" Served models: " + ", ".join(str(i) for i in ids) if ids else ""))
-    default_name = str(ids[0]) if ids else None
+        print(f"\n  {url} answered (HTTP {p.status}) but has no model list - check that this is the")
+        print("  Strata OpenAI-compatible port.")
+    default_name = str(p.ids[0]) if p.ids else None
     name = _ask("Model name to register (what LM Studio and Bionic will show)",
                 default=default_name, required=default_name is None, input_fn=input_fn)
 
@@ -414,12 +477,15 @@ def install_saved_split(home: Path, prof: dict, standin: Path, passthrough: list
     stale, the server may serve something else now), then install from the saved values."""
     url = prof.get("url") or None
     if url:
-        health, ids, err = probe_server(url, prof.get("api_key") or None)
-        if err:
-            print(f"\n  probe: could not reach {url} ({err}) - installing anyway; the entry loads "
+        p = probe_server(url, prof.get("api_key") or None)
+        if p.status in (401, 403, 405):
+            print(f"\n  probe: {url} answered but rejected the saved api key (stale?) - installing "
+                  f"anyway; refresh the key by re-running the wizard on the server machine.")
+        elif not p.reachable:
+            print(f"\n  probe: could not reach {url} ({p.err}) - installing anyway; the entry loads "
                   f"once the server is running (TROUBLESHOOTING.md: 'upstream not reachable').")
-        elif ids and prof.get("model") and prof["model"] not in ids:
-            print(f"\n  probe: {url} now serves {', '.join(str(i) for i in ids)}, not "
+        elif p.ids and prof.get("model") and prof["model"] not in p.ids:
+            print(f"\n  probe: {url} now serves {', '.join(str(i) for i in p.ids)}, not "
                   f"'{prof['model']}'. Loading fails by design until it is switched back.")
     gguf = Path(prof["gguf"]).expanduser() if prof.get("gguf") else None
     if gguf is not None and not gguf.is_file():

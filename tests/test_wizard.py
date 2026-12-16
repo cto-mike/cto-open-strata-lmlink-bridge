@@ -80,9 +80,40 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
+class _HandlerNoHealth(_Handler):
+    def do_GET(self):
+        if self.path == "/health":
+            self.send_error(404)
+            return
+        super().do_GET()
+
+
+class _HandlerAuthRequired(_Handler):
+    def do_GET(self):
+        self.send_error(401)
+
+
 @pytest.fixture
 def mock_upstream():
     srv = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}"
+    srv.shutdown()
+    srv.server_close()
+
+
+@pytest.fixture
+def no_health_upstream():
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), _HandlerNoHealth)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}"
+    srv.shutdown()
+    srv.server_close()
+
+
+@pytest.fixture
+def auth_upstream():
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), _HandlerAuthRequired)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{srv.server_address[1]}"
     srv.shutdown()
@@ -165,10 +196,33 @@ def test_notice_after_install_mismatch(tmp_path, capsys, mock_upstream):
 
 
 def test_probe_server_ok_and_lenient(mock_upstream):
-    health, ids, err = wizard.probe_server(mock_upstream)
-    assert health == {"status": "ok", "model": "served-model"} and ids == ["served-model"] and err is None
-    health, ids, err = wizard.probe_server("http://127.0.0.1:1")
-    assert health is None and ids is None and err                # unreachable: a message, not an exception
+    p = wizard.probe_server(mock_upstream)
+    assert p.reachable and p.status == 200
+    assert p.health == {"status": "ok", "model": "served-model"} and p.ids == ["served-model"]
+    assert p.err is None
+    p = wizard.probe_server("http://127.0.0.1:1")
+    assert not p.reachable and p.health is None and p.ids is None and p.err   # a message, not an exception
+
+
+def test_probe_reachable_when_health_missing(no_health_upstream):
+    # some Strata builds have no /health: a 404 there must NOT read as "unreachable"
+    p = wizard.probe_server(no_health_upstream)
+    assert p.reachable and p.ids == ["served-model"] and p.err is None and p.health is None
+
+
+def test_probe_auth_rejection_is_not_unreachable(auth_upstream):
+    p = wizard.probe_server(auth_upstream)
+    assert p.reachable and p.status == 401 and p.ids is None and p.err is None
+
+
+def test_ask_key_fingerprint(capsys):
+    key = wizard._ask_key("API key", input_fn=lambda prompt: "f0c817ccdeadbeef1234")
+    assert key == "f0c817ccdeadbeef1234"
+    out = capsys.readouterr().out
+    assert "20 characters" in out and "f0...34" in out      # confirmable without revealing
+    capsys.readouterr()
+    assert wizard._ask_key("API key", input_fn=lambda prompt: "") == ""
+    assert "no key entered" in capsys.readouterr().out
 
 
 # --------------------------------------------------------------------------------------------- flows

@@ -422,6 +422,14 @@ def cmd_probe(a) -> None:
         with urlopen(Request(url + "/health", headers=headers), timeout=a.timeout) as r:
             h = json.loads(r.read())
         print(f"health: {json.dumps(h, ensure_ascii=False)[:300]}")
+    except HTTPError as e:
+        if e.code == 404:
+            # Some Strata builds do not expose /health. The 404 still proves the server is
+            # reachable, so this is not a failure - the /v1/models check below is the real test.
+            print("health: (no /health endpoint - 404; that's fine, /v1/models below is the real test)")
+        else:
+            failed("health", e)
+            ok = False
     except (OSError, ValueError) as e:
         failed("health", e)
         ok = False

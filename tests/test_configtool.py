@@ -215,6 +215,29 @@ def test_probe_401_hint_and_key_works(capsys):
         srv.server_close()
 
 
+def test_probe_tolerates_missing_health(capsys):
+    # Some Strata builds have no /health endpoint: its 404 must not fail the probe - reachability
+    # is proven by /v1/models answering (consistent with the wizard's probe classification).
+    class NoHealthHandler(_Handler):
+        def do_GET(self):
+            if self.path == "/health":
+                self.send_error(404)
+                return
+            super().do_GET()
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), NoHealthHandler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        configtool.cmd_probe(ns(url=url, api_key=None, timeout=5))    # must NOT raise SystemExit
+        out = capsys.readouterr().out
+        assert "served-model" in out and "serves:" in out
+        assert "FAILED" not in out
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
 # --------------------------------------------------------------------------------------------- CLI wiring
 
 def test_config_subcommand_through_installer_cli(tmp_path):
