@@ -12,7 +12,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 2026-12-15).
+## [0.3.0] - 2026-12-16
+
+Phase 4b closed: the split-host topology (bridge on one machine, Strata on another) validated live
+across two physical machines — load, streamed multi-turn chat, tool sessions, 131k context, and
+vision (OQ-5). Full record: [`docs/VALIDATION.md`](docs/VALIDATION.md). This release also carries
+everything after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 2026-12-15)
+and the split-host/wizard work below (mikeomni, 2026-12-15/16). macOS is unchanged since 0.2.0.
 
 ### Added
 
