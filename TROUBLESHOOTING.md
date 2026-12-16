@@ -237,6 +237,30 @@ So: leave the slider alone. To change the effective window, change the context s
 for that model/instance and restart the Strata instance, then reload the model in LM Studio.
 Conversations that exceed Strata's window fail upstream, not at the bridge.
 
+## Symptom: Bionic says "Not enough context space …" while LM Studio chats fine
+
+- LM Studio launches the bridge with `--ctx-size` taken from **its own** context setting for the
+  model, and the bridge advertises that number to clients. The placeholder GGUF has no metadata,
+  so LM Studio falls back to a small default — observed 2026-12-16: engine command line
+  `--ctx-size 4096`, log `props: n_ctx=4096 slots=1`.
+- Bionic pre-checks the conversation against that **advertised** number before sending anything,
+  so a chat whose system prompt + tools + history exceed 4K tokens is refused client-side:
+  "Not enough context space …". LM Studio itself copes at 4096 by trimming history, which is why
+  the same conversation works there while Bionic errors.
+- The **real** window is unchanged and usually much larger — the upstream Strata reported
+  `context_length: 131072` (128K) for `inkling-2-mini-sq-20` via `/v1/models` in the same session.
+  Nothing about the bridge shrinks it; only the locally advertised number matters to the client.
+- Fix: raise **Context Length** for the bridge model in LM Studio's model load settings, reload
+  the model, and start a fresh chat (the old conversation may still exceed even a bigger window
+  once tools are counted). Bionic's own Settings → Context Override is the other knob to check.
+- If LM Studio's slider for the placeholder model is capped at the small default, the durable fix
+  is to give the placeholder GGUF real metadata (`general.architecture` + `<arch>.context_length`)
+  so LM Studio derives a proper ceiling — see the wizard (`GGUF_STUB`).
+- Duplicate picker entries ("one local icon, one network icon", same name): Bionic can list the
+  same LM Studio model through two providers — the direct local one and an LM Link connection.
+  Cosmetic only; pick either working entry (same model behind both) and remove the redundant
+  provider in Bionic's settings if the duplicates bother you.
+
 ## Symptom: wrong model shown, or "serving another model"
 
 - `status.ps1` / `doctor.ps1` compare `/health`'s `model` against the `bridge.json` entry name.

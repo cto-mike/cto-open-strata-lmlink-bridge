@@ -18,6 +18,16 @@
 
 ## Resume here
 
+- **Prefix live-verified; Bionic blocked on advertised context 4096 — user fix, docs written (2026-12-16 04:45 EST):**
+  the `cslb-` rename worked on the user's machine (engine started on the cslb link 04:18:29 EST,
+  LM Studio chat green). Bionic refuses chats with "Not enough context space …": LM Studio
+  launched the engine `--ctx-size 4096` (placeholder GGUF has no metadata → LM Studio default)
+  while upstream advertises `context_length: 131072` — a client-side pre-check on the *advertised*
+  number, not a bridge fault. User action: raise Context Length for the model in LM Studio's load
+  settings (and/or Bionic's Context Override), reload, fresh chat. Duplicate Bionic entries
+  (local icon + network icon) = two providers exposing the same LM Studio, cosmetic. Durable code
+  fix if LM Studio's slider is capped: give the placeholder real GGUF metadata (`GGUF_STUB`).
+  See TROUBLESHOOTING's new "Not enough context space" section; TESTED row is PARTIAL.
 - **`cslb-` picker-name prefix implemented; live verification outstanding (2026-12-16 04:15 EST):**
   bridge-served models now link as `cslb-<model>.gguf` — the picker name Bionic shows — while the
   routing `name`, the `strata/<name>` folder and `serves` stay untouched, so engine matching is
@@ -902,6 +912,30 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-16 04:45 EST (GMT-5) - Prefix live PASS; Bionic "Not enough context space" root-caused (advertised ctx 4096)
+
+- User re-ran the installer/wizard after the prefix commit: picker folder now holds
+  `cslb-pc2-inkling-2-mini-sq-20.gguf` (24-byte stub), bridge.json carries `"name_prefix": "cslb-"`
+  and entry `pc2-inkling-2-mini-sq-20` with `serves: inkling-2-mini-sq-20`. Bridge log 04:18:29
+  start on the cslb link → 04:18:30 ready; LM Studio chat confirmed working (user screenshot).
+  **Rename verified live - feature done.**
+- New failure: Bionic errors "Not enough context space …" on every message. Read-only evidence:
+  engine cmdline `strata-bridge.exe ... --ctx-size 4096` (LM Studio's per-model context setting;
+  the stub has no GGUF metadata so LM Studio uses its small default) and log `props: n_ctx=4096`;
+  upstream `/v1/models` (authenticated, read-only) reports `context_length: 131072` for
+  `inkling-2-mini-sq-20`. Chats do reach the bridge (04:19/04:25/04:29 log lines) - the refusal is
+  Bionic's client-side pre-check against the advertised 4K. LM Studio copes at 4096 by trimming
+  history, which is why it chats fine.
+- Fixes offered to the user: raise Context Length in LM Studio's model load settings (reload +
+  fresh chat), and/or Bionic Settings → Context Override. Duplicate Bionic entries (same name,
+  local icon vs network icon) explained as two providers exposing the same LM Studio - cosmetic.
+  Durable code fix if the LM Studio slider is capped for metadata-less stubs: embed
+  `general.architecture` + `<arch>.context_length` in `GGUF_STUB` - **not done yet**, pending the
+  user's slider outcome (don't disturb a working load speculatively).
+- Docs: TROUBLESHOOTING new section "Bionic says 'Not enough context space …' while LM Studio
+  chats fine" (also covers the duplicate-entry cosmetics); TESTED row flipped to PARTIAL with the
+  evidence above. No code changes; suite still 120.
 
 ### 2026-12-16 04:15 EST (GMT-5) - `cslb-` picker-name prefix for bridge-served models
 
