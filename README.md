@@ -40,6 +40,9 @@ a symlink-registration app that makes Strata-installed models visible to LM Stud
 Bionic over LM Link) with zero copying and zero resident processes. Verified end-to-end:
 Windows 11 (Bionic) → Wi-Fi → MacBook Air M3 24 GB ran Qwen4 35B UD-Q4_K_XL through LM Link.
 
+Tested models & platforms: [`TESTED.md`](TESTED.md) — every test run records the model loaded and
+the platform there (PROGRESS rule 6).
+
 ## Quick start (Windows)
 
 Requirements: Windows 10/11, LM Studio installed, Strata set up with at least one run config

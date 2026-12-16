@@ -1,0 +1,27 @@
+# TESTED — models & platforms verified with this bridge
+
+> Living table. **Rule (PROGRESS.md rule 6): every test run / live verification records the model
+> loaded and the platform — add or update a row here in the same commit as the PROGRESS journal
+> entry.** Newest first. Wall-clock times carry explicit UTC offsets (mikeomni GMT-5, shrapnelrp
+> GMT+8). "Load path" says *how* the model reached inference: through the bridge runtime
+> (`strata-bridge.exe`), through StrataBridge symlinks + LM Studio's own engine, or through the
+> native llama.cpp fallback.
+
+| Date (offset) | Platform / machine | Model | Load path | Result | Notes / evidence |
+|---|---|---|---|---|---|
+| 2026-12-15 21:52 EST (GMT-5) | Windows 11, dev machine (mikeomni) | Qwen4-35B-A3B-UD-Q4_K_XL | strata-bridge runtime, registry refreshed with the rotated key | **PENDING** | Registry repaired after the model-switch incident (stale run-config pick); awaiting LM Studio restart + chat test. |
+| 2026-12-15 ~21:22 EST (GMT-5) | Windows 11, dev machine | Inkling-2-Mini (live-server switch attempt) | native llama.cpp 2.87.0 loader (load fell back off the bridge) | **FAIL** | `check_tensor_dims: per_layer_token_embd.weight not found` — this llama.cpp build cannot load the GGUF; the bridge itself never ran (by-design give-up with a stale registry). See TROUBLESHOOTING "switched the model in Strata". |
+| 2026-12-13/14 session (shrapnelrp, GMT+8) | macOS 26.7.3, MacBook Air M3 24 GB (Strata 0.2.29, LM Studio 0.4.31+1) | Qwen4 35B UD-Q4_K_XL | StrataBridge symlinks + LM Studio's own engine, reached over LM Link from a Windows 11 PC (Bionic) | **PASS** | Cross-host end-to-end. ~15 tok/s peak, RAM-bound at 24 GB; never run the same model in Strata and Bionic at once (MAC-FINDINGS §8, journal 2026-12-14 07:28). |
+| same session | macOS 26.7.3, MacBook Air M3 24 GB | IQ3_XXS quant of the Qwen4 family | local load on the Mac | **PASS** | Up to ~22 tok/s. Guidance: prefer Q3_K_M / IQ4_XS / IQ3_XXS class on 24 GB Macs. |
+| 2026-12-13 00:10 EST (GMT-5) | Windows 11, dev machine | Inkling-2-Mini-SQv2-20 | strata-bridge, managed **spare** instance, RAM-only (OQ-9 lifecycle test) | **PASS** | Chat round-trip through the bridge; plus orphan reuse and alias swap proven. Destructive lifecycle only on spares, never the protected server. |
+| 2026-12-12/13 EST (GMT-5) | Windows 11, dev machine | Qwen4-35B-A3B-UD-Q4_K_XL | strata-bridge runtime via LM Studio (AC-8 proof) | **PASS** | Model loads, streams, tool calls work; Bionic chats confirmed. Protected server (pid 11872/18500) never touched. |
+
+## Not tested yet
+
+- **Split-host bridge topology** (bridge on one machine, Strata on another — Phase 4b): awaits a
+  second machine; only the split-host *config* path (stand-in + probe) exists.
+- **macOS wizard path** (`python3 wizard.py`): the wizard module is plain Python and should run,
+  but the Mac side has not been re-tested.
+- **Models beyond the rows above:** the tested scenarios are Qwen4-35B-A3B variants (and the
+  Inkling-2-Mini-SQv2-20 lifecycle spare). Everything else is unverified — see the README
+  fragility note.

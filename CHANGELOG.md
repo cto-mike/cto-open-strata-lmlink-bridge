@@ -105,6 +105,11 @@ Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 20
   with GPU or AMD with NVIDIA (one engine at a time), and after any Strata-side change you must
   re-run wizard/install and restart LM Studio. TROUBLESHOOTING gains the matching section "the
   bridge assumes no changes from the Strata end". Docs only; no code change.
+- New `TESTED.md` (2026-12-15): living table of models & platforms verified with the bridge,
+  backfilled from the build journal (Windows Qwen4-35B-A3B via bridge, Inkling-2-Mini-SQv2-20
+  lifecycle spare, macOS cross-host Qwen4 + IQ3_XXS, the failed Inkling native-loader attempt,
+  one PENDING post-repair row). PROGRESS rule 6: every test run updates the table in the same
+  commit as its journal entry; README Status links it. Docs only; no code change.
 
 ## [0.2.0] - 2026-12-15
 

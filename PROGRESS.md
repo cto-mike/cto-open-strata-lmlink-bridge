@@ -12,9 +12,15 @@
 >    (journal entries, "Last updated") carries an explicit offset, e.g. "21:17 EST (GMT-5)".
 >    Git shows commit times in the viewer's/server's zone - never assume a bare HH:MM, and note
 >    the date can roll over (21:17 EST Dec 14 = 10:17 GMT+8 Dec 15).
+> 6. **Every test run / live verification records the model loaded and the platform:** add or
+>    update a row in [`TESTED.md`](TESTED.md) in the same commit as the journal entry (newest
+>    first; PENDING rows get flipped when the result arrives).
 
 ## Resume here
 
+- **TESTED.md table established (2026-12-15 22:05 EST):** living table of models & platforms
+  verified (backfilled from the journal; one PENDING row for the post-repair restart test);
+  PROGRESS rule 6 requires every test run to update it in the same commit. Journal below.
 - **Fragility warnings documented (2026-12-15 21:59 EST):** README top note (bridge still fragile;
   Qwen4-35B-A3B variants are the only tested scenarios; Windows Strata mixes CPU+GPU or AMD+NVIDIA,
   one engine at a time) + TROUBLESHOOTING "the bridge assumes no changes from the Strata end".
@@ -831,6 +837,19 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-15 22:05 EST (GMT-5) - TESTED.md: living table of models & platforms; rule 6 added
+
+- User asked that every test run note the models loaded so a tested-models/platforms table can be
+  kept. New root file `TESTED.md`: living table (newest first, explicit UTC offsets), backfilled
+  from the journal: Qwen4-35B-A3B-UD-Q4_K_XL via bridge on Windows (AC-8, PASS); Inkling-2-Mini-
+  SQv2-20 via managed spare on Windows (OQ-9 lifecycle, PASS); Qwen4 35B UD-Q4_K_XL cross-host on
+  MacBook Air M3 via StrataBridge + LM Link (PASS, RAM-bound) + IQ3_XXS on the Mac (PASS, ~22
+  tok/s); Inkling-2-Mini live-switch attempt on Windows (FAIL, native llama.cpp loader cannot load
+  the GGUF); one PENDING row for the post-repair registry restart test. "Not tested yet" list:
+  split-host topology, macOS wizard path, models beyond these.
+- PROGRESS rule 6: every test run updates TESTED.md in the same commit as the journal entry.
+  README Status links the table; CHANGELOG [Unreleased] records it.
 
 ### 2026-12-15 21:59 EST (GMT-5) - fragility warnings: README top note + TROUBLESHOOTING "no changes from the Strata end"
 
