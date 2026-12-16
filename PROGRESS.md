@@ -18,6 +18,15 @@
 
 ## Resume here
 
+- **Split-host E2E PASS; `clean --all` used; picker-name prefix requested (2026-12-16 03:50 EST):**
+  the user ran `clean.ps1 --all` (both known-good records + the `pc2-inkling-2-mini-sq-20` dummy
+  removed), re-ran the wizard, and the re-registered entry `inkling-2-mini-sq-20` loaded ready in
+  ~1 s and streamed chat with tools (bridge log 03:40–03:41 EST; the TESTED.md PENDING row is now
+  PASS — the 02:16 split-host fix is confirmed live). New request: bridge-served models should
+  carry a distinctive automatic picker-name prefix (user suggested `cslb`) so Bionic tells them
+  apart from real local GGUFs — design questions asked, implementation pending the answers.
+  **Next:** implement the name prefix; then optionally re-test multi-entry/multi-upstream setups.
+  Journal below.
 - **`clean` command: saved connections + dummy models, listing by default (2026-12-16 03:00 EST):**
   new `clean.ps1` / `python clean.py` — with no flags it only lists leftover state (known-good
   records, incl. their plaintext api keys, and placeholder-backed dummy models); `--connections` /
@@ -884,6 +893,26 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-16 03:50 EST (GMT-5) - Split-host re-test PASS (user-confirmed); `clean --all` used live; name-prefix request
+
+- The user confirmed the split-host re-test: after `clean.ps1 --all` + wizard re-run, the entry
+  `inkling-2-mini-sq-20` (registered under the served name) loaded with **no delay** and chatted.
+  Bridge-log evidence: 02:49 wrong-model give-ups (pre-fix shape, `pc2-...` vs served id), then
+  03:40:10 start → 03:40:11 "ready: upstream serves inkling-2-mini-sq-20" (synthesized props,
+  n_ctx=4096 slots=1) → 3 streamed chat turns with tools through 03:41:37. TESTED.md PENDING row
+  flipped to PASS; the "Not tested yet" split-host bullet is closed (remaining: long sessions,
+  several bridge-served entries at once).
+- `clean` used for real: `--all` removed both known-good records (plaintext keys gone) and the
+  `pc2-...` dummy. Rough edge noted: the user typed `--lists`, which is not an option (the bare
+  invocation lists); argparse rejects unknown flags with usage — acceptable, no change.
+- Answered in chat: one LM Link connection multiplexes every configured model (routing is
+  per-request by name inside the bridge), and one bridge already supports multiple simultaneous
+  upstreams — each `bridge.json` entry carries its own `url` + `api_key`.
+- New request: an automatic distinctive prefix on bridge-served picker names (user suggested
+  `cslb`) so Bionic's list distinguishes them from real local GGUFs (screenshot: "Inkling 2 Mini
+  Sq 20" with a plain GGUF icon, indistinguishable from local files). Design questions sent to
+  the user (prefix string, scope, migration of existing entries); implementation follows answers.
 
 ### 2026-12-16 03:05 EST (GMT-5) - `clean` command: saved connections + dummy models, listing by default
 
