@@ -15,6 +15,10 @@
 
 ## Resume here
 
+- **Fragility warnings documented (2026-12-15 21:59 EST):** README top note (bridge still fragile;
+  Qwen4-35B-A3B variants are the only tested scenarios; Windows Strata mixes CPU+GPU or AMD+NVIDIA,
+  one engine at a time) + TROUBLESHOOTING "the bridge assumes no changes from the Strata end".
+  Awaiting the user's LM Studio restart + hello test. Journal below.
 - **Model-switch incident fixed (2026-12-15 21:55 EST):** Strata's model switch looked like three
   bugs; root cause was `run_configs` picking the oldest run config per shared port (stale api key +
   stale launch pointer). Now newest-written wins; wizard shows the newest config's model and checks
@@ -827,6 +831,18 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-15 21:59 EST (GMT-5) - fragility warnings: README top note + TROUBLESHOOTING "no changes from the Strata end"
+
+- User-supplied facts recorded in docs: on Windows Strata you can only mix CPU with GPU, or AMD
+  with NVIDIA — one engine at a time; the tested scenarios are **Qwen4-35B-A3B variants** only.
+- README: new top-of-file note — the bridge is still fragile; tested scenarios; Strata engine
+  mixing limits; and the rule that after any Strata-side change you re-run wizard/install and
+  restart LM Studio before trusting the bridge.
+- TROUBLESHOOTING: new section "The bridge assumes no changes from the Strata end" — the registry
+  is an install-time snapshot; model switches rotate the api key, engine changes rewrite run
+  configs; re-run wizard/install after any Strata-side change or the bridge works from stale data.
+- Docs only; no code or test changes (suite unchanged at 92 green).
 
 ### 2026-12-15 21:55 EST (GMT-5) - Strata model-switch incident: root cause found (stale run-config pick) + fixed
 

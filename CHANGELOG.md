@@ -100,6 +100,11 @@ Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 20
   the new model needs a wizard re-run **and** an LM Studio restart to show up, that
   `check_tensor_dims … not found` comes from the native llama.cpp loader (never the bridge), and
   that Strata rotates the api key on every model switch.
+- Fragility warnings (2026-12-15, user-supplied): README gains a top-of-file note — the bridge is
+  still fragile, the tested scenarios are Qwen4-35B-A3B variants only, Windows Strata mixes CPU
+  with GPU or AMD with NVIDIA (one engine at a time), and after any Strata-side change you must
+  re-run wizard/install and restart LM Studio. TROUBLESHOOTING gains the matching section "the
+  bridge assumes no changes from the Strata end". Docs only; no code change.
 
 ## [0.2.0] - 2026-12-15
 

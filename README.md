@@ -1,5 +1,13 @@
 # cto-open-strata-lmlink-bridge
 
+> **Still fragile — read before relying on this.** The bridge is early-stage software. The tested
+> scenarios are **Qwen4-35B-A3B variants** (UD Q4_K_XL on the dev machine, Strata on Windows);
+> other models and architectures are unverified. Windows Strata itself only mixes CPU with GPU, or
+> AMD with NVIDIA — one engine at a time. And **the bridge assumes nothing changes on the Strata
+> end**: model switches rewrite the live run config and rotate its api key, engine changes do the
+> same. After any Strata-side change, re-run `wizard.ps1` / `install.ps1` and restart LM Studio
+> before trusting it — see [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md).
+
 Bridge **Strata**-served models into **LM Studio / LM Link / Bionic** as engine-protocol runtimes —
 on Windows and macOS.
 

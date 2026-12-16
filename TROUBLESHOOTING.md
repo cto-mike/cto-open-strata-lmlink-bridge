@@ -5,7 +5,7 @@
 > link type (symlinks instead of hardlinks) and paths (`~/.lmstudio/...` instead of
 > `%USERPROFILE%\.lmstudio\...`).
 >
-> Last updated: 2026-12-15 20:15 EST (GMT-5).
+> Last updated: 2026-12-15 21:59 EST (GMT-5).
 
 ## How it fits together (30 seconds)
 
@@ -26,6 +26,19 @@
   `api_key` = the run config's `api_key`.
 - Any GGUF **not** listed in `bridge.json` keeps going to LM Studio's regular llama.cpp backend —
   by design, not a bug.
+
+## The bridge assumes no changes from the Strata end
+
+> **Warning.** Everything the bridge knows is a snapshot taken at install time: `bridge.json` and
+> `strata-launch.json` are written by `wizard.ps1` / `install.ps1` from Strata's run configs.
+> Strata can change underneath you at any time — switching the loaded model rewrites the live run
+> config **and rotates its api key**; changing the engine/GPU setup does the same. The bridge does
+> not follow those changes: after **any** Strata-side change, re-run `wizard.ps1` (or
+> `install.ps1`) and restart LM Studio, or the bridge keeps working from the stale snapshot
+> (rejected key, wrong model name, give-up exits). On Windows Strata the engine itself is limited:
+> you can mix CPU with GPU, or AMD with NVIDIA — one engine at a time — so an engine change is a
+> Strata-side change like any other and needs the same re-run. The tested scenarios are Qwen4-35B-
+> A3B variants; other models are unverified.
 
 ## Where each name comes from
 
