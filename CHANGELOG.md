@@ -40,9 +40,20 @@ Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 20
   config written for it, installs from it — or, with no GGUF yet, installs backend-only — and
   finishes with the LM Studio next steps. Everything runs through the verified install/probe code
   paths; the wizard only picks the answers. Covered by eight new tests.
+- The wizard now prints the **newest-written** Strata run config's model name at detection (the one
+  Strata is actually serving), and after a same-machine install it probes upstream with the
+  registered key: if the server serves a different model or rejects the key, it says so in plain
+  words with the fix — so a model switch in Strata no longer looks like a mysterious "exited before
+  becoming healthy". Covered by two new tests (ten for the wizard).
 
 ### Changed
 
+- `install.ps1` takes the **newest-written** run config per port instead of the first alphabetically:
+  Strata rewrites the live instance's config — and rotates its api key — whenever the served model
+  changes, so the newest file is the truth. This was why, after a model switch in Strata, the
+  registry and `strata-launch.json` kept the old key and old model pointer and the bridge kept
+  failing (auth rejection, or by-design give-up) until a reinstall. Loser configs on the same port
+  are printed as skipped, never silently dropped.
 - The engine self-heals a stale API key **on the same machine**: on a 401 (or Strata's
   405 + authentication_error) rejection it re-reads the current key from Strata's run config —
   path recorded in `strata-launch.json` next to the exe — and retries the request once, for
@@ -83,6 +94,12 @@ Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 20
   `config.ps1 checklist` steps 2–3 (same-machine and split-host). Note for re-testing: the wizard
   module is plain Python and runs on macOS/Linux too (`python3 wizard.py`); only the `wizard.ps1`
   launcher is Windows-only, and the Mac side has not been re-tested yet.
+- TROUBLESHOOTING: new symptom entry "switched the model in Strata — LM Studio errors afterwards"
+  (2026-12-15, dev machine, from the live `strata-bridge.log`): the bridge's by-design give-up when
+  upstream serves a different model ("exited before becoming healthy" + `giving up:` log line), why
+  the new model needs a wizard re-run **and** an LM Studio restart to show up, that
+  `check_tensor_dims … not found` comes from the native llama.cpp loader (never the bridge), and
+  that Strata rotates the api key on every model switch.
 
 ## [0.2.0] - 2026-12-15
 

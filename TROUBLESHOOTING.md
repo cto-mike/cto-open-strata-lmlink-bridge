@@ -185,6 +185,42 @@ Conversations that exceed Strata's window fail upstream, not at the bridge.
 - Remember the display name is a passthrough (table above): a different Strata model on the same
   port shows under its own name.
 
+## Symptom: switched the model in Strata — LM Studio errors afterwards
+
+Strata serves **one model per port**, and switching models rewrites the live run config *and
+rotates its api key*. Three things then look like bugs but are the design (observed 2026-12-15,
+all confirmed in `strata-bridge.log`):
+
+- **"Engine protocol runtime llama-server … exited before becoming healthy. exitCode=1"** — the
+  bridge started, asked upstream what it serves, found a different model than the entry's, and gave
+  up on purpose: the log says `giving up: Strata is serving 'X', not 'Y'`. The old entry cannot
+  load until Strata serves `Y` again, or the new model is registered and loaded instead. Not a
+  crash — a guard, so LM Studio shows a clear failure instead of proxying to the wrong model.
+- **The new model never appears in the picker.** Links into the models folder are scanned at LM
+  Studio startup, and the registry only gains an entry when the installer runs. So: let Strata
+  settle on the new model, re-run `wizard.ps1` (it now prints the newest run config's model name,
+  and after installing it probes what upstream actually serves and tells you if they disagree),
+  then **restart LM Studio**. `lms runtime select` alone changes nothing about entries or links.
+- **`check_tensor_dims: tensor '…' not found` on load.** That error is LM Studio's *native*
+  llama.cpp loader, not the bridge — the bridge never parses GGUFs, and `strata-bridge.log` stays
+  silent when this happens. It means the load went through the llama.cpp runtime: either
+  "Reload last used model" fell back to the default engine, or the entry's engine was reset.
+  Strata's stored GGUFs may not be loadable by your llama.cpp build at all (new architectures
+  like Inkling-2-Mini's `per_layer_token_embd` tensors need a newer runtime; Strata's own copies
+  may carry tensors the loader rejects). Strata-served entries must load **through the strata
+  runtime**: `lms runtime select <alias>`, restart LM Studio, load from the `strata` folder.
+
+Also expect **stale-key rejections after a switch** (the 405/authentication_error section above):
+the rotated key lives in Strata's run config, and on this machine the installer/wizard re-reads it
+(the installer takes the **newest-written** config per port — the live one — since Strata rewrites
+it on every switch), and the engine self-heals at load time from `strata-launch.json`. On a
+split-host client, get the current key from the server admin.
+
+**Recovery after a switch, same machine:** let Strata finish loading the new model → run
+`wizard.ps1` → restart LM Studio → load the model that is now served. If you want the old model
+back, switch Strata back and reload the entry; no reinstall needed as long as Strata keeps serving
+the entry's model.
+
 ## Split-host setup: Strata on another machine
 
 The README's claim — *the Strata host does not need LM Studio or LM Link* — is true **at runtime**:

@@ -15,6 +15,11 @@
 
 ## Resume here
 
+- **Model-switch incident fixed (2026-12-15 21:55 EST):** Strata's model switch looked like three
+  bugs; root cause was `run_configs` picking the oldest run config per shared port (stale api key +
+  stale launch pointer). Now newest-written wins; wizard shows the newest config's model and checks
+  upstream after install; TROUBLESHOOTING entry added. **92 tests green.** User's live registry
+  still needs one `Wizard.ps1` re-run + LM Studio restart to pick up the rotated key. Journal below.
 - **Wizard shipped (2026-12-15 20:47 EST):** `wizard.ps1` / `python wizard.py` (`bridge/wizard.py`) —
   interactive guided setup: detects LM Studio + runtime + Strata run configs, then either runs the
   regular install (same machine) or walks the split-host Q&A (address/port/api key, live probe,
@@ -822,6 +827,31 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-15 21:55 EST (GMT-5) - Strata model-switch incident: root cause found (stale run-config pick) + fixed
+
+- User switched Strata to Inkling-2-Mini and re-ran `Wizard.ps1`; LM Studio kept the old Qwen4
+  entry; loading it died with "Engine protocol runtime llama-server … exited before becoming
+  healthy. exitCode=1"; after switching Strata back, a "hello" failed with `check_tensor_dims:
+  tensor 'per_layer_token_embd.weight' not found`.
+- Evidence (all read-only, FR-10 honored): `strata-bridge.log` shows 21:22:12 `exiting: upstream
+  now serves 'inkling-2-mini-sq-20'` and 21:22:44–21:24:59 repeated `giving up: Strata is serving
+  'inkling-2-mini-sq-20', not 'qwen4-…'` — the bridge's by-design give-up, which LM Studio renders
+  as exitCode=1. Nothing in the log after 21:24:59, so the tensor error came from LM Studio's
+  **native llama.cpp loader**, never the bridge. Instance configs: four files, all port 18500;
+  `a3c72882…` rewritten 21:30:05 (the switch back) with a **rotated api key**; `bridge.json` +
+  `strata-launch.json` still carried the oldest instance's stale key/pointer.
+- Root cause in code: `run_configs` sorted discovery **alphabetically** and took the first config
+  per shared port → always the oldest UUID file → after any model switch the registry and launch
+  pointer kept a stale key and stale model. Fix: discovery is now **newest-written first** (the
+  newest config per port is the live one; losers print as skipped). Wizard now prints the newest
+  config's model name at detection and probes upstream after a same-machine install (mismatch /
+  stale key / unreachable → plain-words note). Two new tests; **92 green**.
+- Docs: TROUBLESHOOTING "switched the model in Strata — LM Studio errors afterwards" (the give-up,
+  picker-needs-restart, native-loader tensor error, key rotation); CHANGELOG [Unreleased].
+- Remaining for the user: refresh the live registry by re-running `Wizard.ps1` once Strata has
+  settled, restart LM Studio; do not load strata GGUFs through the native llama.cpp runtime (the
+  installed 2.87.0 can't load Inkling's architecture). Live Strata server untouched throughout.
 
 ### 2026-12-15 20:47 EST (GMT-5) - interactive wizard shipped (`bridge/wizard.py`, `wizard.ps1`)
 

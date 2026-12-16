@@ -76,6 +76,22 @@ def find_run_configs(instances: str | None = None, strata_dir: str | None = None
     return out
 
 
+def newest_run_config(configs: list[Path]) -> Path | None:
+    """The config Strata wrote most recently - on a shared port that is the live instance's, so it
+    is the one whose model_name and api_key describe what Strata is serving right now."""
+    try:
+        return max(configs, key=lambda f: (f.stat().st_mtime, f.name))
+    except OSError:
+        return None
+
+
+def config_model_name(f: Path) -> str:
+    try:
+        return json.loads(f.read_text(encoding="utf-8-sig")).get("model_name") or ""
+    except (OSError, ValueError):
+        return ""
+
+
 # --------------------------------------------------------------------------------------------- stand-in config
 
 def build_standin(model_name: str, host: str, port: int, api_key: str | None, gguf: Path) -> dict:
@@ -106,6 +122,34 @@ def probe_server(url: str, api_key: str | None = None, timeout: float = 5.0):
     except (OSError, ValueError) as e:
         err = err or f"models: {e}"
     return health, ids, err
+
+
+def notice_after_install(home: Path) -> None:
+    """Same-machine sanity check, so a model switch in Strata never looks like a mysterious crash.
+    Strata runs one model per port and rotates its api key when it switches: right after a switch
+    the registry can lag (stale key) or the entry can name a model Strata no longer serves. Both
+    fail in LM Studio with cryptic errors ('exited before becoming healthy', an auth rejection),
+    so check what upstream actually serves now and say it in plain words (TROUBLESHOOTING.md)."""
+    try:
+        reg = json.loads((installer.dest_dir(home) / "bridge.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return
+    for m in reg.get("models", []):
+        url, name = m.get("url"), m.get("name")
+        if not url:
+            continue
+        health, ids, err = probe_server(url, m.get("api_key"))
+        if err and any(c in err for c in ("401", "403", "405")):
+            print(f"\n  note: {url} rejected the registered api key (stale?). Re-run this wizard "
+                  f"(or install.ps1) to refresh it from Strata's run config; see TROUBLESHOOTING.md.")
+        elif ids is None:
+            print(f"\n  note: could not reach {url} ({err}). The entry will load once Strata is "
+                  f"running and serving '{name}'.")
+        elif ids and name not in ids:
+            print(f"\n  note: {url} currently serves {', '.join(ids)}, not '{name}'. Strata runs one "
+                  f"model per port: switch Strata back to '{name}', or let it settle on the new model, "
+                  f"re-run this wizard, then restart LM Studio. Loading '{name}' until then fails by "
+                  f"design - the bridge gives up, see TROUBLESHOOTING.md.")
 
 
 # --------------------------------------------------------------------------------------------- questions
@@ -148,7 +192,9 @@ install (the same job install.ps1 does). Advanced users: re-run with --manage to
 start/stop Strata itself, or --select to make Strata LM Studio's default engine.""")
     # fwd: the detection flags (--instances/--strata-dir), so install reads the SAME configs
     # the wizard detected - never the user's default folder by accident.
-    return installer.main(["install", "--lmstudio-home", str(home), *fwd, *passthrough]), None
+    rc = installer.main(["install", "--lmstudio-home", str(home), *fwd, *passthrough])
+    notice_after_install(home)
+    return rc, None
 
 
 def run_split_host(home: Path, standin: Path, passthrough: list[str], fwd: list[str],
@@ -249,8 +295,12 @@ def main(argv: list[str] | None = None, input_fn=input) -> int:
           else f"  LM Studio:          NOT FOUND under {home}")
     print(f"  llama.cpp runtime:  {runtime}" if runtime else
           "  llama.cpp runtime:  NONE")
-    print(f"  Strata run configs: {len(configs)} found" if configs else
-          "  Strata run configs: none found")
+    if configs:
+        newest = newest_run_config(configs)
+        print(f"  Strata run configs: {len(configs)} found" +
+              (f"; newest: {config_model_name(newest)}" if newest else ""))
+    else:
+        print("  Strata run configs: none found")
 
     if not (home / "extensions" / "backends").is_dir():
         sys.exit("\nLM Studio was not found. Install it (https://lmstudio.ai), join it to the LM Link\n"

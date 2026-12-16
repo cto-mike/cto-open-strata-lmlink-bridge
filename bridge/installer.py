@@ -321,14 +321,19 @@ def start_command_linux(sdir: Path, cfg: Path, port: int) -> dict:
 
 def run_configs(paths: list[str], manage: bool, dest: Path, instances: str | None = None) -> list[dict]:
     """The Strata models, from the run configs Strata's setup writes. Windows: every *.json in the instances
-    folder (several instances may share one port — the first one wins, the rest are noted). Linux: every
-    strata-*.json in the Strata folder."""
+    folder; Linux: every strata-*.json in the Strata folder. Several configs may share one port - Strata
+    runs one model per port - so discovery takes them NEWEST-WRITTEN first: Strata rewrites the live
+    instance's config (and rotates its api key) whenever the served model changes, so the newest file
+    describes what is actually running and the older ones are stale. Explicit --config paths keep the
+    order given; the losers are noted, never silently dropped."""
+    def newest_first(files) -> list[Path]:
+        return sorted(files, key=lambda f: (f.stat().st_mtime, f.name), reverse=True)
     if IS_WINDOWS:
-        files = [Path(p).resolve() for p in paths] if paths else sorted(instances_dir(instances).glob("*.json"))
+        files = [Path(p).resolve() for p in paths] if paths else newest_first(instances_dir(instances).glob("*.json"))
         start = lambda f, port: start_command_win(f, port)
     else:
         sdir = strata_dir(None)
-        files = [Path(p).resolve() for p in paths] if paths else sorted(sdir.glob("strata-*.json"))
+        files = [Path(p).resolve() for p in paths] if paths else newest_first(sdir.glob("strata-*.json"))
         start = lambda f, port: start_command_linux(sdir, f, port)
     models, seen_ports = [], set()
     for f in files:
@@ -339,7 +344,7 @@ def run_configs(paths: list[str], manage: bool, dest: Path, instances: str | Non
             continue
         port = int(c.get("port", 8080))
         if port in seen_ports:
-            print(f"  skipped   {f} (port {port} is already taken by another instance config)")
+            print(f"  skipped   {f} (port {port} is served by a newer config - Strata runs one model per port)")
             continue
         seen_ports.add(port)
         host = c.get("host") or "127.0.0.1"

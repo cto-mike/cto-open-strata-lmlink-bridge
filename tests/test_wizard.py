@@ -123,6 +123,47 @@ def test_find_run_configs_missing_dirs(tmp_path):
                                    strata_dir=str(tmp_path / "nope")) == []
 
 
+def test_run_configs_prefers_newest(tmp_path, monkeypatch):
+    """Strata rewrites the live instance's config (and rotates its api key) when the served model
+    changes; several configs share one port. The installer must trust the newest-written file."""
+    import os
+    import time
+    if installer.IS_WINDOWS:
+        d = tmp_path / "instances"
+        d.mkdir()
+        kw = {"instances": str(d)}
+        old_name, new_name = "old.json", "new.json"
+    else:
+        d = tmp_path / "strata"
+        d.mkdir()
+        monkeypatch.setenv("STRATA_DIR", str(d))
+        kw = {}
+        old_name, new_name = "strata-old.json", "strata-new.json"
+    cfg = {"model_name": "x", "port": 18500, "args": ["--native", "g"]}
+    (d / old_name).write_text(json.dumps({**cfg, "model_name": "stale", "api_key": "old-key"}))
+    (d / new_name).write_text(json.dumps({**cfg, "model_name": "live", "api_key": "new-key"}))
+    past = time.time() - 3600
+    os.utime(d / old_name, (past, past))
+    os.utime(d / new_name, (time.time(), time.time()))
+    models = installer.run_configs([], False, tmp_path / "dest", **kw)
+    assert [m["name"] for m in models] == ["live"]            # newest wins; the stale one is skipped
+    assert models[0]["api_key"] == "new-key"                  # ...with the current key
+
+
+def test_notice_after_install_mismatch(tmp_path, capsys, mock_upstream):
+    home = make_home(tmp_path)
+    dest(home).mkdir(parents=True, exist_ok=True)
+    bridge = dest(home) / "bridge.json"
+    bridge.write_text(json.dumps({"models": [{"name": "registered-model", "url": mock_upstream}]}))
+    wizard.notice_after_install(home)
+    out = capsys.readouterr().out
+    assert "currently serves" in out and "registered-model" in out and "TROUBLESHOOTING" in out
+    # an entry that matches what upstream serves is silent
+    bridge.write_text(json.dumps({"models": [{"name": "served-model", "url": mock_upstream}]}))
+    wizard.notice_after_install(home)
+    assert capsys.readouterr().out == ""
+
+
 def test_probe_server_ok_and_lenient(mock_upstream):
     health, ids, err = wizard.probe_server(mock_upstream)
     assert health == {"status": "ok", "model": "served-model"} and ids == ["served-model"] and err is None
@@ -132,7 +173,7 @@ def test_probe_server_ok_and_lenient(mock_upstream):
 
 # --------------------------------------------------------------------------------------------- flows
 
-def test_wizard_same_machine(tmp_path):
+def test_wizard_same_machine(tmp_path, capsys):
     home = make_home(tmp_path)
     inst = tmp_path / "instances"
     inst.mkdir()
@@ -147,6 +188,9 @@ def test_wizard_same_machine(tmp_path):
     reg = json.loads((dest(home) / "bridge.json").read_text())
     assert [m["name"] for m in reg["models"]] == ["local-model"]
     assert (home / "models" / "strata" / "local-model" / "local-model.gguf").is_file()
+    out = capsys.readouterr().out
+    assert "newest: local-model" in out                      # detection names the live model
+    assert "could not reach" in out                          # and the post-install check is honest
 
 
 def test_wizard_split_host_backend_only(tmp_path, capsys):
