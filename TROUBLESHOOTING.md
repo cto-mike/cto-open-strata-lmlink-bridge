@@ -274,14 +274,36 @@ Conversations that exceed Strata's window fail upstream, not at the bridge.
 
 ## Symptom: vision (image input) not offered in Bionic for a bridge-served model
 
+Two independent levers — Bionic's image upload needs **both**; the props alone are not enough
+(live-tested 2026-12-16 05:43 EST: `props.modalities.vision=true` was set and served, yet Bionic
+still said "The current model can't view images").
+
+### 1. The projector file (what Bionic/LM Studio actually keys on)
+
+LM Studio decides a model can take images by the presence of an **`mmproj-*.gguf` file next to the
+model GGUF** in its models folder — not from `/props`. Split-host entries have no projector linked
+by default, so the model looks text-only. Fix (mirrors what the installer does for local installs):
+
+1. Find the model's projector file, e.g.
+   `D:\AI\lmstudio\models\unsloth\Inkling-2-Mini-GGUF\mmproj-F32.gguf`
+   (search your models dir for `mmproj*`; any same-family projector works — LM Studio only checks
+   the filename prefix for the image button).
+2. Hard-link (or copy) it into the entry's picker folder, named `mmproj-...`:
+   `New-Item -ItemType HardLink -Path "D:\AI\lmstudio\models\strata\<entry>\mmproj-<name>.gguf" -Target "<projector path>"`
+3. Record it in the entry so future installer runs keep the link:
+   `.\config.ps1 add-model --name <entry-name> --set "mmproj=<projector path>"`
+4. Reload the model in LM Studio, then start a fresh Bionic chat.
+
+### 2. The advertised props (entry `props.modalities`)
+
 - The bridge synthesizes `/props` with `modalities: {vision: false, video: false, audio: false}`
   as **defaults**, because most upstreams are text-only. A vision-capable model behind the bridge
-  looks text-only to the client unless the entry says otherwise.
+  looks text-only to clients that read `/props` unless the entry says otherwise.
 - The upstream does report it: Strata's `/v1/models` includes `architecture.input_modalities` per
   model (e.g. `["text", "image"]` for `inkling-2-mini-sq-20`, observed 2026-12-16). Since
   2026-12-16 the wizard probes this and records the entry's `props.modalities` automatically when
   the listed models agree and something beyond text is present; the bridge merges entry modalities
-  over its defaults, so Bionic then shows the image capability.
+  over its defaults.
 - Fix for an **existing** entry (installed before this change):
   1. `.\config.ps1 probe http://<server>:<port> --api-key <key>` — check the model's input
      modalities (Strata's `/v1/models` reports them per model).

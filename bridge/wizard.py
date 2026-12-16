@@ -542,6 +542,11 @@ the server's address, its port, its api key, and where the model file (GGUF) is 
         if recorded:
             print("  records: " + ", ".join(recorded) +
                   " (entry props - the bridge advertises them to LM Studio and Bionic)")
+        if p.mods and p.mods.get("vision"):
+            print("  note: LM Studio's image-upload button keys off an mmproj-*.gguf file next to the")
+            print("        picker GGUF, not the props. If Bionic offers no image option, link the model's")
+            print("        projector file into its strata/<name> folder and record it (see TROUBLESHOOTING")
+            print("        'vision (image input) not offered').")
     elif p.status in (401, 403, 405):
         print(f"\n  {url} answered but rejected the api key (HTTP {p.status}): the server IS "
               f"reachable - the key is stale, wrong, or the server expects a different one. Get the")

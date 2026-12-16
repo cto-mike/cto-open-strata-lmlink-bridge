@@ -147,11 +147,7 @@ Send a test message: **"Make me an SVG of a Pelican riding a bicycle."**
 ```
 
 **Vision / tool-use notes:**
-- **Vision (image input):** since 2026-12-16 the wizard captures the model's `architecture.input_modalities` from `/v1/models` and records `props.modalities` in the entry, so a vision model registered through the wizard shows the image capability in Bionic automatically. For an entry installed **before** that change, either re-run the wizard or set it by hand:
-  ```powershell
-  .\config.ps1 add-model --name pc2-inkling-2-mini-sq-20 --set props.modalities.vision=true
-  ```
-  then reload the model in LM Studio (the bridge reads the entry at startup).
+- **Vision (image input)** needs two things. (1) The entry's advertised props: since 2026-12-16 the wizard captures the model's `architecture.input_modalities` from `/v1/models` and records `props.modalities`. For an entry installed **before** that: `.\config.ps1 add-model --name <entry> --set props.modalities.vision=true`. (2) Bionic's image button actually keys off an **`mmproj-*.gguf` file next to the picker GGUF** — link the model's projector into `models\strata\<entry>\` and record it with `--set "mmproj=<path>"`. Both levers, then reload in LM Studio. Details: TROUBLESHOOTING "vision … not offered".
 - **Tool-use:** chat requests' `tools` are forwarded unchanged (the log shows `tools=N`) and work in either direction. This stack has no `/props` field for tool support, so if a client hides its tool options for a bridge-served model that is client-side detection, not a bridge limitation.
 
 ## Diagram: The Complete Flow

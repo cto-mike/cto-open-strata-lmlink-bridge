@@ -16,6 +16,13 @@ Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 20
 
 ### Added
 
+- Vision detection corrected after live testing (2026-12-16 05:43 EST): Bionic's image upload keys
+  off an **`mmproj-*.gguf` file next to the picker GGUF**, not the advertised `/props` modalities -
+  `props.modalities.vision=true` alone still left Bionic saying "The current model can't view
+  images". TROUBLESHOOTING's vision section now documents both levers (projector link + props), and
+  the wizard prints a projector hint during split-host setup when the probe detects vision. Live
+  fix applied on the dev machine: hard-linked the Inkling-2-Mini projector into the entry's picker
+  folder and recorded `mmproj` in the entry.
 - The split-host wizard now records the model's **input modalities** too: Strata's `/v1/models`
   reports `architecture.input_modalities` per model (e.g. `["text", "image"]`), and the wizard
   stores that as the entry's `props.modalities` when the listed models agree and something beyond

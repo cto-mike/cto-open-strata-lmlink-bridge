@@ -18,7 +18,20 @@
 
 ## Resume here
 
-- **Context fix PASS live; wizard now captures modalities (vision) too (2026-12-16 05:35 EST):**
+- **Vision root cause found live: mmproj file, not props (2026-12-16 05:50 EST):** user applied
+  `props.modalities.vision=true` + reloaded (verified in bridge.json; reload 05:41:51; a 05:42:27
+  chat carried an attached PNG) — Bionic **still** said "The current model can't view images".
+  Root cause: LM Studio decides the image button by an **`mmproj-*.gguf` next to the model GGUF**
+  (the installer already knew this: "LM Studio takes images for a model with an mmproj-*.gguf next
+  to it"); split-host entries have no projector linked, so `/props` modalities alone don't help.
+  Live fix applied: hard-linked `mmproj-F32.gguf` (from `D:\AI\lmstudio\models\unsloth\Inkling-
+  2-Mini-GGUF\`, 1.27 GB) into `models\strata\pc2-inkling-2-mini-sq-20\mmproj-Inkling-2-Mini-F32
+  .gguf` and set the entry's `mmproj` via `config.ps1 add-model --set`. Wizard now prints a
+  projector hint when the probe detects vision. **User action: reload the model in LM Studio and
+  try an image in a fresh Bionic chat.** Docs: TROUBLESHOOTING vision section rewritten around the
+  two levers. Also noted: `python -m bridge.configtool` silently no-ops (no `__main__` block) —
+  the user-facing entry point is `config.ps1` / `config.py`.
+- **Context fix PASS live + wizard now captures modalities (vision) too (2026-12-16 05:35 EST):**
   the user confirmed the context fix ("It seems to have worked" — log 05:03:11 `props: n_ctx=131072
   slots=1`, three chat turns through 05:04:06; TESTED row flipped to PASS). New gap reported during
   an SVG-generation test in Bionic: the bridge-served model shows no tool-use/vision capability.
@@ -941,6 +954,31 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-16 05:50 EST (GMT-5) - Bionic vision: real lever is the mmproj projector file; live fix linked
+
+- User applied the props fix and reloaded: bridge.json verified (`props.modalities.vision: true`),
+  engine restarted 05:41:51 (`props: n_ctx=131072`), and the 05:42:27 chat even carried an attached
+  PNG - yet Bionic still refused with "The current model can't view images … enable the vision
+  subagent". So Bionic's image capability does **not** come from the backend's `/props`.
+- Root cause: LM Studio marks a model vision-capable when an **`mmproj-*.gguf` sits next to the
+  model GGUF** in its models folder (installer.py L560 says exactly this for local installs; the
+  entry's `mmproj` field feeds that linking). Split-host entries have `mmproj: null` and nothing in
+  the picker folder, so the model reads as text-only regardless of props. Probed the machine for
+  LM Studio's own API ports as an alternative explanation - 1234 refused, 41343 404-everything,
+  61298 is the websocket (LM Link) endpoint; no HTTP `/v1/models` to inspect, and the mmproj rule
+  already explains the screenshot.
+- Live fix: hard-linked `D:\AI\lmstudio\models\unsloth\Inkling-2-Mini-GGUF\mmproj-F32.gguf` (1.27
+  GB, same model family the bridge serves) into
+  `D:\AI\lmstudio\models\strata\pc2-inkling-2-mini-sq-20\mmproj-Inkling-2-Mini-F32.gguf`, then
+  `.\config.ps1 add-model --name pc2-inkling-2-mini-sq-20 --set "mmproj=<projector>"` (verified in
+  bridge.json; the installer's prune keeps the link because the entry now names the projector).
+- Durable: wizard split-host flow prints a projector hint when the probe detects vision ("LM
+  Studio's image-upload button keys off an mmproj-*.gguf next to the picker GGUF…"); TROUBLESHOOTING
+  vision section restructured into the two levers (projector file + props); end-to-end guide
+  updated. Tooling note: `python -m bridge.configtool` has no `__main__` and silently exits 0 -
+  use `config.ps1` (this bit me once this session).
+- Test: awaiting user reload + fresh Bionic chat with an image (TESTED row PENDING).
 
 ### 2026-12-16 05:35 EST (GMT-5) - Context fix PASS; wizard captures modalities (vision); docs sanitized + end-to-end guide
 
