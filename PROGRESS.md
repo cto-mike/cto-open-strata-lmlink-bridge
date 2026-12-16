@@ -818,6 +818,29 @@ updated (above).
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
 
+### 2026-12-15 19:40 EST (GMT-5) - dev-machine verification: context slider is cosmetic; Bionic orphan after rename documented
+
+- User restarted LM Studio and confirmed the new picker/display name ("Qwen4 35B A3B Ud Via
+  Strata Bridge") — the `link_name` relabel from 19:20 took end-to-end.
+- **Context-length question answered with evidence.** User assumed Strata's 128K limit is what
+  actually applies — correct. Verified: the live run config carries `--max-context 131072`;
+  `strata-bridge.log` shows `props: n_ctx=131072` (the engine passes Strata's `/props`
+  `context_length` straight through to LM Studio); the engine's `Chat()` forwards the request
+  body unchanged to Strata, so LM Studio's slider value never alters the load-time window. The
+  slider ceiling LM Studio shows ("up to 1848576 tokens") derives from the indexed GGUF's own
+  metadata (parsed the header: `qwen4exp.context_length = 1048576`), not from Strata. Hard proof
+  it is not enforced: the Bionic session ran ~36K context while the slider sat at its 8192
+  default. New TROUBLESHOOTING symptom entry: slider is cosmetic for bridge-served models; to
+  change the effective window, change it in Strata and restart that instance.
+- **Bionic orphaned old name — user-reported, confirmed, documented.** After the link rename,
+  Bionic kept the old indexed id (`strata/qwen4-35b-a3b-ud-q4_k_xl/…`); selecting it failed with
+  "Indexed model not found" and a Bionic restart did not clear it. Choosing the new entry (name
+  matches LM Studio's picker) connected immediately. Client-side LM Link/Bionic caching, not a
+  bridge fault; noted in TROUBLESHOOTING (rename section) — behavior is identical on macOS.
+- **No code changed** → no breaking change, no macOS re-test required; both doc notes are
+  platform-neutral. Files: TROUBLESHOOTING.md (slider symptom, orphan-name note, Last updated),
+  CHANGELOG [Unreleased] Docs bullet, this entry.
+
 ### 2026-12-15 19:20 EST (GMT-5) - end-user docs: when to re-run install.ps1; slow-first-reply note; bridge-served picker label applied
 
 - Three end-user questions answered and documented. **(1)** Does `install.ps1` need re-running on

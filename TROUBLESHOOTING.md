@@ -5,7 +5,7 @@
 > link type (symlinks instead of hardlinks) and paths (`~/.lmstudio/...` instead of
 > `%USERPROFILE%\.lmstudio\...`).
 >
-> Last updated: 2026-12-15 19:20 EST (GMT-5).
+> Last updated: 2026-12-15 19:40 EST (GMT-5).
 
 ## How it fits together (30 seconds)
 
@@ -46,6 +46,14 @@ bridge-served entry self-identifying in Bionic too, give the link a marker via `
 `install.ps1` and restart LM Studio. The dev machine's link is
 `qwen4-35b-a3b-ud-via-strata-bridge.gguf`, so Bionic lists it as "Qwen4 35B A3B Ud Via Strata
 Bridge" — distinguishable at a glance from the local llama.cpp copy of the same model.
+
+**After a rename, Bionic may keep the old name around.** LM Link/Bionic caches the indexed model
+id (`strata/<folder>/<file>.gguf`). When the installer renames or relinks the GGUF, the old id is
+orphaned: selecting it fails with `Indexed model not found`, and restarting Bionic does **not**
+clear it (observed on the dev machine, 2026-12-15). Fix: in Bionic, pick the **new** entry — its
+name matches LM Studio's picker — and it connects immediately. The orphaned old entry is harmless;
+remove it from Bionic's model list where that option exists. This is Bionic-side caching, not a
+bridge fault, and behaves the same on macOS.
 
 ## When to re-run `install.ps1` (and when you don't need to)
 
@@ -140,6 +148,23 @@ Where the first reply's time goes (from `strata-bridge.log` + timestamps):
 So there is no recurring "handshake delay" in the bridge protocol — only the first turn after a
 (re)load pays for session setup + cold prefill. If **every** reply is slow, look elsewhere: a cold
 Strata model load (section above) or the upstream's own latency.
+
+## Symptom: the context-length slider seems ignored — what context actually applies?
+
+For bridge-served models the LM Studio **context-length slider is cosmetic**. Inference runs on
+Strata's side and the bridge is a pass-through proxy: it forwards chat requests unchanged, so the
+window that really applies is the one Strata loaded the model with — the run config's
+`--max-context` (131072 = **128K** on the dev machine). The bridge reports that same value to LM
+Studio through `/props` (`strata-bridge.log` line `props: n_ctx=131072`).
+
+The slider's ceiling (e.g. "Model supports up to 1848576 tokens") comes from what LM Studio derives
+from the indexed GGUF's own metadata — the file declares a 1M training context — not from Strata.
+Proof the slider is not enforced: on the dev machine a Bionic session ran at ~36K context while the
+slider sat at its 8192 default.
+
+So: leave the slider alone. To change the effective window, change the context setting in Strata
+for that model/instance and restart the Strata instance, then reload the model in LM Studio.
+Conversations that exceed Strata's window fail upstream, not at the bridge.
 
 ## Symptom: wrong model shown, or "serving another model"
 

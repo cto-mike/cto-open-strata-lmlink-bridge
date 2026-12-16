@@ -46,6 +46,11 @@ Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 20
   source badge does not travel over LM Link).
 - `README.md`: troubleshooting pointer extended; the `link_name` paragraph gains the via-bridge
   example and the Bionic-shows-only-the-name note.
+- `TROUBLESHOOTING.md`: two more symptom entries from dev-machine verification (2026-12-15) —
+  the LM Studio context-length slider is cosmetic for bridge-served models (the effective window
+  is Strata's `--max-context`, 128K on the dev box, passed through as `n_ctx` in `/props`), and
+  Bionic keeps an orphaned old model id after a link rename (`Indexed model not found` until the
+  new entry is selected; a Bionic restart does not clear it).
 
 ## [0.2.0] - 2026-12-15
 
