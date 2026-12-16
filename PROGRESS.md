@@ -22,9 +22,10 @@
   validation proven live (chat, tools, context, vision — TESTED rows above) and the user's
   confirmation, Phase 4b is marked COMPLETE (two optional drills recorded in `docs/VALIDATION.md`;
   user's call: not blockers). All phases 0–5 are now done. Documentation audited and updated in
-  the same pass (README status/quickstart, PLAN 4b, CHANGELOG `[0.3.0]`). Releasing **v0.3.0** on
-  both forges with binaries: Windows zip built fresh; macOS ships the 0.2.0 dmg labeled
-  "unchanged since 0.2.0" (user's call — mac side untouched this release). Journal below.
+  the same pass (README status/quickstart, PLAN 4b, CHANGELOG `[0.3.0]`). **v0.3.0 RELEASED on
+  both forges** — see the release journal entry below (Forgejo release id 3, GitHub release
+  `484671485`; Windows zip fresh, macOS ships the 0.2.0 dmg labeled "unchanged since 0.2.0" —
+  user's call, mac side untouched this release).
 - **Vision setup made self-contained (2026-12-16 06:00 EST):** user asked to minimize end-user
   dependencies, so the 05:55 caveat is closed. (1) Live entry `pc2-inkling-2-mini-sq-20`'s `mmproj`
   repointed at the **picker-folder copy** (`models\strata\pc2-inkling-2-mini-sq-20\mmproj-
@@ -982,6 +983,32 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-16 06:25 EST (GMT-5) - v0.3.0 release completed on both forges
+
+Follows the 06:10 entry (docs closure + bump). Everything below verified, not just executed:
+
+- **Commits:** `d8d1af0` (docs: Phase 4b closure + `docs/VALIDATION.md`) and `6d8e33b` (release:
+  version bump 0.2.0 -> 0.3.0, CHANGELOG cut, README current; suite **127 passed** on the bump).
+  Annotated tag **`v0.3.0`** on `6d8e33b`; pushed to Forgejo (main `28e4d9b..6d8e33b` + tag).
+- **Mirror:** `make_public_mirror.ps1` re-run clean (90 commits parsed; zero [redacted]/[redacted]/
+  [redacted-account]/[redacted-domain] hits in content, messages or identities) — GitHub main `0ccb8bf..0a62ca5`
+  + tag `v0.3.0`.
+- **Artifacts:** canonical zip built from the tagged tree
+  (`dist/strata-lmlink-bridge-0.3.0-windows-x86_64.zip`, 235,785 B) -> Forgejo release **id 3**;
+  redacted zip built inside a fresh clone of the GitHub mirror (233,122 B) -> GitHub release
+  **`484671485`** (uploaded via the legacy `uploads.github.com` host — the `api.github.com` asset
+  route still 404s for this account). `StrataBridge-0.2.0-macos-universal.dmg` (393,794 B, the
+  0.2.0 universal build) attached to **both**, keeping its version-explicit name as an honest
+  signal; release body + GitHub asset label say "macOS side unchanged since 0.2.0" (mikeomni's
+  call — the mac side was untouched this release; a fresh dmg needs shrapnelrp's Mac).
+- **Release bodies** carry the "Downloads - pick your platform" table (Windows row + macOS row);
+  the GitHub copy keeps the read-only-mirror footer last.
+- **Forgejo quirk hit again and worked around:** no per-asset rename/delete route, so the first
+  upload (dmg named `StrataBridge.dmg`) was fixed by deleting and recreating the release (id
+  happened to stay 3) and re-uploading with the OS-explicit filename.
+- **Anonymous verification (GitHub):** repo GET 200, `private=false`, Windows asset download 200
+  (233,122 B). Forgejo release verified via authenticated tag lookup (both assets listed).
 
 ### 2026-12-16 06:10 EST (GMT-5) - Phase 4b closed; documentation finalized; v0.3.0 release prep
 
