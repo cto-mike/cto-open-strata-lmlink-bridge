@@ -818,6 +818,24 @@ updated (above).
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
 
+### 2026-12-15 19:20 EST (GMT-5) - end-user docs: when to re-run install.ps1; slow-first-reply note; bridge-served picker label applied
+
+- Three end-user questions answered and documented. **(1)** Does `install.ps1` need re-running on
+  Strata model changes? Yes for model swaps / new instances / moved or renamed GGUFs / new
+  run-config files for the same model (the launch record would go stale); **no** for in-place key
+  rotation on the same machine (engine self-heal) or when nothing changed. New TROUBLESHOOTING
+  section + README pointer; also notes the port-dedup `skipped` lines and the restart-after-install
+  requirement (library index is built at LM Studio startup). **(2)** Bionic's picker shows no
+  bridge marker — LM Studio's `strata` source badge does not travel over LM Link. Applied the
+  `link_name` override on the dev machine: link renamed to
+  `qwen4-35b-a3b-ud-via-strata-bridge.gguf` (old link pruned), so both pickers read "Qwen4 35B A3B
+  Ud Via Strata Bridge"; technique documented in TROUBLESHOOTING + README. **(3)** "First chat 22 s,
+  then 3 s" — verified from `strata-bridge.log`: engine `start`→`ready` same second (health check
+  <1 s), first request arrives +12 s later (LM Studio engine spawn + Bionic session setup), then
+  cold prefill of the ~35.7K system prompt; warm KV cache afterwards. Not a bridge handshake —
+  documented as a symptom entry. CHANGELOG [Unreleased] gained a Docs section. LM Studio restart
+  still required for the new picker name to appear.
+
 ### 2026-12-15 16:55 EST (GMT-5) - picker name = model name (not source file); API keys self-heal; doctor key probe
 - User approved the two 16:11 follow-ups as spec: **(b)** the identity LM Studio passes to Bionic
   over LM Link must not be the source GGUF codename (`Trunk40` — "not intuitive"); **(c)** API-key

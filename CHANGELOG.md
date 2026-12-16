@@ -36,6 +36,17 @@ Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 20
   way. Where that is impossible (split-host clients have no run config), the error shown in LM
   Studio now carries the fix hint instead of a bare auth failure.
 
+### Docs
+
+- `TROUBLESHOOTING.md`: new "When to re-run `install.ps1` (and when you don't need to)" section
+  (model swaps, new instances, moved GGUFs, new run-config files — vs. in-place key rotation on the
+  same machine, which the engine self-heals), a "first reply after a load is slow" symptom entry
+  (LM Studio/Bionic session setup + cold prefill of the system prompt; not a bridge handshake), and
+  a naming note on labelling bridge-served entries for Bionic via `link_name` (LM Studio's `strata`
+  source badge does not travel over LM Link).
+- `README.md`: troubleshooting pointer extended; the `link_name` paragraph gains the via-bridge
+  example and the Bionic-shows-only-the-name note.
+
 ## [0.2.0] - 2026-12-15
 
 Work after the v0.1.0 tag (2026-12-12).

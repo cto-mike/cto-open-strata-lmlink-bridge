@@ -58,8 +58,9 @@ Check / troubleshoot:
 ```
 
 When something misbehaves, [TROUBLESHOOTING.md](TROUBLESHOOTING.md) walks symptom → cause → fix:
-the stale-API-key 405, upstream unreachable, where every displayed name comes from, two-host key
-sharing, and a post-reboot checklist.
+the stale-API-key 405, upstream unreachable, where every displayed name comes from, when to re-run
+the installer (and when not to), why the first reply after a load is slow, two-host key sharing,
+and a post-reboot checklist.
 
 Useful install flags: `--manage` lets the bridge start/stop Strata for you (off by default —
 FR-10); `--protect-port <port>` refuses to touch a server on that port (the port serving your
@@ -87,7 +88,10 @@ at any OpenAI-compatible server (the engine synthesizes `/props` for upstreams t
 
 To control the name LM Studio's picker shows (and Bionic sees over LM Link), add
 `--set link_name=<name>`: the installer links the GGUF under that name and keeps the choice across
-reinstalls. By default the link is named after the model, never the source file's name.
+reinstalls. By default the link is named after the model, never the source file's name. LM Studio
+badges Strata-served models with a `strata` source tag, but Bionic shows only the indexed name — so
+a marker in `link_name` (e.g. `--set link_name=qwen4-35b-a3b-ud-via-strata-bridge`) is what makes
+bridge-served entries self-identifying on the Bionic side too.
 
 ## Architecture: where each piece lives
 

@@ -5,7 +5,7 @@
 > link type (symlinks instead of hardlinks) and paths (`~/.lmstudio/...` instead of
 > `%USERPROFILE%\.lmstudio\...`).
 >
-> Last updated: 2026-12-15 16:51 EST (GMT-5).
+> Last updated: 2026-12-15 19:20 EST (GMT-5).
 
 ## How it fits together (30 seconds)
 
@@ -38,6 +38,46 @@
 So: if you change the Strata model served on a port, the **loaded** display name changes too
 (it is a passthrough). The **picker** entry name follows the linked filename — which follows
 `model_name` (or `link_name`) — and updates on the next `install.ps1` run.
+
+In LM Studio itself the source column badges Strata-served entries (`strata`), but **Bionic over
+LM Link shows only the name LM Studio indexed** — the badge does not travel. To make a
+bridge-served entry self-identifying in Bionic too, give the link a marker via `link_name`, e.g.
+`config.ps1 add-model --name <n> --set link_name=<n>-via-strata-bridge`, then re-run
+`install.ps1` and restart LM Studio. The dev machine's link is
+`qwen4-35b-a3b-ud-via-strata-bridge.gguf`, so Bionic lists it as "Qwen4 35B A3B Ud Via Strata
+Bridge" — distinguishable at a glance from the local llama.cpp copy of the same model.
+
+## When to re-run `install.ps1` (and when you don't need to)
+
+Every run re-reads Strata's run configs and re-syncs everything the bridge consumes: entry and link
+name (`model_name` / `link_name`), the `--native` GGUF path + shards, the vision mmproj, the port
+(`url`), the `api_key`, and the `strata-launch.json` record the engine uses to self-heal keys.
+
+Re-run it when:
+
+- you **swap the model** served on a port — the entry name, GGUF link and key all come from that
+  run config; without a re-run the bridge keeps the old link and `doctor`/`status` flag the
+  `/health` model mismatch;
+- you **add a model / instance** in Strata (new run config → new entry + links);
+- Strata **moves or renames the GGUF** it points at;
+- Strata creates a **new run-config file** for the same model — the launch record would still point
+  at the old file, so key self-heal would read a stale key;
+- you installed a **new bridge version**, or the runtime files changed (the installer refreshes the
+  backend folder and re-links the llama.cpp fallback).
+
+You do **not** need to re-run it when:
+
+- Strata **rotates the key by rewriting the existing run config in place** — on the same machine
+  the engine re-reads the live key at request time (self-heal, see the 405 runbook below).
+  Re-running is still harmless and also refreshes `bridge.json`;
+- nothing on the Strata side changed — LM Studio keeps serving; do nothing.
+
+After **any** re-run: restart LM Studio (or at least eject + reload the model). The engine reads
+`bridge.json` only at startup, and LM Studio builds its model-library index at startup — picker and
+link-name changes appear only after a restart.
+
+Note on the `skipped … port <port> is already taken` lines: stale run configs claiming a port a
+live instance already owns are deduplicated by design; the live config wins.
 
 ## Symptom: `405 … authentication_error … Invalid or missing API key`
 
@@ -83,6 +123,23 @@ incoming-auth territory; use `config.ps1` (see "Two computers" in the README).
 - Cold loads are slow by design: the engine waits for Strata (`wait_for_strata_s`, default 600 s;
   a big UD model can take several minutes to become ready — `engine_ready_s` measured up to ~960 s
   on the reference box). A "hung" load is often just a slow one.
+
+## Symptom: first reply after a load is slow (tens of seconds); later replies are fast
+
+Expected, not a fault. Observed on the dev machine: first chat ~22 s, subsequent chats ~3 s.
+Where the first reply's time goes (from `strata-bridge.log` + timestamps):
+
+1. Engine start + upstream health check: **under 1 s** (the log's `start` and `ready` lines share
+   a second) — the bridge is not the bottleneck.
+2. ~10–15 s before the first request even reaches the engine: LM Studio spawning the engine
+   process and Bionic establishing its mesh session for the new conversation.
+3. Cold **prefill** of the full system prompt + tool schemas (tens of thousands of tokens — the
+   dev-machine session showed ~35.7K context on turn one).
+4. Later turns reuse the warm KV cache and the session is already up → a few seconds.
+
+So there is no recurring "handshake delay" in the bridge protocol — only the first turn after a
+(re)load pays for session setup + cold prefill. If **every** reply is slow, look elsewhere: a cold
+Strata model load (section above) or the upstream's own latency.
 
 ## Symptom: wrong model shown, or "serving another model"
 
