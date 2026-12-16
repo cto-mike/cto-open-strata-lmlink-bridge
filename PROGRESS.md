@@ -18,6 +18,14 @@
 
 ## Resume here
 
+- **Bionic vision PASS — the mmproj link works (2026-12-16 05:55 EST):** user confirmed "Bionic
+  reports it can see now" after the projector hard-link + entry `mmproj` (05:50 bullet). TESTED row
+  flipped to PASS. Clarified for the user: inference is remote (Strata's own vision encoder); the
+  local `mmproj-*.gguf` is detection-only (LM Studio's image-button check) and costs no extra disk
+  (hard link). Open caveat: the entry names the projector's path under `unsloth\Inkling-
+  2-Mini-GGUF\` — if that folder moves/deletes, a future install run prunes the picker-folder link;
+  repointing the entry's `mmproj` at the picker-folder copy would make it self-contained (offered,
+  not done).
 - **Vision root cause found live: mmproj file, not props (2026-12-16 05:50 EST):** user applied
   `props.modalities.vision=true` + reloaded (verified in bridge.json; reload 05:41:51; a 05:42:27
   chat carried an attached PNG) — Bionic **still** said "The current model can't view images".
@@ -954,6 +962,21 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-16 05:55 EST (GMT-5) - Bionic vision confirmed working; mmproj is detection-only, inference stays remote
+
+- User: "Bionic reports it can see now." The 05:50 fix (projector hard-link + entry `mmproj`)
+  closes the vision gap; TESTED row flipped to PASS. This completes the 05:17 report end to end:
+  context (131072) PASS, vision PASS.
+- Question answered for the user: does the linked `mmproj-F32.gguf` need to be present locally, or
+  is vision served by Strata? Both/neither-precisely: **inference is entirely remote** (Strata's
+  inkling model has its own vision encoder; the bridge forwards the image payload unchanged), and
+  the local projector file is **never loaded** for this entry — LM Studio only checks that an
+  `mmproj-*.gguf` exists next to the model GGUF to offer the image button. It's a hard link, so no
+  extra disk. Caveat recorded: the entry's `mmproj` points at the `unsloth\Inkling-2-Mini-GGUF\`
+  copy, so if that folder is removed a future install run would print "skipped … missing" and
+  prune the picker-folder link. Self-contained alternative (repoint `mmproj` at the picker-folder
+  copy) offered; not done until asked.
 
 ### 2026-12-16 05:50 EST (GMT-5) - Bionic vision: real lever is the mmproj projector file; live fix linked
 
