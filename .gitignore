@@ -15,3 +15,6 @@ __pycache__/
 # Mac platform subproject: ship the prebuilt macOS .app/.dmg alongside source
 # (mirrors the "commit the built binary" decision for engine/strata-bridge.exe).
 !mac-platform/strata-bridge/dist/
+
+# wizard stand-in artifact: may hold the server api key - never commit it
+client-model.json

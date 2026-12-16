@@ -691,6 +691,7 @@ class Engine
     readonly string Model;
     readonly string Key;
     readonly string Name;
+    readonly string Expected;    // the id the upstream actually serves; "serves" in bridge.json when the entry was renamed (split-host)
     readonly string UpstreamUrl;   // base url without a trailing slash
     readonly int UpstreamPort;
     readonly int Port;             // the port LM Studio talks to us on
@@ -711,6 +712,8 @@ class Engine
         Model = Program.Opt(args, "--model", null);
         Key = Program.Opt(args, "--api-key", null);
         Name = MiniJson.Str(entry, "name");
+        string serves = MiniJson.Str(entry, "serves");
+        Expected = string.IsNullOrEmpty(serves) ? Name : serves;
 
         string urlStr = MiniJson.Str(entry, "url");
         if (string.IsNullOrEmpty(urlStr)) urlStr = "http://127.0.0.1:8080";
@@ -910,30 +913,71 @@ class Engine
         catch { return false; }
     }
 
-    // The upstream's /health as (reachable, model, loaded).
-    bool UpstreamHealth(out string serving, out bool loaded)
+    // Upstream health as (reachable, model, loaded, key_rejected).
+    // /health first: it is the only source of "loaded". Upstreams without a usable /health - remote
+    // Strata builds 404 it and their error body has no model/loaded keys - fall back to /v1/models,
+    // the real test the wizard and config.ps1 probe already use: a served model list means the
+    // upstream is up and serving. A 401/403/405 there is reported as key_rejected so a wrong key
+    // fails the load at once instead of hanging to the deadline.
+    bool UpstreamHealth(out string serving, out bool loaded, out bool rejected)
     {
         serving = null;
         loaded = false;
+        rejected = false;
         try
         {
             int code;
             string text = GetUpstreamText("GET", "/health", null, 5, out code);
             if (string.IsNullOrEmpty(text)) text = "{}";
             Dictionary<string, object> h = MiniJson.Parse(text) as Dictionary<string, object>;
-            if (h == null) return false;
-            serving = MiniJson.Str(h, "model");
-            loaded = MiniJson.IsTruthy(MiniJson.Get(h, "loaded"));
-            return true;
+            if (h != null && (h.ContainsKey("model") || h.ContainsKey("loaded")))
+            {
+                serving = MiniJson.Str(h, "model");
+                loaded = MiniJson.IsTruthy(MiniJson.Get(h, "loaded"));
+                return true;
+            }
+        }
+        catch { }
+        try
+        {
+            int code;
+            string text = GetUpstreamText("GET", "/v1/models", null, 5, out code);
+            if (code == 401 || code == 403 || code == 405) { rejected = true; return true; }
+            Dictionary<string, object> h = MiniJson.Parse(text) as Dictionary<string, object>;
+            IList data = h == null ? null : MiniJson.Get(h, "data") as IList;
+            if (code == 200 && data != null)
+            {
+                List<string> ids = new List<string>();
+                foreach (object mo in data)
+                {
+                    Dictionary<string, object> m = mo as Dictionary<string, object>;
+                    string id = m == null ? null : MiniJson.Str(m, "id");
+                    if (!string.IsNullOrEmpty(id)) ids.Add(id);
+                }
+                serving = ids.Contains(Expected) ? Expected : (ids.Count > 0 ? ids[0] : null);
+                loaded = ids.Count > 0;
+                return true;
+            }
+            return false;
         }
         catch { return false; }
     }
 
+    string KeyRejectedMsg()
+    {
+        return "the upstream " + UpstreamUrl + " rejected the api key (401/403/405 on /v1/models): " +
+               "push a new key with config.ps1 add-model --api-key <key>";
+    }
+
     string WrongModel(string serving)
     {
-        return "Strata is serving " + PyRepr(serving) + ", not " + PyRepr(Name) +
+        string msg = "Strata is serving " + PyRepr(serving) + ", not " + PyRepr(Expected) +
                ": restart Strata with that model's run config " +
                "(Strata's run configs share one port, so one model runs at a time)";
+        if (Expected != Name)
+            msg += " (this entry's picker name is " + PyRepr(Name) +
+                   "; if the rename is intentional, record the id Strata serves as \"serves\" in bridge.json)";
+        return msg;
     }
 
     // ------------------------------------------------------------------------------------- protection (FR-10)
@@ -1131,9 +1175,9 @@ class Engine
         using (new Win32.FileLock(LockPath))
         {
             string serving;
-            bool _;
-            bool up = UpstreamHealth(out serving, out _);
-            if (up && serving == Name) return;
+            bool _, rej;
+            bool up = UpstreamHealth(out serving, out _, out rej);
+            if (up && serving == Expected) return;
             Dictionary<string, object> m = Managed();
             if (m != null && MiniJson.Str(m, "model") == Name) return; // we started it a moment ago
             int pid = ListenerPid(UpstreamPort);
@@ -1176,9 +1220,11 @@ class Engine
         {
             string serving;
             bool loaded;
-            bool up = UpstreamHealth(out serving, out loaded);
-            if (up && serving != null && serving != Name) GiveUp(WrongModel(serving), 1);
-            if (up && loaded) break;
+            bool rejected;
+            bool up = UpstreamHealth(out serving, out loaded, out rejected);
+            if (rejected) GiveUp(KeyRejectedMsg(), 1);
+            if (up && serving != null && serving != Expected) GiveUp(WrongModel(serving), 1);
+            if (up && loaded) { Log("ready: upstream serves " + FirstNonEmpty(serving, Name)); break; }
             bool hasStart = HasStart();
             Dictionary<string, object> m = Managed();
             if ((!hasStart || m == null) && NowS() > deadline)
@@ -1189,14 +1235,13 @@ class Engine
                        Path.Combine(RunDir, "strata-" + Name + ".log"), 1);
             Thread.Sleep(1000);
         }
-        Log("ready: upstream serves " + Name);
         while (true) // loaded: watch for a swap to another model
         {
             Thread.Sleep(3000);
             string serving;
-            bool _;
-            bool up = UpstreamHealth(out serving, out _);
-            if (up && serving != null && serving != Name)
+            bool _, rej;
+            bool up = UpstreamHealth(out serving, out _, out rej);
+            if (up && serving != null && serving != Expected)
                 GiveUp("upstream now serves " + PyRepr(serving) + ": LM Studio drops " + PyRepr(Name), 0);
         }
     }
@@ -1332,9 +1377,11 @@ class Engine
         {
             string serving;
             bool loaded;
-            bool up = UpstreamHealth(out serving, out loaded);
+            bool rejected;
+            bool up = UpstreamHealth(out serving, out loaded, out rejected);
+            if (rejected) { Loading(ctx, KeyRejectedMsg()); return; }
             if (!up) { Loading(ctx, "upstream not reachable at " + UpstreamUrl); return; }
-            if (serving != Name) { Loading(ctx, WrongModel(serving)); return; }
+            if (serving != Expected) { Loading(ctx, WrongModel(serving)); return; }
             if (loaded)
             {
                 Dictionary<string, object> ok = new Dictionary<string, object>();
@@ -1363,18 +1410,11 @@ class Engine
         catch (Exception e) { p = null; status = e; }
 
         bool missing = p == null || !p.ContainsKey("model_path");
-        if (missing && KindIsOpenAi())
+        if (missing && (KindIsOpenAi() || p == null || !(status is long && (long)status == 200)))
         {
-            p = SynthProps(); // generic upstreams need no /props at all (FR-9)
-        }
-        else if (missing && !(status is long && (long)status == 200))
-        {
-            if (p == null)
-                Loading(ctx, "upstream not reachable: " +
-                             (status is Exception ? ((Exception)status).Message : status.ToString()));
-            else
-                SendJson(ctx, (int)(long)status, p);
-            return;
+            // generic upstreams need no /props at all (FR-9); remote Strata builds 404 it -
+            // synthesizing beats relaying a 404 that LM Studio reads as a failed load
+            p = SynthProps();
         }
 
         p["model_path"] = Model; // LM Studio matches the instance by its file
@@ -1444,15 +1484,15 @@ class Engine
             if (req == null) { SendJson(ctx, 400, ErrObj("bad JSON")); return; }
 
             string serving;
-            bool _;
-            bool up = UpstreamHealth(out serving, out _); // upstream answers any name with what it runs
-            if (up && serving != null && serving != Name)
+            bool _, rej;
+            bool up = UpstreamHealth(out serving, out _, out rej); // upstream answers any name with what it runs
+            if (up && !rej && serving != null && serving != Expected)
             {
                 Log("refused a chat: " + WrongModel(serving));
                 SendJson(ctx, 503, ErrFull(WrongModel(serving), "unavailable_error", 503L));
                 return;
             }
-            req["model"] = Name;
+            req["model"] = string.IsNullOrEmpty(serving) ? Expected : serving; // the id the upstream serves, not the picker name
             object msgs = MiniJson.Get(req, "messages");
             long msgCount = msgs is IList ? ((IList)msgs).Count : 0;
             object tools = MiniJson.Get(req, "tools");
@@ -1806,8 +1846,10 @@ class Engine
         {
             string serving;
             bool loaded;
-            bool up = UpstreamHealth(out serving, out loaded);
-            if (up && serving != null && serving != Name) return WrongModel(serving);
+            bool rejected;
+            bool up = UpstreamHealth(out serving, out loaded, out rejected);
+            if (rejected) return KeyRejectedMsg();
+            if (up && serving != null && serving != Expected) return WrongModel(serving);
             if (up && loaded) return null;
             Thread.Sleep(1000);
         }

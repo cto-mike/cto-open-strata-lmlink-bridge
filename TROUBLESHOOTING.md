@@ -156,6 +156,30 @@ incoming-auth territory; use `config.ps1` (see "Two computers" in the README).
   a big UD model can take several minutes to become ready — `engine_ready_s` measured up to ~960 s
   on the reference box). A "hung" load is often just a slow one.
 
+## Symptom: split-host load stalls near the end (~97%), then "Server stopped." / model unloads
+
+Observed on the live split-host test (2026-12-16 ~02:00 EST): the remote Strata
+(`192.168.11.152:47832`) was up and serving, the wizard install was clean (placeholder GGUF), but
+LM Studio's load bar stalled near 100%, then showed "Server stopped." and unloaded the model. The
+remote server was fine - this was an older bridge readiness gate:
+
+- The engine treated **only** a `/health` answer with `loaded: true` as "upstream ready". Some
+  Strata builds (including the remote test build) have no `/health` at all (404), so the gate never
+  opened: LM Studio polled the engine's `/health` (503 "Loading model"), stalled, and eventually
+  aborted the load, killing the engine (server log: `[19MS] Server stopped.`).
+- **Fixed 2026-12-16 (02:16 EST):** readiness now falls back to `/v1/models` - if the server lists
+  the model the entry expects, that is the "up and serving" signal (the same check
+  `config.ps1 probe` uses). A rejected key (401/403/405) fails the load immediately with a fix
+  hint instead of hanging. An upstream `/props` 404 is synthesized instead of relayed (a relayed
+  404 also read as a failed load). If you hit this with an installed bridge: update, re-run
+  `install.ps1` / the wizard, restart LM Studio.
+- **Renamed entries:** if the picker name differs from the id Strata serves (split-host Bionic
+  naming, e.g. `pc2-inkling-2-mini-sq-20` vs `inkling-2-mini-sq-20`), the load would still fail as
+  "serving another model" by design. The wizard now offers to record the mapping: the entry gets a
+  `"serves"` field in `bridge.json`, and the bridge matches the entry against the served id (and
+  sends chat requests under it). The field can also be added by hand; the wrong-model error names
+  both ids and mentions `serves`.
+
 ## Symptom: first reply after a load is slow (tens of seconds); later replies are fast
 
 Expected, not a fault. Observed on the dev machine: first chat ~22 s, subsequent chats ~3 s.
@@ -197,6 +221,10 @@ Conversations that exceed Strata's window fail upstream, not at the bridge.
   re-run `install.ps1` after changing Strata's model.
 - Remember the display name is a passthrough (table above): a different Strata model on the same
   port shows under its own name.
+- For a **renamed entry** - picker name differs from the served id (split-host Bionic naming) -
+  record the served id as `"serves"` in the entry: comparisons and the load check then use
+  `serves or name`, and chats are sent under the served id. The wizard offers this during setup;
+  without it a rename reads as a model mismatch by design.
 
 ## Symptom: switched the model in Strata — LM Studio errors afterwards
 

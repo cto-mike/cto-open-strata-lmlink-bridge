@@ -64,6 +64,9 @@ class Engine:
         self.url = urlsplit(entry.get("url", "http://127.0.0.1:8080"))
         self.port = port_of(entry)
         self.name = entry["name"]
+        # the id the upstream actually serves; differs from the picker name when the entry was
+        # renamed (split-host Bionic naming) - "serves" in bridge.json records the mapping
+        self.expected = entry.get("serves") or self.name
         self.managed_lock_path = os.path.join(HERE, "run", "lock")
 
         log_dir = CFG.get("log_dir") or HERE
@@ -104,18 +107,49 @@ class Engine:
         return c, c.getresponse()
 
     def upstream_health(self):
-        """The upstream's /health as (reachable, model, loaded)."""
+        """(reachable, model, loaded, key_rejected).
+
+        /health first: it is the only source of "loaded". Upstreams without a usable /health -
+        remote Strata builds 404 it, and their error body has no model/loaded keys - fall back to
+        /v1/models, the real test the wizard and config.ps1 probe already use (2026-12-16 00:47):
+        a served model list means the upstream is up and serving. A 401/403/405 there is reported
+        as key_rejected so a wrong key fails the load at once instead of hanging to the deadline.
+        """
         try:
             c, r = self.upstream("GET", "/health", timeout=5)
             h = json.loads(r.read() or b"{}")
             c.close()
-            return True, h.get("model"), bool(h.get("loaded"))
+            if isinstance(h, dict) and ("model" in h or "loaded" in h):
+                return True, h.get("model"), bool(h.get("loaded")), False
         except (OSError, ValueError):
-            return False, None, False
+            pass
+        try:
+            c, r = self.upstream("GET", "/v1/models", timeout=5)
+            code, body = r.status, r.read()
+            c.close()
+            if code in (401, 403, 405):
+                return True, None, False, True
+            h = json.loads(body or b"{}")
+            data = h.get("data") if isinstance(h, dict) else None
+            if code == 200 and isinstance(data, list):
+                ids = [m.get("id") for m in data if isinstance(m, dict) and m.get("id")]
+                serving = self.expected if self.expected in ids else (ids[0] if ids else None)
+                return True, serving, bool(ids), False
+            return False, None, False, False
+        except (OSError, ValueError):
+            return False, None, False, False
+
+    def key_rejected_msg(self):
+        return (f"the upstream {self.url.geturl()} rejected the api key (401/403/405 on /v1/models): "
+                f"push a new key with config.ps1 add-model --api-key <key>")
 
     def wrong_model(self, serving):
-        return (f"Strata is serving {serving!r}, not {self.name!r}: restart Strata with that model's run config "
-                f"(Strata's run configs share one port, so one model runs at a time)")
+        msg = (f"Strata is serving {serving!r}, not {self.expected!r}: restart Strata with that model's run config "
+               f"(Strata's run configs share one port, so one model runs at a time)")
+        if self.expected != self.name:
+            msg += (f" (this entry's picker name is {self.name!r}; if the rename is intentional, record the id "
+                    f"Strata serves as \"serves\" in bridge.json)")
+        return msg
 
     # ------------------------------------------------------------------------------------- protection (FR-10)
     def protected_pid(self, pid):
@@ -188,8 +222,8 @@ class Engine:
             return
         try:
             with shim.acquire_lock(self.managed_lock_path, self.lock_timeout):
-                up, serving, _ = self.upstream_health()
-                if up and serving == self.name:
+                up, serving, _, _ = self.upstream_health()
+                if up and serving == self.expected:
                     return
                 m = self.managed()
                 if m and m["model"] == self.name:  # we started it a moment ago; it is still loading
@@ -229,8 +263,10 @@ class Engine:
             self.give_up(f"could not start upstream: {e!r}")
         deadline = time.time() + wait
         while True:
-            up, serving, loaded = self.upstream_health()
-            if up and serving is not None and serving != self.name:
+            up, serving, loaded, rejected = self.upstream_health()
+            if rejected:
+                self.give_up(self.key_rejected_msg())
+            if up and serving is not None and serving != self.expected:
                 self.give_up(self.wrong_model(serving))
             if up and loaded:
                 break
@@ -242,11 +278,11 @@ class Engine:
                 self.give_up(f"upstream did not become ready within {wait:g} s: see "
                              f"{os.path.join(self.RUN, 'strata-' + self.name + '.log')}")
             time.sleep(1)
-        self.log(f"ready: upstream serves {self.name}")
+        self.log(f"ready: upstream serves {serving or self.name}")
         while True:  # loaded: watch for a swap to another model
             time.sleep(3)
-            up, serving, _ = self.upstream_health()
-            if up and serving is not None and serving != self.name:
+            up, serving, _, rejected = self.upstream_health()
+            if up and serving is not None and serving != self.expected:
                 self.give_up(f"upstream now serves {serving!r}: LM Studio drops {self.name!r}", code=0)
 
     # ------------------------------------------------------------------------------------- HTTP handler
@@ -283,10 +319,12 @@ class Engine:
                     return
                 path = urlsplit(self.path).path
                 if path == "/health":
-                    up, serving, loaded = engine.upstream_health()
+                    up, serving, loaded, rejected = engine.upstream_health()
+                    if rejected:
+                        return self.loading(engine.key_rejected_msg())
                     if not up:
                         return self.loading(f"upstream not reachable at {engine.url.geturl()}")
-                    if serving != engine.name:
+                    if serving != engine.expected:
                         return self.loading(engine.wrong_model(serving))
                     return self.send_json(200, {"status": "ok"}) if loaded else self.loading("upstream is loading")
                 if path == "/props":
@@ -300,11 +338,10 @@ class Engine:
                 except OSError as e:
                     p, status = None, e
                 missing = p is None or "model_path" not in p
-                if engine.entry.get("kind") == "openai" and missing:
-                    p = engine.synth_props() or {}  # generic upstreams need no /props at all (FR-9)
-                elif status != 200 and missing:
-                    return self.loading(f"upstream not reachable: {status}") if p is None \
-                        else self.send_json(status, p)
+                if missing and (engine.entry.get("kind") == "openai" or p is None or status != 200):
+                    # generic upstreams need no /props at all (FR-9); remote Strata builds 404 it -
+                    # synthesizing beats relaying a 404 LM Studio reads as a failed load
+                    p = engine.synth_props() or {}
                 p["model_path"] = p["model_alias"] = engine.model  # LM Studio matches the instance by its file
                 p["modalities"] = {"vision": False, "video": False, "audio": False, **p.get("modalities", {})}
                 for k, v in (("endpoint_slots", False), ("endpoint_props", False), ("endpoint_metrics", False),
@@ -326,12 +363,12 @@ class Engine:
                         req = json.loads(body)
                     except ValueError:
                         return self.send_json(400, {"error": {"message": "bad JSON"}})
-                    up, serving, _ = engine.upstream_health()  # upstream answers any name with what it runs
-                    if up and serving is not None and serving != engine.name:
+                    up, serving, _, rejected = engine.upstream_health()  # upstream answers any name with what it runs
+                    if up and not rejected and serving is not None and serving != engine.expected:
                         engine.log("refused a chat: " + engine.wrong_model(serving))
                         return self.send_json(503, {"error": {"message": engine.wrong_model(serving),
                                                               "type": "unavailable_error", "code": 503}})
-                    req["model"] = engine.name
+                    req["model"] = serving or engine.expected  # the id the upstream serves, not the picker name
                     engine.log(f"chat: {len(req.get('messages', []))} messages stream={req.get('stream')} "
                                f"max_tokens={req.get('max_tokens')}"
                                + (f" tools={len(req['tools'])}" if req.get("tools") else ""))
@@ -483,8 +520,10 @@ class Engine:
         Returns None when it does, else why not."""
         time.sleep(1)
         while time.time() < deadline:
-            up, serving, loaded = self.upstream_health()
-            if up and serving is not None and serving != self.name:
+            up, serving, loaded, rejected = self.upstream_health()
+            if rejected:
+                return self.key_rejected_msg()
+            if up and serving is not None and serving != self.expected:
                 return self.wrong_model(serving)
             if up and loaded:
                 return None

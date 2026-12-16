@@ -355,7 +355,8 @@ def run_configs(paths: list[str], manage: bool, dest: Path, instances: str | Non
                        "url": f"http://{'127.0.0.1' if host == '0.0.0.0' else host}:{port}",
                        "api_key": c.get("api_key"), "config": str(f), "mmproj": mmproj,
                        "ready_s": int(c.get("engine_ready_s") or 0),
-                       "start": start(f, port) if manage else None, "ready": ready})
+                       "start": start(f, port) if manage else None, "ready": ready,
+                       **({"serves": c["serves"]} if c.get("serves") else {})})
     if not models:
         sys.exit(f"no Strata run configs found ({files[0].parent if files else 'the run configs folder'}): "
                  f"run Strata's setup first, or pass --config")
@@ -397,11 +398,21 @@ def key_status(url: str, api_key: str | None, timeout: float = 3.0) -> str | Non
 
 
 def upstream_serving(url: str, name: str, timeout: float = 2.0) -> str | None:
-    """The model name a Strata server at url reports, if it answers /health with that model."""
+    """The model name a Strata server at url reports, if it answers with that model. /health first
+    (the only source of "loaded"); remote Strata builds 404 it, so fall back to /v1/models - an id
+    in the served list means the server is up (2026-12-16 diagnosis: engine hung waiting for a
+    /health the remote build does not have)."""
     try:
         with urllib.request.urlopen(url + "/health", timeout=timeout) as r:
             h = json.loads(r.read())
-        return name if h.get("model") == name else None
+        if isinstance(h, dict) and ("model" in h or "loaded" in h):
+            return name if h.get("model") == name else None
+    except (OSError, ValueError):
+        pass
+    try:
+        with urllib.request.urlopen(url + "/v1/models", timeout=timeout) as r:
+            ids = [m.get("id") for m in json.loads(r.read()).get("data", []) if isinstance(m, dict)]
+        return name if name in ids else None
     except (OSError, ValueError):
         return None
 
@@ -479,7 +490,7 @@ def install(a) -> None:
 
     protected_ports = list(a.protect_port or [])
     for x in models:                                       # FR-10: an upstream already serving its model is protected
-        if x.get("url") and upstream_serving(x["url"], x["name"]):
+        if x.get("url") and upstream_serving(x["url"], x.get("serves") or x["name"]):
             x["protected"] = True
             p = int(x["url"].rsplit(":", 1)[1].rstrip("/"))
             if p not in protected_ports:
@@ -770,9 +781,11 @@ def status(a) -> None:
                 with urllib.request.urlopen(x["url"] + "/health", timeout=2) as r:
                     h = json.loads(r.read())
                 up = (f"serving {h.get('model')}" + ("" if h.get("loaded") else " (loading)")
-                      if h.get("model") == x["name"] else f"serving another model ({h.get('model')})")
+                      if h.get("model") == (x.get("serves") or x["name"]) else f"serving another model ({h.get('model')})")
             except (OSError, ValueError):
-                up = "not running"
+                served = upstream_serving(x["url"], x.get("serves") or x["name"], timeout=2)
+                up = (f"serving {x.get('serves') or x['name']} (via /v1/models; no /health on this build)"
+                      if served else "not running")
             print(f"model            {x['name']}: {'linked' if link_dir.is_dir() else 'not linked'}; "
                   f"Strata at {x['url']} {up}" + ("  [protected]" if x.get("protected") else ""))
         print_settings(home, cfg["models"], only_problems=False)
@@ -809,7 +822,7 @@ def doctor(a) -> None:
         row(own.is_file() and own.stat().st_size >= 4096, "fallback copy",
             f"{FALLBACK_EXE} present" if own.is_file() else "MISSING: run install")
         for x in cfg.get("models", []):
-            up = upstream_serving(x["url"], x["name"], timeout=2)
+            up = upstream_serving(x["url"], x.get("serves") or x["name"], timeout=2)
             row(True, f"upstream {x['name']}",
                 (f"running at {x['url']}" + ("  [protected]" if x.get("protected") else "")) if up
                 else f"not running at {x['url']} (fine: the bridge can wait for it)")

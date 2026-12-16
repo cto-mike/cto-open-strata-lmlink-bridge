@@ -129,6 +129,13 @@ def test_build_standin_shape():
                  "api_key": None, "args": ["--native", str(gguf)]}   # empty key -> None
 
 
+def test_build_standin_serves():
+    gguf = Path("D:/models/m.gguf")
+    s = wizard.build_standin("pc2-m", "192.168.1.50", 18500, "", gguf, serves="m")
+    assert s["serves"] == "m" and s["model_name"] == "pc2-m"
+    assert "serves" not in wizard.build_standin("m", "192.168.1.50", 18500, "", gguf)
+
+
 def test_find_runtime(tmp_path):
     assert wizard.find_runtime(make_home(tmp_path)) == FALLBACK
     empty = tmp_path / "empty"
@@ -181,6 +188,28 @@ def test_run_configs_prefers_newest(tmp_path, monkeypatch):
     assert models[0]["api_key"] == "new-key"                  # ...with the current key
 
 
+def test_run_configs_carries_serves(tmp_path, monkeypatch):
+    """A stand-in config's "serves" - the id the upstream actually serves when the picker name is a
+    rename (split-host Bionic naming, 2026-12-16 diagnosis) - must survive into the bridge.json
+    entry, and stay absent when not given."""
+    def cfgdir(tag, payload):
+        if installer.IS_WINDOWS:
+            d = tmp_path / tag / "instances"
+            d.mkdir(parents=True)
+            (d / "a.json").write_text(json.dumps(payload))
+            return {"instances": str(d)}
+        d = tmp_path / tag / "strata"
+        d.mkdir(parents=True)
+        monkeypatch.setenv("STRATA_DIR", str(d))
+        (d / "strata-a.json").write_text(json.dumps(payload))
+        return {}
+    kw = cfgdir("with", {"model_name": "pc2-m", "port": 18500, "serves": "m",
+                         "args": ["--native", "g"]})
+    assert installer.run_configs([], False, tmp_path / "dest", **kw)[0]["serves"] == "m"
+    kw = cfgdir("without", {"model_name": "m2", "port": 18500, "args": ["--native", "g"]})
+    assert "serves" not in installer.run_configs([], False, tmp_path / "dest", **kw)[0]
+
+
 def test_notice_after_install_mismatch(tmp_path, capsys, mock_upstream):
     home = make_home(tmp_path)
     dest(home).mkdir(parents=True, exist_ok=True)
@@ -191,6 +220,17 @@ def test_notice_after_install_mismatch(tmp_path, capsys, mock_upstream):
     assert "currently serves" in out and "registered-model" in out and "TROUBLESHOOTING" in out
     # an entry that matches what upstream serves is silent
     bridge.write_text(json.dumps({"models": [{"name": "served-model", "url": mock_upstream}]}))
+    wizard.notice_after_install(home)
+    assert capsys.readouterr().out == ""
+    # a recorded serves id the upstream does not serve is flagged - by the served id, not the picker name
+    bridge.write_text(json.dumps({"models": [{"name": "pc2-m", "serves": "y",
+                                              "url": mock_upstream}]}))
+    wizard.notice_after_install(home)
+    out = capsys.readouterr().out
+    assert "currently serves" in out and "'y'" in out
+    # ...but a serves id that matches is silent even when the picker name differs
+    bridge.write_text(json.dumps({"models": [{"name": "pc2-m",
+                                              "serves": "served-model", "url": mock_upstream}]}))
     wizard.notice_after_install(home)
     assert capsys.readouterr().out == ""
 
@@ -223,6 +263,19 @@ def test_ask_key_fingerprint(capsys):
     capsys.readouterr()
     assert wizard._ask_key("API key", input_fn=lambda prompt: "") == ""
     assert "no key entered" in capsys.readouterr().out
+
+
+def test_offer_serves():
+    # no rename needed (name is a served id) or nothing served: no offer
+    assert wizard._offer_serves("m", ["m"], input_fn=lambda p: "") is None
+    assert wizard._offer_serves("m", [], input_fn=lambda p: "") is None
+    assert wizard._offer_serves("m", None, input_fn=lambda p: "") is None
+    # single served id, renamed: Enter accepts the default (Y), "n" declines
+    assert wizard._offer_serves("pc2-m", ["m"], input_fn=lambda p: "") == "m"
+    assert wizard._offer_serves("pc2-m", ["m"], input_fn=lambda p: "n") is None
+    # several served ids: pick by number, Enter records nothing
+    assert wizard._offer_serves("pc2-m", ["a", "b"], input_fn=lambda p: "2") == "b"
+    assert wizard._offer_serves("pc2-m", ["a", "b"], input_fn=lambda p: "") is None
 
 
 # --------------------------------------------------------------------------------------------- flows
@@ -300,6 +353,27 @@ def test_wizard_split_host_with_gguf(tmp_path, capsys, mock_upstream):
     assert (home / "models" / "strata" / "served-model" / "served-model.gguf").is_file()
     out = capsys.readouterr().out
     assert "answers" in out and "Served models" in out      # the wizard confirmed the server live
+
+
+def test_wizard_split_host_renamed_records_serves(tmp_path, capsys, mock_upstream):
+    """2026-12-16 live test: the picker name (pc2-inkling-2-mini-sq-20) differed from what Strata
+    serves (inkling-2-mini-sq-20). The wizard offers to record the mapping; it must land in the
+    stand-in, the bridge.json entry and the known-good record."""
+    home = make_home(tmp_path)
+    port = mock_upstream.rsplit(":", 1)[1]
+    inp = _ScriptedInput(["127.0.0.1", port, "k", "pc2-served-model",
+                          "", "", "", "n"])
+    # host, port, key, renamed picker name, accept the serves offer (Enter = default Y),
+    # no GGUF (placeholder), accept the placeholder (Enter), skip runtime select
+    assert wizard.main(wizard_args(home, tmp_path), input_fn=inp) == 0
+    standin = json.loads((tmp_path / "client-model.json").read_text())
+    assert standin["model_name"] == "pc2-served-model" and standin["serves"] == "served-model"
+    reg = json.loads((dest(home) / "bridge.json").read_text())
+    m = reg["models"][0]
+    assert m["name"] == "pc2-served-model" and m["serves"] == "served-model"
+    goods = wizard.list_known_goods(home)
+    assert goods and goods[0][1]["serves"] == "served-model"
+    assert "wrote placeholder" in capsys.readouterr().out
 
 
 # --------------------------------------------------------------------------------------------- known-good + runtime select

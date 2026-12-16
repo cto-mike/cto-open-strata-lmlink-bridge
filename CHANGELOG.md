@@ -88,6 +88,23 @@ Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 20
   And two known-good saves landing on the same coarse clock tick no longer overwrite each other (the
   microsecond part is bumped until the name is free, and the names still sort newest-first).
 
+### Fixed
+
+- **Split-host loads no longer stall near 100% and die with "Server stopped."** (live remote Strata
+  test, 2026-12-16 ~02:00 EST): the engine's readiness gate waited on a `/health` `loaded: true`
+  that some Strata builds do not have (404), so LM Studio polled the engine's health until it
+  aborted and killed the engine. Readiness now falls back to `/v1/models` - the entry's expected id
+  in the served list is the "up and serving" signal - a rejected key (401/403/405) fails the load
+  immediately with a fix hint instead of hanging, and a missing upstream `/props` is synthesized
+  instead of relayed (a relayed 404 also read as a failed load).
+- **Renamed picker entries (`pc2-...` for Bionic):** a new optional `"serves"` field in
+  `bridge.json` records the id the upstream actually serves when the entry `name` is a display
+  rename. The engine matches the entry against `serves or name`, rewrites chat requests to the
+  served id, and the wrong-model error names both ids and mentions `serves`. The wizard offers to
+  record the mapping when the name differs from what the server serves (single id -> confirm;
+  several -> numbered pick) and carries it through stand-in configs, known-good records and
+  restores. Covered by ten new tests (full suite 111).
+
 ### Docs
 
 - `TROUBLESHOOTING.md`: new "When to re-run `install.ps1` (and when you don't need to)" section

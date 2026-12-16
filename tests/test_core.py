@@ -27,9 +27,13 @@ class MockUpstream:
     """A minimal Strata/OpenAI stand-in: /health, /props, /v1/chat/completions, /v1/models."""
 
     def __init__(self, model="test-model", loaded=True, props=None, chat_sse=False,
-                 sse_error_first_count=0, chat_fail_first=0):
+                 sse_error_first_count=0, chat_fail_first=0, has_health=True, served=None,
+                 reject_key=False):
         self.model = model
         self.loaded = loaded
+        self.has_health = has_health   # False: /health 404s like a remote Strata build (2026-12-16)
+        self.served = served           # when set, /v1/models lists these ids
+        self.reject_key = reject_key   # when set, /v1/models answers 401 (stale key)
         self.props = props if props is not None else {"total_slots": 2,
                                                       "default_generation_settings": {"n_ctx": 8192}}
         self.has_props = True  # tests that want "upstream has no /props" set this False explicitly
@@ -64,12 +68,18 @@ class MockUpstream:
                 self._record()
                 path = self.path.split("?")[0]
                 if path == "/health":
+                    if not outer.has_health:
+                        return self._json(404, {"error": "not found"})
                     return self._json(200, {"model": outer.model, "loaded": outer.loaded, "status": "ok"})
                 if path == "/props":
                     if not outer.has_props:
                         return self._json(404, {"error": "no props here"})
                     return self._json(200, outer.props)
                 if path == "/v1/models":
+                    if outer.reject_key:
+                        return self._json(401, {"error": {"message": "invalid api key"}})
+                    if outer.served is not None:
+                        return self._json(200, {"object": "list", "data": [{"id": i} for i in outer.served]})
                     return self._json(200, {"object": "list", "data": []})
                 return self._json(404, {"error": "no route"})
 
@@ -311,6 +321,72 @@ def test_generic_profile_synth_props(env):
     assert p["default_generation_settings"]["n_ctx"] == 32768
     assert p["total_slots"] == 4
     assert p["build_info"] == "generic-openai"
+
+
+def test_upstream_health_falls_back_to_v1_models(env):
+    # Remote Strata builds 404 /health; a served model list is the real "up and ready" signal
+    up = MockUpstream(model="inkling-2-mini-sq-20", has_health=False, served=["inkling-2-mini-sq-20"])
+    eng = make_engine(env, up, entry_name="inkling-2-mini-sq-20")
+    assert eng.upstream_health() == (True, "inkling-2-mini-sq-20", True, False)
+    status, data = request(eng, "GET", "/health")
+    assert status == 200 and json.loads(data) == {"status": "ok"}
+
+
+def test_upstream_health_prefers_serves_over_picker_name(env):
+    # Split-host rename: the entry is shown as pc2-... but serves records what the upstream runs
+    up = MockUpstream(has_health=False, served=["inkling-2-mini-sq-20"])
+    eng = make_engine(env, up, entry_name="pc2-inkling-2-mini-sq-20",
+                      entry_extra={"serves": "inkling-2-mini-sq-20"})
+    assert eng.expected == "inkling-2-mini-sq-20"
+    assert eng.upstream_health() == (True, "inkling-2-mini-sq-20", True, False)
+    status, _ = request(eng, "GET", "/health")
+    assert status == 200
+    # chats go upstream under the id the upstream serves, not the picker name
+    status, _ = request(eng, "POST", "/v1/chat/completions",
+                        body=json.dumps({"model": "pc2-inkling-2-mini-sq-20", "messages": []}))
+    assert status == 200
+    chat = [r for r in up.records if r[1] == "/v1/chat/completions"][-1]
+    assert json.loads(chat[3])["model"] == "inkling-2-mini-sq-20"
+
+
+def test_renamed_entry_without_serves_reports_wrong_model(env):
+    up = MockUpstream(model="inkling-2-mini-sq-20", has_health=False, served=["inkling-2-mini-sq-20"])
+    eng = make_engine(env, up, entry_name="pc2-inkling-2-mini-sq-20")
+    status, data = request(eng, "GET", "/health")
+    assert status == 503
+    msg = data.decode()
+    assert "'inkling-2-mini-sq-20'" in msg and "'pc2-inkling-2-mini-sq-20'" in msg  # names both ids
+
+
+def test_wrong_model_hint_when_serves_recorded_but_upstream_changed(env):
+    # serves is recorded but the upstream now runs a different model: the message must mention
+    # both the picker name and the serves escape hatch
+    up = MockUpstream(has_health=False, served=["z-model"])
+    eng = make_engine(env, up, entry_name="pc2-m", entry_extra={"serves": "m"})
+    status, data = request(eng, "GET", "/health")
+    assert status == 503
+    msg = data.decode()
+    assert "'z-model'" in msg and "'pc2-m'" in msg and "serves" in msg
+
+
+def test_upstream_health_key_rejected(env):
+    up = MockUpstream(has_health=False, reject_key=True)
+    eng = make_engine(env, up)
+    assert eng.upstream_health() == (True, None, False, True)
+    status, data = request(eng, "GET", "/health")
+    assert status == 503 and "api key" in data.decode()
+
+
+def test_strata_kind_synth_props_when_upstream_has_no_props(env):
+    # Remote Strata builds 404 /props too: synthesize instead of relaying the 404 (which LM
+    # Studio reads as a failed load - the 2026-12-16 split-host stall)
+    up = MockUpstream(has_health=False, served=["test-model"])
+    up.has_props = False
+    eng = make_engine(env, up)
+    status, data = request(eng, "GET", "/props")
+    assert status == 200
+    p = json.loads(data)
+    assert p["model_path"] and p["build_info"] == "Strata"
 
 
 @pytest.mark.parametrize("event,kind", [

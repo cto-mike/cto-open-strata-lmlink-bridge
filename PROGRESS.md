@@ -18,6 +18,17 @@
 
 ## Resume here
 
+- **Split-host load-stall fix: /health fallback + `serves` rename mapping (2026-12-16 02:16 EST):**
+  the user's live split-host test (remote Strata `http://192.168.11.152:47832`, entry
+  `pc2-inkling-2-mini-sq-20`) stalled at ~97% loading, then "Server stopped." / model unloaded.
+  Diagnosis: nothing was broken remotely - the engine's readiness gate waited on a `/health`
+  `loaded:true` that this remote Strata build does not have (404), so LM Studio aborted and killed
+  the engine; and the picker name != served id (`inkling-2-mini-sq-20`), which would have tripped
+  the wrong-model give-up next. Fix: readiness falls back to `/v1/models`, `/props` is synthesized
+  when the upstream lacks it, a rejected key fails fast, and a new `serves` field in bridge.json
+  maps renamed entries to the served id (the wizard offers to record it). **111 tests green.**
+  **Next:** re-run the wizard against `http://192.168.11.152:47832` (accept the placeholder and the
+  serves offer), restart LM Studio, load + chat - that is the PENDING TESTED.md row. Journal below.
 - **Split-host placeholder GGUF (2026-12-16 01:40 EST):** the backend-only install (Enter at the
   GGUF prompt) registers no model, so the remote model never appears in LM Studio's picker (user hit
   this live ~01:24 EST). The wizard now offers to generate a 24-byte placeholder GGUF (valid header,
@@ -865,6 +876,59 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-16 02:16 EST (GMT-5) - Split-host load stall: /health fallback, /props synthesis, `serves` rename mapping
+
+**Symptom (user's live test, ~02:00 EST).** Split-host installed via the wizard (placeholder GGUF),
+remote Strata `http://192.168.11.152:47832` serving `inkling-2-mini-sq-20`, picker entry
+`pc2-inkling-2-mini-sq-20`. LM Studio's load bar stalled at ~97%, then "Server stopped." and the
+model unloaded. Question asked: does LM Studio do extra preparation before 100%, and did something
+break?
+
+**Diagnosis (read-only probes against the remote; the live local server was never touched).**
+Nothing was broken remotely, and nothing extra happens in LM Studio before 100% - the bridge engine
+gave up on readiness:
+
+1. The engine's ready gate (`ensure_upstream`/`watch`, mirrored in `strata-bridge.cs`) treated only
+   a `/health` answer with `loaded: true` as "upstream ready". This remote Strata build **404s
+   `/health`** (probes at 00:47/00:59 confirmed), so the gate never opened: LM Studio polled the
+   engine's `/health` (503 "Loading model"), stalled near the end, and eventually aborted the load,
+   killing the engine (LM Studio server log: `[19MS] Server stopped.`).
+2. Latent second bug: the entry `Name` (`pc2-inkling-2-mini-sq-20`) != the served id
+   (`inkling-2-mini-sq-20`), so even with readiness fixed the wrong-model give-up would have fired.
+3. The remote also 404s `/props`; the engine relayed that 404, which LM Studio reads as a failed
+   load.
+
+**Fix (both implementations: `bridge/core.py` and `engine/strata-bridge.cs`, exe rebuilt).**
+
+- `upstream_health()` now returns `(reachable, serving, loaded, key_rejected)`: `/health` is used
+  only when its JSON carries `model`/`loaded` keys; otherwise the engine falls back to
+  `/v1/models` - a 200 with a `data` list means "up and serving" (serving = the entry's expected id
+  when listed, else the first id). A 401/403/405 there is reported as `key_rejected`, so `watch()`
+  gives up immediately with a "push a new key" hint instead of hanging to the deadline.
+- `/props`: when the upstream 404s (or answers non-200/partial), the engine synthesizes props for
+  **any** kind, not just `openai` - a relayed 404 read as a failed load.
+- New optional **`serves`** field in bridge.json entries: the id the upstream actually serves when
+  the picker `name` is a display rename. The engine matches on `serves or name`, rewrites chat
+  requests to the served id, and the wrong-model message names both ids and mentions `serves` when
+  the entry is renamed. `installer.run_configs` carries `serves` from stand-in configs into
+  registry entries; protection/status/doctor comparisons use `serves or name`.
+- Wizard: after the model-name question it offers to record the mapping when the name differs from
+  what the server serves (single id -> Y/n confirm; several ids -> numbered pick), passes it into
+  the stand-in and the known-good record; `install_saved_split` and `notice_after_install` are
+  serves-aware.
+
+**Tests.** Suite 101 -> **111 green**: core (health-fallback readiness, serves preference + chat
+rewrite, renamed-entry wrong model, serves-hint message, rejected-key fast give-up, /props
+synthesis on a Strata-kind upstream), wizard (stand-in `serves`, run-config passthrough,
+`_offer_serves` unit, end-to-end renamed split-host flow), installer (serves carried into entries).
+
+**Docs.** TROUBLESHOOTING new symptom section ("load stalls near the end, then Server stopped") +
+serves note under "wrong model shown"; CHANGELOG [Unreleased] Fixed section; TESTED.md: FAIL
+(diagnosed) row for the live attempt + PENDING re-test row.
+
+**Live re-test:** PENDING - re-run the wizard against `192.168.11.152:47832` (accept placeholder +
+serves offer), restart LM Studio, load + chat.
 
 ### 2026-12-16 01:40 EST (GMT-5) - Split-host: wizard generates a placeholder GGUF; picker entry without a 24 GB copy
 

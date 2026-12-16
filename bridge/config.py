@@ -15,6 +15,8 @@ Everything the upstream hardcoded for Strata lives here as data:
           "gguf": "D:/models/.../model.gguf",   // LM Studio matches the loaded file against this
           "url": "http://127.0.0.1:18500",
           "api_key": "...",                     // optional; or api_key_env
+          "serves": null,                       // optional: the id the upstream actually serves when
+                                                // "name" is a display rename (split-host Bionic naming)
           "kind": "strata",                     // or "openai" for generic profiles (GUFO/Halogen/remote)
           "protected": true,                    // never stop or swap this upstream
           "start": null                         // {"argv": [...], "cwd": "..."} when bridge-managed

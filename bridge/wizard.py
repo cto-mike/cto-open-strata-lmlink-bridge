@@ -103,12 +103,18 @@ def config_model_name(f: Path) -> str:
 
 # --------------------------------------------------------------------------------------------- stand-in config
 
-def build_standin(model_name: str, host: str, port: int, api_key: str | None, gguf: Path) -> dict:
+def build_standin(model_name: str, host: str, port: int, api_key: str | None, gguf: Path,
+                  serves: str | None = None) -> dict:
     """The minimal stand-in run config TROUBLESHOOTING.md documents; `install --config` accepts it.
     `host` must be the server's REAL address (the installer rewrites 0.0.0.0 to 127.0.0.1, a
-    same-machine convenience that would point a split host at itself)."""
-    return {"model_name": model_name, "host": host, "port": port,
-            "api_key": api_key or None, "args": ["--native", str(gguf)]}
+    same-machine convenience that would point a split host at itself). `serves`: the id the
+    upstream actually serves when the picker name is a rename - install keeps it in bridge.json
+    so the bridge matches the entry against the served id, not the display name."""
+    d = {"model_name": model_name, "host": host, "port": port,
+         "api_key": api_key or None, "args": ["--native", str(gguf)]}
+    if serves:
+        d["serves"] = serves
+    return d
 
 
 # --------------------------------------------------------------------------------------------- probe
@@ -186,9 +192,10 @@ def notice_after_install(home: Path) -> None:
         elif not p.reachable:
             print(f"\n  note: could not reach {url} ({p.err}). The entry will load once Strata is "
                   f"running and serving '{name}'.")
-        elif p.ids and name not in p.ids:
-            print(f"\n  note: {url} currently serves {', '.join(p.ids)}, not '{name}'. Strata runs one "
-                  f"model per port: switch Strata back to '{name}', or let it settle on the new model, "
+        elif p.ids and (m.get("serves") or name) not in p.ids:
+            print(f"\n  note: {url} currently serves {', '.join(p.ids)}, not "
+                  f"'{m.get('serves') or name}'. Strata runs one "
+                  f"model per port: switch Strata back to '{m.get('serves') or name}', or let it settle on the new model, "
                   f"re-run this wizard, then restart LM Studio. Loading '{name}' until then fails by "
                   f"design - the bridge gives up, see TROUBLESHOOTING.md.")
 
@@ -357,6 +364,29 @@ def _ask_key(prompt: str, input_fn=input) -> str:
     return key
 
 
+def _offer_serves(name: str, ids, input_fn=input) -> str | None:
+    """When the picker name differs from what the server actually serves (a split-host rename for
+    Bionic), offer to record the served id as "serves": install keeps it in bridge.json and the
+    bridge then matches the entry against the served id instead of the display name. Without it
+    the load fails with a wrong-model give-up (2026-12-16 live test: entry pc2-inkling-2-mini-sq-20
+    vs served inkling-2-mini-sq-20)."""
+    served = [str(i) for i in (ids or [])]
+    if not served or name in served:
+        return None
+    if len(served) == 1:
+        a = _ask(f'The server serves "{served[0]}", not "{name}". Record that mapping '
+                 f'(written as "serves" so the bridge matches them)?',
+                 default="Y", input_fn=input_fn)
+        return served[0] if a.strip().lower() in ("y", "yes", "") else None
+    print(f"\n  The server serves several models: {', '.join(served)}")
+    a = _ask(f'Which one should "{name}" use? (Enter for none - loading then fails by design)',
+             input_fn=input_fn)
+    for i, s in enumerate(served, 1):
+        if a == str(i):
+            return s
+    return None
+
+
 # --------------------------------------------------------------------------------------------- placeholder GGUF
 
 # The smallest *structurally valid* GGUF: magic + version 3 + zero tensors + zero metadata KVs.
@@ -483,6 +513,7 @@ the server's address, its port, its api key, and where the model file (GGUF) is 
     default_name = str(p.ids[0]) if p.ids else None
     name = _ask("Model name to register (what LM Studio and Bionic will show)",
                 default=default_name, required=default_name is None, input_fn=input_fn)
+    serves = _offer_serves(name, p.ids, input_fn)
 
     gguf_arg = _ask("Path to the model file (GGUF) on THIS machine (Enter for a placeholder)",
                     input_fn=input_fn)
@@ -502,10 +533,10 @@ the server's address, its port, its api key, and where the model file (GGUF) is 
   either re-run this wizard once the GGUF is on this machine, or copy it into LM Studio's models
   folder under models\\strata\\<name>\\ and register it with:
     .\\config.ps1 add-model --name <model> --url %s%s""" % (url, f" --api-key <key>" if key else ""))
-    rc = install_split_values(home, host, port, key or None, name, gguf, standin, passthrough, fwd)
+    rc = install_split_values(home, host, port, key or None, name, gguf, standin, passthrough, fwd, serves)
     if rc == 0:
         p = save_known_good(home, {"kind": "split-host", "url": url, "host": host, "port": port,
-                                   "api_key": key or None, "model": name,
+                                   "api_key": key or None, "model": name, "serves": serves,
                                    "gguf": str(gguf) if gguf else None})
         if p:
             print(f"\n  saved a known-good record: {p.name} - the wizard offers it for a "
@@ -515,12 +546,12 @@ the server's address, its port, its api key, and where the model file (GGUF) is 
 
 def install_split_values(home: Path, host: str, port: int, key: str | None, name: str,
                          gguf: Path | None, standin: Path, passthrough: list[str],
-                         fwd: list[str]) -> int:
+                         fwd: list[str], serves: str | None = None) -> int:
     """Install a split-host entry from already-answered values (no questions in here)."""
     if gguf is None:
         return installer.main(["install", "--no-models", "--lmstudio-home", str(home),
                                *fwd, *passthrough])
-    standin.write_text(json.dumps(build_standin(name, host, port, key, gguf), indent=2) + "\n",
+    standin.write_text(json.dumps(build_standin(name, host, port, key, gguf, serves), indent=2) + "\n",
                        encoding="utf-8")
     print(f"\n  wrote {standin} - the stand-in run config (keep it: re-running `install --config` "
           f"with it updates the entry without the questions)")
@@ -541,16 +572,17 @@ def install_saved_split(home: Path, prof: dict, standin: Path, passthrough: list
         elif not p.reachable:
             print(f"\n  probe: could not reach {url} ({p.err}) - installing anyway; the entry loads "
                   f"once the server is running (TROUBLESHOOTING.md: 'upstream not reachable').")
-        elif p.ids and prof.get("model") and prof["model"] not in p.ids:
+        elif p.ids and (wanted := prof.get("serves") or prof.get("model")) and \
+                str(wanted) not in [str(i) for i in p.ids]:
             print(f"\n  probe: {url} now serves {', '.join(str(i) for i in p.ids)}, not "
-                  f"'{prof['model']}'. Loading fails by design until it is switched back.")
+                  f"'{wanted}'. Loading fails by design until it is switched back.")
     gguf = Path(prof["gguf"]).expanduser() if prof.get("gguf") else None
     if gguf is not None and not gguf.is_file():
         print(f"\n  the saved GGUF path {gguf} is gone - installing the backend only.")
         gguf = None
     rc = install_split_values(home, prof.get("host") or "127.0.0.1", int(prof.get("port") or 18500),
                               prof.get("api_key"), prof.get("model") or "", gguf,
-                              standin, passthrough, fwd)
+                              standin, passthrough, fwd, prof.get("serves"))
     return rc, url
 
 
