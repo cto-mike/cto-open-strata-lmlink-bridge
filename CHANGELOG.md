@@ -16,6 +16,11 @@ Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 20
 
 ### Added
 
+- Self-contained vision setup (2026-12-16 05:58 EST): the installer no longer prunes a picker
+  folder's `mmproj-*.gguf` when the entry's recorded projector source is missing — an in-folder
+  projector (the self-contained arrangement) is kept and reported. TROUBLESHOOTING's projector fix
+  now records the **picker-folder copy** in the entry, not the original, so the entry has no
+  dependency on wherever the projector was downloaded. New installer test (suite: 127).
 - Vision detection corrected after live testing (2026-12-16 05:43 EST): Bionic's image upload keys
   off an **`mmproj-*.gguf` file next to the picker GGUF**, not the advertised `/props` modalities -
   `props.modalities.vision=true` alone still left Bionic saying "The current model can't view

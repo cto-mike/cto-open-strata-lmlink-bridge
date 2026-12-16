@@ -563,7 +563,15 @@ def install(a) -> None:
                 proj_name = proj.name if proj.name.startswith("mmproj") else "mmproj-" + proj.name
                 (share_model if IS_WINDOWS else link)(folder / proj_name, proj)
             else:
-                print(f"  skipped   {proj}: missing, so LM Studio will not send this model images")
+                # Self-contained setups: the projector already sits in this folder (the entry
+                # may name an external copy that moved or was deleted). Keep the in-folder copy
+                # rather than pruning the model's only vision trigger.
+                existing = next((p for p in sorted(folder.iterdir()) if p.name.startswith("mmproj")), None)
+                if existing:
+                    proj_name = existing.name
+                    say("keeping", f"{existing}: {proj} is missing, but the folder already carries a projector")
+                else:
+                    print(f"  skipped   {proj}: missing, so LM Studio will not send this model images")
         keep = set(renamed) | ({proj_name} if proj_name else set())
         for p in folder.iterdir():         # a link that is no longer wanted (a dropped vision projector)
             if p.name not in keep:

@@ -259,6 +259,23 @@ def test_renamed_projector_survives_prune(tmp_path):
     assert (home / "models" / "strata" / "test-strata" / "mmproj-projector.gguf").is_file()
 
 
+def test_self_contained_projector_kept_when_source_missing(tmp_path):
+    # The entry may name an external projector copy that later moves or is deleted. If the picker
+    # folder already carries a projector (the self-contained setup), a re-run must keep it instead
+    # of pruning the model's only vision trigger.
+    home, _ = make_home(tmp_path)
+    proj = tmp_path / "models" / "mmproj-BF16.gguf"
+    proj.parent.mkdir(exist_ok=True)
+    proj.write_bytes(b"P" * 50)
+    cfg, _ = make_instance(tmp_path, vision={"mmproj": str(proj), "gpu": False})
+    run_install(home, [cfg], tmp_path)
+    kept = home / "models" / "strata" / "test-strata" / "mmproj-BF16.gguf"
+    assert kept.is_file()
+    proj.unlink()                                        # original source goes away ...
+    run_install(home, [cfg], tmp_path)                   # ... but the in-folder copy survives
+    assert kept.is_file()
+
+
 def test_protect_port_flag(tmp_path):
     home, _ = make_home(tmp_path)
     cfg, _ = make_instance(tmp_path, port=59997)

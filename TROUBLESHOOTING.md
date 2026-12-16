@@ -287,11 +287,16 @@ by default, so the model looks text-only. Fix (mirrors what the installer does f
 1. Find the model's projector file, e.g.
    `D:\AI\lmstudio\models\unsloth\Inkling-2-Mini-GGUF\mmproj-F32.gguf`
    (search your models dir for `mmproj*`; any same-family projector works — LM Studio only checks
-   the filename prefix for the image button).
+   the filename prefix for the image button). The file is **never loaded locally** for a
+   bridge-served model — vision inference happens on the Strata server; the file only flips LM
+   Studio's image button.
 2. Hard-link (or copy) it into the entry's picker folder, named `mmproj-...`:
    `New-Item -ItemType HardLink -Path "D:\AI\lmstudio\models\strata\<entry>\mmproj-<name>.gguf" -Target "<projector path>"`
-3. Record it in the entry so future installer runs keep the link:
-   `.\config.ps1 add-model --name <entry-name> --set "mmproj=<projector path>"`
+3. Record **the picker-folder copy** in the entry — not the original — so the setup is
+   self-contained and survives the original folder being deleted or moved:
+   `.\config.ps1 add-model --name <entry-name> --set "mmproj=D:\AI\lmstudio\models\strata\<entry>\mmproj-<name>.gguf"`
+   (Since 2026-12-16 the installer also keeps an in-folder projector when a recorded source path
+   is missing, instead of pruning it.)
 4. Reload the model in LM Studio, then start a fresh Bionic chat.
 
 ### 2. The advertised props (entry `props.modalities`)

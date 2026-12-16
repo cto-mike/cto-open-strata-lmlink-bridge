@@ -18,6 +18,15 @@
 
 ## Resume here
 
+- **Vision setup made self-contained (2026-12-16 06:00 EST):** user asked to minimize end-user
+  dependencies, so the 05:55 caveat is closed. (1) Live entry `pc2-inkling-2-mini-sq-20`'s `mmproj`
+  repointed at the **picker-folder copy** (`models\strata\pc2-inkling-2-mini-sq-20\mmproj-
+  Inkling-2-Mini-F32.gguf`, verified) — the entry no longer depends on the `unsloth\` original.
+  (2) Installer hardening: when a recorded projector source is missing but the picker folder
+  already carries an `mmproj-*.gguf`, the re-run **keeps** the in-folder copy (reports "keeping …")
+  instead of pruning it; new test `test_self_contained_projector_kept_when_source_missing`
+  (installer tests 37, suite 127). (3) TROUBLESHOOTING step 3 now says to record the picker-folder
+  copy, not the original, and notes the projector file is never loaded locally (detection only).
 - **Bionic vision PASS — the mmproj link works (2026-12-16 05:55 EST):** user confirmed "Bionic
   reports it can see now" after the projector hard-link + entry `mmproj` (05:50 bullet). TESTED row
   flipped to PASS. Clarified for the user: inference is remote (Strata's own vision encoder); the
@@ -962,6 +971,22 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-16 06:00 EST (GMT-5) - Self-contained vision: entry mmproj points in-folder; installer keeps it when source is gone
+
+- User asked to minimize end-user dependencies. Two changes close the 05:55 caveat:
+  - **Live entry:** `mmproj` repointed from `D:\AI\lmstudio\models\unsloth\Inkling-2-Mini-
+    GGUF\mmproj-F32.gguf` to the picker-folder copy `models\strata\pc2-inkling-2-mini-sq-20\
+    mmproj-Inkling-2-Mini-F32.gguf` (verified: path exists). The hard link shares the same
+    inode, so this costs nothing and the entry survives deletion/moving of the `unsloth\` folder.
+  - **Installer:** in the mmproj block, a missing source path no longer means "skipped → pruned".
+    If the picker folder already carries an `mmproj-*.gguf`, the re-run keeps it and reports
+    `keeping <path>: <source> is missing, but the folder already carries a projector` - so a
+    self-contained setup survives even if someone records an external path that later disappears.
+- Test: `test_self_contained_projector_kept_when_source_missing` (install, delete the source,
+  re-install, the in-folder projector must still be there). Installer tests 37 passed; suite 127.
+- Docs: TROUBLESHOOTING projector steps now record the **picker-folder copy** in the entry and
+  state the file is detection-only (inference stays on the Strata server); CHANGELOG [Unreleased].
 
 ### 2026-12-16 05:55 EST (GMT-5) - Bionic vision confirmed working; mmproj is detection-only, inference stays remote
 
