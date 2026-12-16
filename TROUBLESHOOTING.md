@@ -5,7 +5,7 @@
 > link type (symlinks instead of hardlinks) and paths (`~/.lmstudio/...` instead of
 > `%USERPROFILE%\.lmstudio\...`).
 >
-> Last updated: 2026-12-15 21:59 EST (GMT-5).
+> Last updated: 2026-12-15 22:20 EST (GMT-5).
 
 ## How it fits together (30 seconds)
 
@@ -222,6 +222,11 @@ all confirmed in `strata-bridge.log`):
   like Inkling-2-Mini's `per_layer_token_embd` tensors need a newer runtime; Strata's own copies
   may carry tensors the loader rejects). Strata-served entries must load **through the strata
   runtime**: `lms runtime select <alias>`, restart LM Studio, load from the `strata` folder.
+  Confirmed 2026-12-15 22:13 EST: this also happens with a perfectly fresh registry when the
+  strata runtime is not the *selected* engine - a restart alone is not enough. The wizard now
+  runs `lms runtime select` for you at the end of setup (and if `lms` is missing there, copies
+  the command to the clipboard and opens a PowerShell window with it), so the step is no longer
+  easy to forget.
 
 Also expect **stale-key rejections after a switch** (the 405/authentication_error section above):
 the rotated key lives in Strata's run config, and on this machine the installer/wizard re-reads it
@@ -260,7 +265,11 @@ The working split-host procedure with the current code:
 > steps 1–3 as questions: it detects whether this is a split-host machine, asks for the server's
 > address/port/api key, probes it and offers the model names it serves, asks where the GGUF is
 > (empty = backend-only install), writes the stand-in config below, installs, and prints the
-> verification steps. Same code paths as the commands — it only picks the answers.
+> verification steps. Same code paths as the commands — it only picks the answers. It also offers
+> to run `lms runtime select` for you, and saves a **known-good record** of every configuration
+> that installs cleanly (split-host address + key included); on a later run it lists the records
+> and can reload one from a number — handy when moving between hosts or re-installing after a
+> Strata reinstall.
 
 1. **Copy the GGUF to the client machine.** LM Studio only exposes models it has *indexed*, and
    entries come from files — the bridge never reads the file's contents (pure proxy), but without a

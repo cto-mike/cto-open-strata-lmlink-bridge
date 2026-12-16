@@ -58,7 +58,9 @@ lms runtime select strata-windows-x86_64@0.2.0
 
 Prefer questions to commands? `.\wizard.ps1` — a guided flow that detects your setup, asks for
 what it cannot know (server address, api key, model location — including the split-host case below)
-and runs the same install for you.
+and runs the same install for you. At the end it offers to run `lms runtime select` for you (the
+step that makes LM Studio load strata GGUFs through the bridge) and saves a known-good record of
+the configuration, so a later run can reload it from a list instead of re-typing address and key.
 
 Then in LM Studio: load any of your Strata models from the `strata` folder — LM Studio starts the
 bridge, which talks to your running Strata server. Any other GGUF model keeps using llama.cpp.

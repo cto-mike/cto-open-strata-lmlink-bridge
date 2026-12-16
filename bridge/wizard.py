@@ -15,6 +15,11 @@ Two situations, detected from what is on this machine:
     the backend only, --no-models), writes the stand-in run config TROUBLESHOOTING.md documents,
     installs, and verifies with a probe.
 
+After a successful install the wizard offers to run `lms runtime select` for you (without it LM
+Studio hands the strata GGUF to the native llama.cpp engine, which cannot read every
+architecture) and saves a **known-good record** of the configuration that worked - a split-host
+address + key you typed once can be reloaded from a list instead of re-typed.
+
 Options (anything else is passed through to `install`, e.g. --manage, --select, --fallback):
     --lmstudio-home DIR   LM Studio's folder (default $LMS_LMSTUDIO_HOME or ~/.lmstudio)
     --instances DIR       Windows: Strata's instances folder (detection only)
@@ -24,7 +29,9 @@ Options (anything else is passed through to `install`, e.g. --manage, --select, 
 """
 import json
 import os
+import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -152,6 +159,128 @@ def notice_after_install(home: Path) -> None:
                   f"design - the bridge gives up, see TROUBLESHOOTING.md.")
 
 
+# --------------------------------------------------------------------------------------------- runtime selection
+
+def runtime_select_command(home: Path) -> str:
+    """The one command LM Studio needs to load strata GGUFs through the bridge (D9 keeps the
+    installer from running it on its own; the wizard's question is the explicit opt-in)."""
+    return f"lms runtime select {installer.as_alias(installer.dest_dir(home).name)}"
+
+
+def copy_to_clipboard(text: str) -> bool:
+    """Best-effort clipboard copy, so the lms command can be pasted anywhere."""
+    data = text.encode("utf-8")
+    try:
+        if installer.IS_WINDOWS:
+            subprocess.run(["powershell", "-NoProfile", "-Command", "Set-Clipboard"],
+                           input=data, check=True)
+        elif sys.platform == "darwin":
+            subprocess.run(["pbcopy"], input=data, check=True)
+        else:
+            for cmd in (["wl-copy"], ["xclip", "-selection", "clipboard"]):
+                try:
+                    subprocess.run(cmd, input=data, check=True)
+                    return True
+                except (OSError, subprocess.CalledProcessError):
+                    continue
+            return False
+        return True
+    except (OSError, subprocess.CalledProcessError):
+        return False
+
+
+def spawn_powershell_window(command: str) -> bool:
+    """Windows: open a window showing the command, ready to select-copy-paste."""
+    try:
+        subprocess.Popen(["powershell", "-NoExit", "-Command",
+                          f"Write-Host 'Copy-paste this command into any terminal that has lms:';"
+                          f" Write-Host '{command}'; Read-Host 'press Enter to close'"])
+        return True
+    except OSError:
+        return False
+
+
+def offer_runtime_select(home: Path, input_fn=input) -> None:
+    """Run `lms runtime select` for the user. Without a selection LM Studio loads the strata
+    GGUF with its native llama.cpp engine, which cannot read every model architecture
+    ('check_tensor_dims ... not found') - the error users see when this step is forgotten."""
+    dest = installer.dest_dir(home)
+    if not dest.is_dir():
+        return
+    if installer.selected_gguf(home) == dest.name:
+        print("\n  Strata is already LM Studio's selected engine - nothing to do.")
+        return
+    print("\n  Without a runtime selection, LM Studio loads the strata GGUF with its native")
+    print("  llama.cpp engine, which cannot read every model architecture.")
+    if _ask("Make Strata LM Studio's default engine (lms runtime select)?", default="Y",
+            input_fn=input_fn).lower() not in ("y", "yes", ""):
+        print(f"  skipped - to do it later:  {runtime_select_command(home)}")
+        return
+    alias = installer.as_alias(dest.name)
+    try:
+        installer.lms(installer.lms_exe(home, None), "runtime", "select", alias)
+        print("  selected. Restart LM Studio to pick it up.")
+    except (OSError, subprocess.CalledProcessError) as e:
+        print(f"  could not run lms here ({e}). The command, copied for you:")
+        cmd = runtime_select_command(home)
+        print(f"    {cmd}" + ("   (on the clipboard)" if copy_to_clipboard(cmd) else ""))
+        if installer.IS_WINDOWS and spawn_powershell_window(cmd):
+            print("    (a PowerShell window is open with the command, ready to copy)")
+
+
+# --------------------------------------------------------------------------------------------- known-good configs
+
+def known_good_dir(home: Path) -> Path:
+    """Where the wizard keeps snapshots of configurations that worked. Lives beside the backends
+    folder (not inside a versioned backend), so records survive runtime upgrades."""
+    return installer.dest_dir(home).parent / "strata-bridge-known-good"
+
+
+def registry_model_names(home: Path) -> list[str]:
+    try:
+        reg = json.loads((installer.dest_dir(home) / "bridge.json").read_text(encoding="utf-8-sig"))
+        return [m.get("name", "") for m in reg.get("models", [])]
+    except (OSError, ValueError):
+        return []
+
+
+def save_known_good(home: Path, profile: dict) -> Path | None:
+    """Snapshot a configuration that installed cleanly; microseconds in the name keep two saves
+    in the same second from colliding."""
+    d = known_good_dir(home)
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+        now = datetime.now(timezone.utc)
+        p = d / f"{now:%Y%m%dT%H%M%S}-{now.microsecond:06d}.json"
+        p.write_text(json.dumps({"saved_at": now.astimezone().isoformat(timespec="seconds"),
+                                 **profile}, indent=2) + "\n", encoding="utf-8")
+        return p
+    except OSError:
+        return None
+
+
+def list_known_goods(home: Path) -> list[tuple[Path, dict]]:
+    """Saved configurations, newest first."""
+    d = known_good_dir(home)
+    if not d.is_dir():
+        return []
+    out = []
+    for f in d.glob("*.json"):
+        try:
+            out.append((f, json.loads(f.read_text(encoding="utf-8"))))
+        except (OSError, ValueError):
+            continue
+    return sorted(out, key=lambda t: (t[1].get("saved_at", ""), t[0].name), reverse=True)
+
+
+def describe_good(prof: dict) -> str:
+    if prof.get("kind") == "split-host":
+        return (f"{prof.get('saved_at', '?')}  split-host  {prof.get('url', '?')}"
+                f"  model: {prof.get('model') or '(backend only)'}")
+    return (f"{prof.get('saved_at', '?')}  same-machine  models: "
+            f"{', '.join(prof.get('models', [])) or '(none)'}")
+
+
 # --------------------------------------------------------------------------------------------- questions
 
 def _ask(prompt: str, default: str | None = None, required: bool = False, input_fn=input) -> str:
@@ -194,6 +323,13 @@ start/stop Strata itself, or --select to make Strata LM Studio's default engine.
     # the wizard detected - never the user's default folder by accident.
     rc = installer.main(["install", "--lmstudio-home", str(home), *fwd, *passthrough])
     notice_after_install(home)
+    if rc == 0:
+        names = registry_model_names(home)
+        p = save_known_good(home, {"kind": "same-machine", "models": names,
+                                   "runtime": installer.as_alias(installer.dest_dir(home).name)})
+        if p:
+            print(f"\n  saved a known-good record: {p.name} ({', '.join(names) or 'no models'}) - "
+                  f"the wizard offers it next time.")
     return rc, None
 
 
@@ -246,24 +382,60 @@ the server's address, its port, its api key, and where the model file (GGUF) is 
   re-run this wizard once the GGUF is on this machine, or copy it into LM Studio's models
   folder under models\\strata\\<name>\\ and register it with:
     .\\config.ps1 add-model --name <model> --url %s%s""" % (url, f" --api-key <key>" if key else ""))
-        return (installer.main(["install", "--no-models", "--lmstudio-home", str(home),
-                                *fwd, *passthrough]), url)
+    rc = install_split_values(home, host, port, key or None, name, gguf, standin, passthrough, fwd)
+    if rc == 0:
+        p = save_known_good(home, {"kind": "split-host", "url": url, "host": host, "port": port,
+                                   "api_key": key or None, "model": name,
+                                   "gguf": str(gguf) if gguf else None})
+        if p:
+            print(f"\n  saved a known-good record: {p.name} - the wizard offers it for a "
+                  f"one-keystroke reload next time.")
+    return rc, url
 
-    standin.write_text(json.dumps(build_standin(name, host, port, key or None, gguf), indent=2) + "\n",
+
+def install_split_values(home: Path, host: str, port: int, key: str | None, name: str,
+                         gguf: Path | None, standin: Path, passthrough: list[str],
+                         fwd: list[str]) -> int:
+    """Install a split-host entry from already-answered values (no questions in here)."""
+    if gguf is None:
+        return installer.main(["install", "--no-models", "--lmstudio-home", str(home),
+                               *fwd, *passthrough])
+    standin.write_text(json.dumps(build_standin(name, host, port, key, gguf), indent=2) + "\n",
                        encoding="utf-8")
     print(f"\n  wrote {standin} - the stand-in run config (keep it: re-running `install --config` "
           f"with it updates the entry without the questions)")
-    return (installer.main(["install", "--config", str(standin), "--lmstudio-home", str(home),
-                            *fwd, *passthrough]), url)
+    return installer.main(["install", "--config", str(standin), "--lmstudio-home", str(home),
+                           *fwd, *passthrough])
+
+
+def install_saved_split(home: Path, prof: dict, standin: Path, passthrough: list[str],
+                        fwd: list[str]) -> tuple[int, str | None]:
+    """Reload a saved split-host configuration without the questions: probe first (the key may be
+    stale, the server may serve something else now), then install from the saved values."""
+    url = prof.get("url") or None
+    if url:
+        health, ids, err = probe_server(url, prof.get("api_key") or None)
+        if err:
+            print(f"\n  probe: could not reach {url} ({err}) - installing anyway; the entry loads "
+                  f"once the server is running (TROUBLESHOOTING.md: 'upstream not reachable').")
+        elif ids and prof.get("model") and prof["model"] not in ids:
+            print(f"\n  probe: {url} now serves {', '.join(str(i) for i in ids)}, not "
+                  f"'{prof['model']}'. Loading fails by design until it is switched back.")
+    gguf = Path(prof["gguf"]).expanduser() if prof.get("gguf") else None
+    if gguf is not None and not gguf.is_file():
+        print(f"\n  the saved GGUF path {gguf} is gone - installing the backend only.")
+        gguf = None
+    rc = install_split_values(home, prof.get("host") or "127.0.0.1", int(prof.get("port") or 18500),
+                              prof.get("api_key"), prof.get("model") or "", gguf,
+                              standin, passthrough, fwd)
+    return rc, url
 
 
 def closing(url: str | None) -> None:
-    alias = installer.as_alias(f"{installer.NAME}-{installer.VERSION}")
     print(f"""
 Done. Next steps:
-  1. lms runtime select {alias}
-  2. Restart LM Studio (backends are scanned at startup).
-  3. Load the model from the "strata" folder; Bionic connects through LM Link.
+  1. Restart LM Studio (backends are scanned at startup).
+  2. Load the model from the "strata" folder; Bionic connects through LM Link.
 """ + (f"  Verify any time:  .\\config.ps1 probe {url} --api-key <key>\n" if url else "")
       + "  Full guide: .\\config.ps1 checklist   |   problems: TROUBLESHOOTING.md")
 
@@ -310,13 +482,34 @@ def main(argv: list[str] | None = None, input_fn=input) -> int:
                  "that runtime's libraries: install one in LM Studio first (e.g. `lms runtime get`),\n"
                  "then re-run this wizard.")
 
+    goods = list_known_goods(home)
+    if goods:
+        print("\nKnown-good configurations saved by earlier wizard runs:")
+        for i, (_, prof) in enumerate(goods, 1):
+            print(f"  {i}. {describe_good(prof)}")
+        pick = _ask("Restore one? (a number, or Enter to skip)", input_fn=input_fn)
+        if pick.isdigit() and 0 < int(pick) <= len(goods):
+            prof = goods[int(pick) - 1][1]
+            if prof.get("kind") == "split-host" and _ask(
+                    "Install from this saved configuration? (the wizard probes it first)",
+                    default="Y", input_fn=input_fn).lower() in ("y", "yes", ""):
+                rc, url = install_saved_split(home, prof, Path(args.standin), passthrough, fwd)
+                offer_runtime_select(home, input_fn)
+                closing(url)
+                return rc
+            if prof.get("kind") == "same-machine":
+                print("  same-machine records are informational: the live detection above is the")
+                print("  truth - Strata rotates its api key on every model switch.")
+
     if configs and _ask("Is Strata running on THIS machine? (the standard case)", default="Y",
                         input_fn=input_fn).lower() in ("y", "yes", ""):
         rc, url = run_same_machine(home, passthrough, fwd)
+        offer_runtime_select(home, input_fn)
         closing(url)
         return rc
 
     rc, url = run_split_host(home, Path(args.standin), passthrough, fwd, input_fn)
+    offer_runtime_select(home, input_fn)
     closing(url)
     return rc
 

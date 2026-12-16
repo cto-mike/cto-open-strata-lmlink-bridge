@@ -18,13 +18,20 @@
 
 ## Resume here
 
+- **Wizard: runtime-select offer + known-good records (2026-12-15 22:30 EST):** the user's
+  post-restart `check_tensor_dims` failure was the missing `lms runtime select`, not the registry —
+  after wizard re-run + select, load + hello succeeded (TESTED.md PENDING row flipped to PASS).
+  Wizard now offers to run `lms runtime select` itself at the end of setup (clipboard + PowerShell
+  window fallback when `lms` is missing) and saves known-good records of every clean install for
+  one-pick reload next run (split-host: probe-first restore; same-machine: informational only).
+  **95 tests green.** Journal below.
 - **TESTED.md table established (2026-12-15 22:05 EST):** living table of models & platforms
   verified (backfilled from the journal; one PENDING row for the post-repair restart test);
   PROGRESS rule 6 requires every test run to update it in the same commit. Journal below.
 - **Fragility warnings documented (2026-12-15 21:59 EST):** README top note (bridge still fragile;
   Qwen4-35B-A3B variants are the only tested scenarios; Windows Strata mixes CPU+GPU or AMD+NVIDIA,
   one engine at a time) + TROUBLESHOOTING "the bridge assumes no changes from the Strata end".
-  Awaiting the user's LM Studio restart + hello test. Journal below.
+  Resolved: the user's restart + hello test passed 22:13 EST (bullet above). Journal below.
 - **Model-switch incident fixed (2026-12-15 21:55 EST):** Strata's model switch looked like three
   bugs; root cause was `run_configs` picking the oldest run config per shared port (stale api key +
   stale launch pointer). Now newest-written wins; wizard shows the newest config's model and checks
@@ -862,6 +869,40 @@ turning the perf observations above into model-choice guidance for small-RAM Mac
   is an install-time snapshot; model switches rotate the api key, engine changes rewrite run
   configs; re-run wizard/install after any Strata-side change or the bridge works from stale data.
 - Docs only; no code or test changes (suite unchanged at 92 green).
+
+### 2026-12-15 22:30 EST (GMT-5) - Wizard: runtime-select offer + known-good records; user's load PASS
+
+- **The failure explained:** after the LM Studio restart the load failed with
+  `check_tensor_dims: tensor 'per_layer_token_embd.weight' not found` even though the registry had
+  just been repaired. Cause: the strata runtime was not the *selected* engine, so LM Studio handed
+  the GGUF to the native llama.cpp loader. User stopped LM Studio, re-ran `wizard.py`, then
+  `lms runtime select strata-windows-x86_64@0.2.0` → **successful load + hello response**
+  (~22:13 EST). TESTED.md PENDING row flipped to PASS.
+- **Wizard change 1 — offer the select:** `offer_runtime_select()` runs at the end of both normal
+  branches: asks "Make Strata LM Studio's default engine?" (default Y), then runs
+  `lms runtime select <alias>` through the installer's own `lms_exe`/`lms` helpers; skips silently
+  (with a note) when already selected. If `lms` is missing or the call fails, the command goes to
+  the clipboard (Set-Clipboard / pbcopy / wl-copy / xclip) and a `-NoExit` PowerShell window opens
+  holding it, for copy-paste. `closing()` no longer lists the lms line. Consistent with D9: the
+  installer never selects on its own; the wizard question IS the opt-in.
+- **Wizard change 2 — known-good records:** every clean install saves
+  `extensions/strata-bridge-known-good/<UTC-timestamp>-<µs>.json` (microseconds so two saves in one
+  second can't collide; `saved_at` carries its local UTC offset). Split-host records hold
+  url/host/port/api_key/model/gguf; same-machine records are informational only (Strata rotates the
+  key on every switch — the live registry is the truth). Next run the wizard lists the records and,
+  for a split-host pick, confirms then restores: probes the saved url first (warns if unreachable or
+  now serving a different model), drops a missing GGUF to `--no-models`, otherwise installs from
+  the saved values via the shared `install_split_values()` (refactor: `run_split_host` and the
+  restore path now install through one function).
+- **Tests:** three new — known-good save/list roundtrip (newest-first, no same-second collision),
+  runtime-select skip + run (lms mocked, asserts the exact argv), saved split-host restore through
+  `main()` (backend-only + honest probe warning). The three existing flow scripts gained a trailing
+  `"n"` so they never answer the new question with Y (a real `lms` exists on this machine).
+  Wizard subset 13 passed; **full suite 95 passed**.
+- **Docs:** TROUBLESHOOTING check_tensor_dims bullet (fresh registry + unselected engine case,
+  22:13 EST confirmation) + split-host wizard callout (known-good); README wizard paragraph;
+  CHANGELOG [Unreleased] bullet. macOS path still not re-tested (wizard module is cross-platform;
+  `wizard.ps1` is Windows-only).
 
 ### 2026-12-15 21:55 EST (GMT-5) - Strata model-switch incident: root cause found (stale run-config pick) + fixed
 

@@ -183,7 +183,7 @@ def test_wizard_same_machine(tmp_path, capsys):
     cfg = inst / "m.json"
     cfg.write_text(json.dumps({"model_name": "local-model", "host": "127.0.0.1", "port": 59999,
                                "args": ["--native", str(gguf)], "api_key": "k"}))
-    inp = _ScriptedInput(["Y"])                              # "yes, Strata runs here"
+    inp = _ScriptedInput(["Y", "n"])                         # Strata runs here; skip runtime select
     assert wizard.main(wizard_args(home, tmp_path, instances=inst), input_fn=inp) == 0
     reg = json.loads((dest(home) / "bridge.json").read_text())
     assert [m["name"] for m in reg["models"]] == ["local-model"]
@@ -195,8 +195,9 @@ def test_wizard_same_machine(tmp_path, capsys):
 
 def test_wizard_split_host_backend_only(tmp_path, capsys):
     home = make_home(tmp_path)
-    inp = _ScriptedInput(["127.0.0.1", "1", "", "my-model", ""])
-    # host, port (nothing listens -> the wizard warns and carries on), key, name, no GGUF
+    inp = _ScriptedInput(["127.0.0.1", "1", "", "my-model", "", "n"])
+    # host, port (nothing listens -> the wizard warns and carries on), key, name, no GGUF,
+    # skip the runtime-select question
     assert wizard.main(wizard_args(home, tmp_path), input_fn=inp) == 0
     reg = json.loads((dest(home) / "bridge.json").read_text())
     assert reg["models"] == []                               # backend only
@@ -211,8 +212,8 @@ def test_wizard_split_host_with_gguf(tmp_path, capsys, mock_upstream):
     gguf.parent.mkdir()
     gguf.write_bytes(b"G" * 100)
     port = mock_upstream.rsplit(":", 1)[1]
-    inp = _ScriptedInput(["127.0.0.1", port, "k", "", str(gguf)])
-    # host, port, key, model name (empty -> the served default), GGUF path
+    inp = _ScriptedInput(["127.0.0.1", port, "k", "", str(gguf), "n"])
+    # host, port, key, model name (empty -> the served default), GGUF path, skip runtime select
     assert wizard.main(wizard_args(home, tmp_path), input_fn=inp) == 0
     standin = json.loads((tmp_path / "client-model.json").read_text())
     assert standin["model_name"] == "served-model" and standin["host"] == "127.0.0.1"
@@ -224,3 +225,44 @@ def test_wizard_split_host_with_gguf(tmp_path, capsys, mock_upstream):
     assert (home / "models" / "strata" / "served-model" / "served-model.gguf").is_file()
     out = capsys.readouterr().out
     assert "answers" in out and "Served models" in out      # the wizard confirmed the server live
+
+
+# --------------------------------------------------------------------------------------------- known-good + runtime select
+
+def test_known_good_save_list_roundtrip(tmp_path):
+    home = make_home(tmp_path)
+    assert wizard.list_known_goods(home) == []
+    p1 = wizard.save_known_good(home, {"kind": "split-host", "url": "http://a:1", "model": "one"})
+    p2 = wizard.save_known_good(home, {"kind": "same-machine", "models": ["two"]})
+    assert p1 and p2 and p1 != p2                     # two saves in the same second do not collide
+    goods = wizard.list_known_goods(home)
+    assert [prof["kind"] for _, prof in goods] == ["same-machine", "split-host"]   # newest first
+    assert goods[1][1]["saved_at"]                    # timestamp carries its UTC offset
+
+
+def test_offer_runtime_select_skip_and_run(tmp_path, capsys, monkeypatch):
+    home = make_home(tmp_path)
+    dest(home).mkdir(parents=True, exist_ok=True)
+    wizard.offer_runtime_select(home, _ScriptedInput(["n"]))
+    out = capsys.readouterr().out
+    assert "skipped" in out and "lms runtime select" in out      # the command is still shown
+
+    called = []
+    monkeypatch.setattr(installer, "lms", lambda exe, *a: called.append((exe, *a)))
+    wizard.offer_runtime_select(home, _ScriptedInput(["Y"]))
+    out = capsys.readouterr().out
+    assert called and called[0][1:] == ("runtime", "select", installer.as_alias(dest(home).name))
+    assert "selected" in out
+
+
+def test_saved_split_restore_installs(tmp_path, capsys):
+    home = make_home(tmp_path)
+    wizard.save_known_good(home, {"kind": "split-host", "url": "http://127.0.0.1:1",
+                                  "host": "127.0.0.1", "port": 1, "api_key": None,
+                                  "model": "saved-model", "gguf": None})
+    inp = _ScriptedInput(["1", "Y", "n"])   # pick the record, confirm, skip the runtime-select ask
+    assert wizard.main(wizard_args(home, tmp_path), input_fn=inp) == 0
+    reg = json.loads((dest(home) / "bridge.json").read_text())
+    assert reg["models"] == []              # backend only, from the saved profile
+    out = capsys.readouterr().out
+    assert "could not reach" in out         # the probe warned honestly before installing

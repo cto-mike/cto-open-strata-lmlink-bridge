@@ -16,6 +16,14 @@ Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 20
 
 ### Added
 
+- The wizard now finishes the last-mile step users kept forgetting: at the end of setup it offers to
+  run `lms runtime select <alias>` for you (without it LM Studio hands the strata GGUF to the native
+  llama.cpp engine → `check_tensor_dims ... not found`; confirmed on the dev machine 2026-12-15
+  22:13 EST). If `lms` is not available there it copies the command to the clipboard and opens a
+  PowerShell window holding it. It also saves a **known-good record** of every cleanly installed
+  configuration (split-host address + key included) and lists them on the next run for a one-pick
+  reload — probing the saved server first, and falling back to the Q&A when the saved GGUF is gone.
+  Covered by three new tests (thirteen for the wizard).
 - Picker links are named after the **model**, not the source file: the installer links each GGUF
   as `<model-name>/<model-name>.gguf` (split shards keep their `-0000N-of-0000M` numbering), so a
   source codename like `Trunk40` no longer surfaces in LM Studio's picker or reaches Bionic via
