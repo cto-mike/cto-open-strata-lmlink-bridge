@@ -818,6 +818,39 @@ updated (above).
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
 
+### 2026-12-15 20:15 EST (GMT-5) - split-host truth check: installer is same-machine only; checklist + docs corrected
+
+- mikeomni asked whether the README's claim "the Strata host does not need LM Studio or LM Link"
+  holds, given the installer "needs info from both Strata and LM Studio", and how a remote-Strata
+  client would ever find the server / get the key. Verified against code, both halves:
+  - The claim is true **at runtime**: the engine attaches `Authorization: Bearer <api_key>` to
+    every forwarded request (strata-bridge.cs:819) from the client's `bridge.json` entry, so a
+    pure-server Strata host works; LM Studio is only needed on the mesh side (the client).
+  - The instinct about the **installer** was right: `install()` → `run_configs()` exits with "no
+    Strata run configs found" on any machine without Strata (installer.py:354), the GGUF hardlinks
+    are local-disk-only, and a llama.cpp backend must already exist for the borrowed libraries
+    (installer.py:224). `config add-model` also requires an installed `bridge.json`
+    (configtool.py:252) — so the checklist's client step 1 ("run install.ps1") was a
+    chicken-and-egg dead end for split-host clients.
+- Documented the procedure that **does** work with current code (no code change needed): copy the
+  GGUF to the client (LM Studio only exposes indexed models; the bridge never reads the file),
+  write a minimal stand-in run config (`model_name` + `args[--native]` required; `host` must be
+  the server's real address because the installer rewrites `0.0.0.0` → `127.0.0.1`,
+  installer.py:350), then `install.ps1 --config client-model.json`. Key passing stays manual
+  (out-of-band share; `probe` verifies; `doctor` flags REJECTED; no self-heal across machines —
+  no local run config to re-read).
+- Fixes: `config.ps1 checklist` client block rewritten (same-machine vs remote-Strata paths,
+  stand-in schema, GGUF-copy requirement, llama.cpp prerequisite); TROUBLESHOOTING gains
+  "Split-host setup: Strata on another machine" (full procedure + JSON example + an honesty note
+  that it is not yet field-tested on split hardware); README "Two computers" gains the installer
+  caveat + pointer; CHANGELOG [Unreleased] Docs bullet added.
+- Optional follow-up (not built; needs go-ahead + a second machine): installer `--no-models` /
+  backend-only mode so a client can install the runtime first and add models later — belongs with
+  Phase 4b.
+
+**Next action:** Phase 4b field test when a second machine is available; otherwise OQ-5/7/8
+follow-ups and the GitHub mirror (waiting on repo creation).
+
 ### 2026-12-15 19:40 EST (GMT-5) - dev-machine verification: context slider is cosmetic; Bionic orphan after rename documented
 
 - User restarted LM Studio and confirmed the new picker/display name ("Qwen4 35B A3B Ud Via

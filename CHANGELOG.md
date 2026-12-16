@@ -51,6 +51,14 @@ Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 20
   is Strata's `--max-context`, 128K on the dev box, passed through as `n_ctx` in `/props`), and
   Bionic keeps an orphaned old model id after a link rename (`Indexed model not found` until the
   new entry is selected; a Bionic restart does not clear it).
+- Split-host clarification after a code walkthrough (2026-12-15): `install.ps1` is a **same-machine**
+  tool — it exits without local Strata run configs and needs a local GGUF + a llama.cpp backend —
+  so a client whose Strata is remote installs with `install.ps1 --config <minimal stand-in>` and
+  needs a local GGUF copy for LM Studio to index (the bridge is a pure proxy and never reads it).
+  `config.ps1 checklist` rewritten to say so (it previously implied `install.ps1` just works on a
+  client); new TROUBLESHOOTING section "Split-host setup: Strata on another machine" with the full
+  procedure and stand-in schema; README "Two computers" gains the installer caveat. No code change —
+  the engine's `url`/`api_key` forwarding to remote upstreams already works.
 
 ## [0.2.0] - 2026-12-15
 

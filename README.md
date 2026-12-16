@@ -177,6 +177,14 @@ what LM Studio / Bionic shows. Note `127.0.0.1` always means "the machine you ar
 host needs the server's real address (and its run config must listen on `0.0.0.0`, with a firewall
 rule for the port).
 
+> **Installer caveat:** `install.ps1`'s auto-sync assumes Strata is on the **same** machine — it
+> reads the run configs and links the GGUFs from local disk, so on a machine with no Strata it
+> exits with *"no Strata run configs found"*. A split-host client installs from a minimal
+> stand-in config (`install.ps1 --config client-model.json`) and needs a local copy of the GGUF
+> for LM Studio to index — the full procedure is in
+> [TROUBLESHOOTING.md](TROUBLESHOOTING.md) → *"Split-host setup: Strata on another machine"*.
+> The server machine itself stays a pure server at runtime: no LM Studio, no LM Link.
+
 ## Quick start (macOS)
 
 On a Mac, Strata models are registered into LM Studio with *StrataBridge* (symlinks — no copying,

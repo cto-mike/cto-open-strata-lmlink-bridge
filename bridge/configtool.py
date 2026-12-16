@@ -353,19 +353,27 @@ On the SERVER machine (Strata)
     if side in ("all", "client"):
         print(f"""
 On the CLIENT machine (LM Studio / Bionic)
-  1. Unzip this package, then:  {install_cmd}
-       Strata on the same machine: the installer reads the run configs and points bridge.json at them.
-  2. Strata on another machine: point the registry at the server (no start recipe = the bridge never
-     tries to start Strata here):
+  1. Unzip this package. LM Studio must be installed here (joined to the LM Link mesh), with at
+     least one llama.cpp runtime present - the installer borrows that runtime's libraries.
+  2. Strata on the SAME machine:  {install_cmd}
+       the installer reads the run configs, links the GGUFs, and points bridge.json at them.
+  3. Strata on ANOTHER machine: its run configs do not exist here, so the installer cannot read
+     them - write a minimal stand-in (fields: model_name, host = the server's real address,
+     port, api_key, and args containing --native plus a local GGUF path) and install with:
+       {install_cmd} --config client-model.json
+     The GGUF must exist on this machine too: LM Studio only exposes models it has indexed
+     (the bridge is a pure proxy and never reads the file's contents). Note: host 0.0.0.0 is
+     rewritten to 127.0.0.1 by the installer - a same-machine convenience, never for split hosts.
+     Entries can be retargeted later (no start recipe = the bridge never starts Strata here):
        python -m bridge.installer config add-model --name <model> --url http://<server>:<port> [--api-key KEY]
-  3. Check the registry and the server:
+  4. Check the registry and the server:
        python -m bridge.installer config validate
        python -m bridge.installer config probe <the url above>
-  4. lms runtime select {alias}   then restart LM Studio (backends are scanned at startup).
-  5. LM Studio: load the model from the "strata" folder - the bridge forwards to the server.
+  5. lms runtime select {alias}   then restart LM Studio (backends are scanned at startup).
+  6. LM Studio: load the model from the "strata" folder - the bridge forwards to the server.
      Bionic: connect through LM Link (in LM Studio, "Allow loading models on this machine" must be on
      when the model is loaded from the other side).
-  6. Confirm end to end: LM Studio/Bionic shows the model, and config probe shows the same model id.""")
+  7. Confirm end to end: LM Studio/Bionic shows the model, and config probe shows the same model id.""")
 
     print("""
 Rule of thumb: bridge.json lives on the CLIENT; Strata run configs live on the SERVER.

@@ -5,7 +5,7 @@
 > link type (symlinks instead of hardlinks) and paths (`~/.lmstudio/...` instead of
 > `%USERPROFILE%\.lmstudio\...`).
 >
-> Last updated: 2026-12-15 19:40 EST (GMT-5).
+> Last updated: 2026-12-15 20:15 EST (GMT-5).
 
 ## How it fits together (30 seconds)
 
@@ -173,6 +173,65 @@ Conversations that exceed Strata's window fail upstream, not at the bridge.
   re-run `install.ps1` after changing Strata's model.
 - Remember the display name is a passthrough (table above): a different Strata model on the same
   port shows under its own name.
+
+## Split-host setup: Strata on another machine
+
+The README's claim — *the Strata host does not need LM Studio or LM Link* — is true **at runtime**:
+the server machine needs only Strata listening on `0.0.0.0:<port>` (plus a firewall rule for that
+port), and the bridge inside LM Studio on the **client** machine proxies the chat requests over
+HTTP. LM Studio must run on *some* machine of the mesh (the client), because LM Link only exposes
+models LM Studio has indexed.
+
+But the **installer is a same-machine tool**, and that trips people up:
+
+- `install.ps1` reads Strata's run configs — which only exist where Strata Desktop ran — plus
+  LM Studio's settings, and it hardlinks the GGUFs from Strata's local model store. On a machine
+  with no Strata it exits: *"no Strata run configs found … run Strata's setup first, or pass
+  `--config`"* (`bridge/installer.py`).
+- It also needs LM Studio installed with at least one llama.cpp runtime present (the Strata backend
+  borrows that runtime's libraries); without one it exits: *"no llama.cpp backend found to fall
+  back to"*.
+- `config.ps1 add-model` needs an installed `bridge.json` ("run install first"), so it cannot be
+  the first step on a fresh client either.
+
+The working split-host procedure with the current code:
+
+1. **Copy the GGUF to the client machine.** LM Studio only exposes models it has *indexed*, and
+   entries come from files — the bridge never reads the file's contents (pure proxy), but without a
+   local file there is nothing to load and nothing for Bionic to see. (Full model: ~24 GB for the
+   dev machine's Qwen4.)
+2. **Write a minimal stand-in run config** — `install.ps1 --config` accepts any file with this
+   shape (`model_name` and `--native` are required):
+
+   ```json
+   {
+     "model_name": "qwen4-35b-a3b-ud",
+     "host": "192.168.1.50",
+     "port": 18500,
+     "api_key": "<the key the server admin shares>",
+     "args": ["--native", "D:\\models\\local-copy.gguf"]
+   }
+   ```
+
+   `host` must be the **server's real address**: the installer rewrites `0.0.0.0` to `127.0.0.1`
+   (a same-machine convenience), so copying a server run config verbatim would point the bridge at
+   the client itself.
+3. **Install:** `.\install.ps1 --config client-model.json` — backend, GGUF link and `bridge.json`
+   (with `url` = `http://<server>:<port>` and the `api_key`) are written from that file.
+4. **Verify:** `.\config.ps1 probe http://<server>:<port> --api-key <key>` — must report the served
+   model id and a key status of `ok`.
+5. `lms runtime select strata-windows-x86_64-<version>`, restart LM Studio, load the model.
+
+Afterwards the entry behaves like any other: `doctor.ps1` probes the key from the client (REJECTED
+= the server rotated it → push the new key with `config.ps1 add-model --api-key …`), and renaming
+for Bionic uses the same `link_name` mechanism (set it, re-run `install.ps1 --config …`, restart
+LM Studio — remember Bionic keeps orphaned old names, see above). Key lifecycle differs from
+same-machine: **no self-heal** — the client has no run config to re-read — so a rotated key must be
+pushed manually; see the next section.
+
+*(Not yet field-tested on real split hardware — the dev box runs Strata + LM Studio + Bionic on one
+host. The procedure above is verified against the code; Phase 4b will confirm it on a second
+machine.)*
 
 ## API keys across two hosts (split-host)
 
