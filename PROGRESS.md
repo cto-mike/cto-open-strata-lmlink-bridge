@@ -18,6 +18,14 @@
 
 ## Resume here
 
+- **Split-host placeholder GGUF (2026-12-16 01:40 EST):** the backend-only install (Enter at the
+  GGUF prompt) registers no model, so the remote model never appears in LM Studio's picker (user hit
+  this live ~01:24 EST). The wizard now offers to generate a 24-byte placeholder GGUF (valid header,
+  zero tensors) in the bridge's working directory, named after the served model, and do the full
+  install; declining keeps backend-only. The installer's leftover cleanup no longer deletes `.gguf`
+  files from the bridge dir. **101 tests green.** **Next:** re-run the wizard against
+  `http://192.168.11.152:47832` (accept the placeholder), restart LM Studio, load + chat — that also
+  settles whether LM Studio indexes a placeholder file. Journal below.
 - **Remote Strata key verified live; serves inkling-2-mini-sq-20 (2026-12-16 00:59 EST):** the
   user ran `config.ps1 probe ... --api-key <key>` against `192.168.11.152:47832` and got exit 0
   with `serves: inkling-2-mini-sq-20` (the `/health` 404 is tolerated as designed). Key + model
@@ -857,6 +865,37 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-16 01:40 EST (GMT-5) - Split-host: wizard generates a placeholder GGUF; picker entry without a 24 GB copy
+
+- User re-ran the wizard against the remote server and pressed Enter at the GGUF prompt (the
+  documented backend-only path); after an `lms` refresh the remote model still did not appear in
+  LM Studio's picker (screenshot ~01:24 EST). That is the flag working as designed — `--no-models`
+  registers no entries, and LM Studio lists only models it has indexed, and index entries come from
+  files — but it showed the flow forces a choice between a 24 GB copy and no picker entry at all.
+- Fix (user's suggestion: "a default suggested dummy based on the model name ... stored [in the]
+  bridge working directory"): the GGUF prompt's empty answer now offers to *generate* a placeholder
+  — 24 bytes, a structurally valid GGUF (magic + v3 + zero tensors + zero metadata KVs) — in the
+  bridge's working directory (`extensions/backends/strata-<arch>-<ver>/<model>.gguf`, named via the
+  existing `link_base` slug), then the full install proceeds (stand-in → store link → bridge.json
+  → picker entry). The bridge never reads the file's contents (`FindEntry` matches the path), so
+  this is safe by design; the real header keeps the stub harmless if anything sniffs it.
+  Declining (`n`) keeps the old backend-only behaviour.
+- Found while testing: the installer's "files left from another llama.cpp version" cleanup deleted
+  any non-OWN_FILES file in the bridge dir — including the fresh placeholder. The cleanup now
+  spares `.gguf` (a runtime never ships one; only wizard placeholders live there). Regression test
+  added (leftover `.dll` still removed, placeholder survives).
+- Also: known-good records that carry a model but no gguf are now labelled "[no local file:
+  restores the backend only, registers no model]" so a one-pick reload cannot silently repeat the
+  backend-only trap.
+- Tests: wizard placeholder flow (stub bytes, stand-in `--native`, bridge.json gguf, store link,
+  "wrote placeholder" message), backend-only flow updated (decline → no placeholder file), installer
+  cleanup keeps `.gguf`, describe_good labelling. **101 tests green.**
+- Not yet verified live: whether LM Studio indexes a 24-byte placeholder (the one unproven link —
+  PLAN.md's "confirm LM Studio loads a placeholder GGUF"). The next wizard run + load test settles
+  it; TROUBLESHOOTING will record the outcome.
+- **Next:** re-run the wizard (accept the placeholder), restart LM Studio, load + chat through the
+  bridge — Phase 4b's remaining gap.
 
 ### 2026-12-16 00:59 EST (GMT-5) - Remote Strata api key verified live; server serves inkling-2-mini-sq-20
 

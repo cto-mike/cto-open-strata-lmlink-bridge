@@ -263,18 +263,22 @@ The working split-host procedure with the current code:
 
 > **Prefer a guided flow?** `.\wizard.ps1` (Windows; macOS/Linux: `python3 wizard.py`) covers
 > steps 1–3 as questions: it detects whether this is a split-host machine, asks for the server's
-> address/port/api key, probes it and offers the model names it serves, asks where the GGUF is
-> (empty = backend-only install), writes the stand-in config below, installs, and prints the
+> address/port/api key, probes it and offers the model names it serves, asks where the GGUF is —
+> empty offers a generated 24-byte placeholder (the file's contents are never read; declining
+> installs backend-only), writes the stand-in config below, installs, and prints the
 > verification steps. Same code paths as the commands — it only picks the answers. It also offers
 > to run `lms runtime select` for you, and saves a **known-good record** of every configuration
 > that installs cleanly (split-host address + key included); on a later run it lists the records
 > and can reload one from a number — handy when moving between hosts or re-installing after a
 > Strata reinstall.
 
-1. **Copy the GGUF to the client machine.** LM Studio only exposes models it has *indexed*, and
-   entries come from files — the bridge never reads the file's contents (pure proxy), but without a
-   local file there is nothing to load and nothing for Bionic to see. (Full model: ~24 GB for the
-   dev machine's Qwen4.)
+1. **A local GGUF file — or a placeholder.** LM Studio only exposes models it has *indexed*, and
+   index entries come from files; but the bridge never reads the file's contents (pure proxy — it
+   forwards inference upstream and matches the file's *path*), so the local file need not be a real
+   copy of the model. The wizard generates a 24-byte placeholder (valid GGUF header, no tensors) in
+   the bridge's working directory when you leave the GGUF prompt empty — by hand, any file at the
+   stand-in's `--native` path works. Copying the real GGUF (~24 GB for the dev machine's Qwen4) is
+   only needed if you want that local file to be the model itself.
 2. **Write a minimal stand-in run config** — `install.ps1 --config` accepts any file with this
    shape (`model_name` and `--native` are required):
 

@@ -315,8 +315,11 @@ def list_known_goods(home: Path) -> list[tuple[Path, dict]]:
 
 def describe_good(prof: dict) -> str:
     if prof.get("kind") == "split-host":
+        model = prof.get("model") or "(backend only)"
+        if prof.get("model") and not prof.get("gguf"):
+            model += "  [no local file: restores the backend only, registers no model]"
         return (f"{prof.get('saved_at', '?')}  split-host  {prof.get('url', '?')}"
-                f"  model: {prof.get('model') or '(backend only)'}")
+                f"  model: {model}")
     return (f"{prof.get('saved_at', '?')}  same-machine  models: "
             f"{', '.join(prof.get('models', [])) or '(none)'}")
 
@@ -352,6 +355,56 @@ def _ask_key(prompt: str, input_fn=input) -> str:
     else:
         print("  no key entered - proceeding without one")
     return key
+
+
+# --------------------------------------------------------------------------------------------- placeholder GGUF
+
+# The smallest *structurally valid* GGUF: magic + version 3 + zero tensors + zero metadata KVs.
+# The bridge never reads a model file's contents - it proxies inference upstream and matches the
+# loaded file's PATH against bridge.json - so the local file exists only for LM Studio to index.
+# A real header keeps the stub harmless if anything ever sniffs it.
+GGUF_STUB = b"GGUF" + (3).to_bytes(4, "little") + (0).to_bytes(8, "little") + (0).to_bytes(8, "little")
+
+
+def placeholder_path(home: Path, name: str) -> Path:
+    """Where a generated placeholder lives: the bridge's working directory (where bridge.json and
+    the engine live), named after the model. The picker name comes from the linked copy in LM
+    Studio's model store (link_base), never from this file."""
+    return installer.dest_dir(home) / (installer.link_base({"name": name}) + ".gguf")
+
+
+def make_placeholder(home: Path, name: str) -> Path | None:
+    """Create the placeholder GGUF; an existing file at the path is reused (idempotent)."""
+    p = placeholder_path(home, name)
+    if p.is_file():
+        print(f"  reusing the existing placeholder: {p}")
+        return p
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(GGUF_STUB)
+    except OSError as e:
+        print(f"    could not write {p} ({e})")
+        return None
+    print(f"  wrote placeholder: {p} ({len(GGUF_STUB)} bytes)")
+    return p
+
+
+def offer_placeholder(home: Path, name: str, input_fn=input) -> Path | None:
+    """The no-GGUF branch: LM Studio lists only the models it has indexed, and index entries come
+    from files - but the bridge never reads the file's contents, so a generated placeholder is
+    enough to get the picker entry. Returns the placeholder path, or None when the user wants
+    backend-only instead."""
+    if not name:
+        return None
+    print("""
+  No model file given. The bridge never reads the local file's contents - inference is proxied
+  to the server and the file's PATH is only the match key - but LM Studio lists just the models
+  it has indexed, and index entries come from files. So *some* file has to exist here, and a
+  tiny placeholder works:""")
+    print(f"    {placeholder_path(home, name)}")
+    if _ask("Create it and register the model?", default="Y", input_fn=input_fn).lower() in ("y", "yes", ""):
+        return make_placeholder(home, name)
+    return None
 
 
 # --------------------------------------------------------------------------------------------- the flow
@@ -431,18 +484,22 @@ the server's address, its port, its api key, and where the model file (GGUF) is 
     name = _ask("Model name to register (what LM Studio and Bionic will show)",
                 default=default_name, required=default_name is None, input_fn=input_fn)
 
-    gguf_arg = _ask("Path to the model file (GGUF) on THIS machine", input_fn=input_fn)
+    gguf_arg = _ask("Path to the model file (GGUF) on THIS machine (Enter for a placeholder)",
+                    input_fn=input_fn)
     gguf = Path(gguf_arg).expanduser() if gguf_arg else None
     while gguf is not None and not gguf.is_file():
         print(f"    {gguf} not found.")
-        gguf_arg = _ask("Path to the model file (GGUF) on THIS machine (Enter for backend-only)",
+        gguf_arg = _ask("Path to the model file (GGUF) on THIS machine (Enter for a placeholder)",
                         input_fn=input_fn)
         gguf = Path(gguf_arg).expanduser() if gguf_arg else None
 
     if gguf is None:
+        gguf = offer_placeholder(home, name, input_fn)
+    if gguf is None:
         print("""
-  No model file: installing the BACKEND ONLY (--no-models). To add the model later, either
-  re-run this wizard once the GGUF is on this machine, or copy it into LM Studio's models
+  No model file: installing the BACKEND ONLY (--no-models) - the runtime installs, but no model
+  is registered: LM Studio will not list it and Bionic will not see it. To add the model later,
+  either re-run this wizard once the GGUF is on this machine, or copy it into LM Studio's models
   folder under models\\strata\\<name>\\ and register it with:
     .\\config.ps1 add-model --name <model> --url %s%s""" % (url, f" --api-key <key>" if key else ""))
     rc = install_split_values(home, host, port, key or None, name, gguf, standin, passthrough, fwd)

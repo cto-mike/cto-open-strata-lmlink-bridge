@@ -197,8 +197,9 @@ rule for the port).
 > **Installer caveat:** `install.ps1`'s auto-sync assumes Strata is on the **same** machine — it
 > reads the run configs and links the GGUFs from local disk, so on a machine with no Strata it
 > exits with *"no Strata run configs found"*. A split-host client installs from a minimal
-> stand-in config (`install.ps1 --config client-model.json`) and needs a local copy of the GGUF
-> for LM Studio to index — the full procedure is in
+> stand-in config (`install.ps1 --config client-model.json`) and needs a local file for LM Studio
+> to index — a real GGUF copy, or the placeholder the wizard generates (its contents are never
+> read) — the full procedure is in
 > [TROUBLESHOOTING.md](TROUBLESHOOTING.md) → *"Split-host setup: Strata on another machine"*.
 > `wizard.ps1` walks this case interactively (address, port, api key, probe, stand-in, install).
 > The server machine itself stays a pure server at runtime: no LM Studio, no LM Link.

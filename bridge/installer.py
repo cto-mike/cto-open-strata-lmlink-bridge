@@ -505,7 +505,10 @@ def install(a) -> None:
         share_lib(dest / n, fb / n)
     share_lib(dest / FALLBACK_EXE, fb / SERVER_EXE)         # runs the other models, with those libraries
     for p in dest.iterdir():                                # files left from another llama.cpp version
-        if not p.is_dir() and p.name not in libs and p.name not in OWN_FILES and p.name != FALLBACK_EXE:
+        # .gguf files are spared: they never come from a runtime, and the wizard puts its
+        # placeholder model here (wizard.placeholder_path) - the store links are made from it.
+        if not p.is_dir() and p.name not in libs and p.name not in OWN_FILES and p.name != FALLBACK_EXE \
+                and not p.name.endswith(".gguf"):
             p.unlink()
             say("removed", p)
 

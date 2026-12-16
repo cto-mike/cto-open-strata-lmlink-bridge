@@ -1,7 +1,7 @@
-"""Wizard tests: detection, stand-in shape, probe leniency, and the three flows (same machine,
-split host with GGUF, split host backend-only) against a fake LM Studio home - no real LM Studio
-or Strata needed. Detection is isolated with --instances/--strata-dir so the tests never see the
-real user's Strata folder."""
+"""Wizard tests: detection, stand-in shape, probe leniency, and the flows (same machine, split host
+with GGUF, split host with a generated placeholder, split host backend-only) against a fake LM
+Studio home - no real LM Studio or Strata needed. Detection is isolated with --instances/
+--strata-dir so the tests never see the real user's Strata folder."""
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -249,15 +249,36 @@ def test_wizard_same_machine(tmp_path, capsys):
 
 def test_wizard_split_host_backend_only(tmp_path, capsys):
     home = make_home(tmp_path)
-    inp = _ScriptedInput(["127.0.0.1", "1", "", "my-model", "", "n"])
+    inp = _ScriptedInput(["127.0.0.1", "1", "", "my-model", "", "n", "n"])
     # host, port (nothing listens -> the wizard warns and carries on), key, name, no GGUF,
-    # skip the runtime-select question
+    # decline the placeholder, skip the runtime-select question
     assert wizard.main(wizard_args(home, tmp_path), input_fn=inp) == 0
     reg = json.loads((dest(home) / "bridge.json").read_text())
     assert reg["models"] == []                               # backend only
     assert not (tmp_path / "client-model.json").exists()     # no stand-in written
+    assert not wizard.placeholder_path(home, "my-model").exists()   # and no placeholder created
     out = capsys.readouterr().out
     assert "BACKEND ONLY" in out and "could not reach" in out
+
+
+def test_wizard_split_host_placeholder(tmp_path, capsys, mock_upstream):
+    home = make_home(tmp_path)
+    port = mock_upstream.rsplit(":", 1)[1]
+    inp = _ScriptedInput(["127.0.0.1", port, "k", "", "", "", "n"])
+    # host, port, key, name (empty -> the served default), no GGUF, accept the placeholder
+    # (empty -> default Y), skip the runtime-select question
+    assert wizard.main(wizard_args(home, tmp_path), input_fn=inp) == 0
+    ph = wizard.placeholder_path(home, "served-model")
+    assert ph == dest(home) / "served-model.gguf"            # bridge working dir, named after the model
+    assert ph.read_bytes() == wizard.GGUF_STUB               # a structurally valid GGUF stub
+    standin = json.loads((tmp_path / "client-model.json").read_text())
+    assert standin["args"] == ["--native", str(ph)]
+    reg = json.loads((dest(home) / "bridge.json").read_text())
+    m = reg["models"][0]
+    assert m["name"] == "served-model" and m["gguf"] == str(ph)
+    assert (home / "models" / "strata" / "served-model" / "served-model.gguf").is_file()
+    out = capsys.readouterr().out
+    assert "wrote placeholder" in out
 
 
 def test_wizard_split_host_with_gguf(tmp_path, capsys, mock_upstream):
@@ -292,6 +313,10 @@ def test_known_good_save_list_roundtrip(tmp_path):
     goods = wizard.list_known_goods(home)
     assert [prof["kind"] for _, prof in goods] == ["same-machine", "split-host"]   # newest first
     assert goods[1][1]["saved_at"]                    # timestamp carries its UTC offset
+    # a split-host record with a model but no gguf registers nothing on restore - say so plainly
+    assert "registers no model" in wizard.describe_good(goods[1][1])
+    assert "registers no model" not in wizard.describe_good(
+        {"kind": "split-host", "model": "m", "gguf": "g"})
 
 
 def test_offer_runtime_select_skip_and_run(tmp_path, capsys, monkeypatch):

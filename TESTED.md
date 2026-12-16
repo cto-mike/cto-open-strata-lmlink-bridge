@@ -23,6 +23,9 @@
   Strata server now exists (`192.168.11.152:47832`) and connectivity + api key are confirmed
   (see PARTIAL row above), but the full install/load/chat path over the split-host topology is
   still pending a complete run. Only the split-host *config* path (stand-in + probe) is exercised.
+  The wizard can now generate a placeholder GGUF so a model appears in the picker without a local
+  copy (2026-12-16 01:40 EST); the next live run also settles whether LM Studio indexes a
+  placeholder file.
 - **macOS wizard path** (`python3 wizard.py`): the wizard module is plain Python and should run,
   but the Mac side has not been re-tested.
 - **Models beyond the rows above:** the tested scenarios are Qwen4-35B-A3B variants (and the

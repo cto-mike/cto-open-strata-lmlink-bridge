@@ -94,6 +94,21 @@ def test_install_artifacts(tmp_path):
     assert (d / lib).is_file()
 
 
+def test_install_keeps_gguf_placeholders(tmp_path):
+    """The dest cleanup removes leftover runtime files, but .gguf files are the wizard's
+    placeholder models (wizard.placeholder_path) - the source of the store links - and survive."""
+    home, _ = make_home(tmp_path)
+    cfg, _ = make_instance(tmp_path)
+    run_install(home, [cfg], tmp_path)
+    placeholder = dest(home) / "placeholder-model.gguf"
+    placeholder.write_bytes(b"GGUF" + b"\x00" * 20)
+    stale = dest(home) / "leftover.dll"                     # a genuine leftover still goes
+    stale.write_bytes(b"x")
+    run_install(home, [cfg], tmp_path)
+    assert placeholder.is_file()
+    assert not stale.exists()
+
+
 def test_model_linked_same_content(tmp_path):
     home, _ = make_home(tmp_path)
     cfg, gguf = make_instance(tmp_path)

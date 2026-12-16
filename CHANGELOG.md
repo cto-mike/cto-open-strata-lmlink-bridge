@@ -24,6 +24,13 @@ Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 20
   configuration (split-host address + key included) and lists them on the next run for a one-pick
   reload — probing the saved server first, and falling back to the Q&A when the saved GGUF is gone.
   Covered by three new tests (thirteen for the wizard).
+- Split-host without the 24 GB copy: leaving the wizard's GGUF prompt empty now offers to generate
+  a 24-byte *placeholder* GGUF (valid header, zero tensors) in the bridge's working directory,
+  named after the served model, and complete the install — LM Studio only needs *some* file to
+  index, and the bridge never reads its contents (it forwards inference and matches the file's
+  path). Declining keeps the backend-only install. The installer's leftover-file cleanup now spares
+  `.gguf` files so placeholders survive re-installs, and known-good records that register no model
+  say so. Two new tests (suite: 101).
 - Picker links are named after the **model**, not the source file: the installer links each GGUF
   as `<model-name>/<model-name>.gguf` (split shards keep their `-0000N-of-0000M` numbering), so a
   source codename like `Trunk40` no longer surfaces in LM Studio's picker or reaches Bionic via
