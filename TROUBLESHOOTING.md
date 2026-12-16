@@ -126,7 +126,18 @@ incoming-auth territory; use `config.ps1` (see "Two computers" in the README).
 
 ## Symptom: load fails or hangs — "upstream not reachable"
 
-- Strata is not running, or listens on a different port than `bridge.json`'s `url`. Compare the run
+- The bridge is a **pure forwarder**: it never starts Strata itself. Something must already be
+  listening at the entry's `url` — for Strata, that is Strata Desktop's **server mode**. If server
+  mode is off (or the server died), loads and chats fail with connection errors. Fix: open Strata
+  Desktop, turn server mode on, then `config.ps1 probe <url>` to confirm.
+- `install.ps1` installs with `managed: false` by default, so the expectation above always holds.
+  The managed mode (`install --manage`, same-machine only) is the exception: the engine then starts
+  and swaps the Strata server process itself when LM Studio loads a model — and never stops a
+  server it did not start (FR-10). Split-host entries (`--config` / `add-model`) never carry a
+  start recipe: a remote server must be running and reachable; nothing on the client can start it.
+- Any OpenAI-compatible server works behind the `url` (llama.cpp server, vLLM, Ollama…): the bridge
+  only requires something to listen; it does not care what answers.
+- Strata is running but listens on a different port than `bridge.json`'s `url`. Compare the run
   config's `port` with `url`; fix `url` or re-run the installer.
 - Cold loads are slow by design: the engine waits for Strata (`wait_for_strata_s`, default 600 s;
   a big UD model can take several minutes to become ready — `engine_ready_s` measured up to ~960 s

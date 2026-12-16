@@ -65,6 +65,11 @@ Work after v0.2.0: model-facing naming + seamless API-key handling (mikeomni, 20
   client); new TROUBLESHOOTING section "Split-host setup: Strata on another machine" with the full
   procedure and stand-in schema; README "Two computers" gains the installer caveat. No code change —
   the engine's `url`/`api_key` forwarding to remote upstreams already works.
+- TROUBLESHOOTING "upstream not reachable" entry now states the dependency explicitly (2026-12-15):
+  the bridge is a pure forwarder and `install.ps1` installs with `managed: false`, so Strata
+  Desktop's **server mode** must already be on (any OpenAI-compatible server works the same way);
+  the opt-in managed mode (`install --manage`) is the only case where the engine starts the server
+  itself, and split-host entries never carry a start recipe. No code change.
 
 ## [0.2.0] - 2026-12-15
 

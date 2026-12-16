@@ -818,6 +818,28 @@ updated (above).
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
 
+### 2026-12-15 20:45 EST (GMT-5) - server-mode dependency Q&A; TROUBLESHOOTING made explicit
+
+- mikeomni asked whether the connection to Strata (or any OpenAI server) depends on Strata Desktop
+  having server mode on, and suggested a wizard install for users not comfortable with the CLI.
+  Verified against code:
+  - **Yes, by default.** The bridge is a pure forwarder; nothing listens at the entry's `url` →
+    connection errors. `install.ps1` never passes `--manage` (grep over *.ps1: no match), so every
+    install is `managed: false` and Strata Desktop's server mode must already be running. Any
+    OpenAI-compatible server behind the url behaves identically.
+  - **Exception: managed mode** (`install --manage`, same-machine only). The engine's
+    `EnsureUpstream()`/`Start()` (strata-bridge.cs:1104-1154) then starts/swaps the Strata server
+    process when LM Studio loads a model, recording the pid in `run/managed.json`; FR-10
+    `CheckProtected` never stops a server it did not start. Split-host entries (`--config` /
+    `add-model`) carry no `start` recipe, so `EnsureUpstream` returns immediately (line 1130) —
+    a remote server must be up; nothing local can start it.
+  - Gap found: TROUBLESHOOTING had no "server mode off" wording (grep: zero hits for server
+    mode/refused). Extended the "upstream not reachable" symptom entry with the dependency, the
+    managed-mode exception, and the any-OpenAI-server note; CHANGELOG [Unreleased] Docs bullet.
+- Wizard idea parked pending mikeomni's choice (see ask): leading option is an interactive
+  `wizard` mode in the existing Python CLI (cross-platform, reuses the verified install paths)
+  with a thin launcher; a binary/GUI wizard was judged heavier and macOS-unhelpful for now.
+
 ### 2026-12-15 20:40 EST (GMT-5) - `install --no-models`: backend-only install for split-host clients
 
 - Follow-up to the 20:15 entry: implemented the "runtime first, model later" option for split-host
