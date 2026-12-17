@@ -17,7 +17,8 @@ GUFO, Halogen, remote LM Link peers — declared as a profile in `bridge.json`).
 models fall through to the real llama-server, so ordinary models keep working.
 
 Full design: [`SPEC.md`](SPEC.md) · build plan: [`PLAN.md`](PLAN.md) · build journal:
-[`PROGRESS.md`](PROGRESS.md) · release history: [`CHANGELOG.md`](CHANGELOG.md) · macOS platform:
+[`PROGRESS.md`](PROGRESS.md) · release history: [`CHANGELOG.md`](CHANGELOG.md) · worked example:
+[`docs/END-TO-END-EXAMPLE.md`](docs/END-TO-END-EXAMPLE.md) · macOS platform:
 [`mac-platform/README.md`](mac-platform/README.md).
 
 *Designed for CTO, 2026. In memory of J.J., N.O. and other absent friends.*
@@ -65,6 +66,9 @@ the configuration, so a later run can reload it from a list instead of re-typing
 
 Then in LM Studio: load any of your Strata models from the `strata` folder — LM Studio starts the
 bridge, which talks to your running Strata server. Any other GGUF model keeps using llama.cpp.
+
+Want the whole flow walked end to end? [`docs/END-TO-END-EXAMPLE.md`](docs/END-TO-END-EXAMPLE.md)
+takes one model from install to first Bionic chat (same-machine and split-host), with diagrams.
 
 Check / troubleshoot:
 
