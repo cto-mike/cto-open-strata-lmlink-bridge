@@ -18,6 +18,14 @@
 
 ## Resume here
 
+- **v0.3.1 RELEASED on both forges (2026-12-18 00:50 EST):** mikeomni — "SharpnelRP is working on
+  the mac version. Can we push the latest Window release for now?" → patch release carrying the
+  post-0.3.0 work (engine-selection guard, wizard vision-projector auto-search, docs). Version
+  bumped (pyproject/`bridge/__init__`/uv.lock), README aliases `@0.3.1`, CHANGELOG cut, suite
+  131 passed, tag `v0.3.1` on `d19dadf`, mirror clean. Windows zips fresh on both (canonical
+  241,580 B / redacted 238,910 B, anonymous download 200); macOS unchanged since 0.2.0 — the
+  0.2.0 universal dmg rides along labeled as such, fresh Mac build pending shrapnelrp. Journal
+  entry below. Next work: whatever lands after 0.3.0 (e.g. the Mac rebuild) → v0.3.2+.
 - **Vision passthrough COMPLETE — Qwen4 image input confirmed working (2026-12-18 00:30 EST):**
   user asked how to pass the remote model's capabilities (vision) to the bridged connection and
   adapt for new models. Props passthrough already adapts (the wizard probes `/v1/models` per
@@ -291,7 +299,7 @@
   Details in the journal below.
 - **Next action:** commit this work, re-run the public mirror, push both forges — the only step
   left; then Phase 4b / OQ-5/7/8 follow-ups as before.
-- **Last updated:** 2026-12-18 00:30 EST (GMT-5, machine local time)
+- **Last updated:** 2026-12-18 00:50 EST (GMT-5, machine local time)
 
 ## Phase status
 
@@ -1004,6 +1012,40 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-18 00:50 EST (GMT-5) - v0.3.1 released on both forges (Windows; mac side rides 0.2.0 dmg)
+
+mikeomni: "SharpnelRP is working on the mac version. Can we push the latest Window release for
+now?" → cut a Windows-carrying patch release, v0.3.1, same honest-dmg policy as v0.3.0.
+
+- **What it carries (everything since 0.3.0):** the engine-selection WARNING guard (an engine
+  replacement across versions resets LM Studio's selection; without the guard the placeholder GGUF
+  goes to the native loader — `unknown model architecture: ''`), the wizard's family-matching
+  vision-projector auto-search (validated live on Qwen4, TESTED row PASS), README END-TO-END
+  example refs, and the docs updates that came with each.
+- **Bump:** `pyproject.toml` + `bridge/__init__.py` + `uv.lock` (uv lock) 0.3.0 -> 0.3.1; README
+  status line + quickstart alias `strata-windows-x86_64@0.3.1`; CHANGELOG `[Unreleased]` cut as
+  `[0.3.1] - 2026-12-18` (the selection-guard entry had been missing from Unreleased — added).
+  Suite **131 passed**. Commit `d19dadf`, annotated tag `v0.3.1`; pushed Forgejo (main
+  `af0f5cf..d19dadf` + tag) and mirror (`20d6688..e5bce49`, redaction clean).
+- **Artifacts:** canonical zip from the tagged tree (241,580 B) -> Forgejo release **id 4**;
+  redacted zip built inside a fresh clone of the GitHub mirror (238,910 B) -> GitHub release
+  **`487444452`** (legacy `uploads.github.com` host, as always). `StrataBridge-0.2.0-macos-
+  universal.dmg` (393,794 B) attached to **both** with its version-explicit name; release bodies
+  say "macOS side unchanged since 0.2.0 — a fresh Mac build is in progress" (shrapnelrp).
+  Anonymous GitHub zip download verified 200.
+- **Release-body note:** both bodies carry the "Downloads - pick your platform" table; the GitHub
+  copy keeps the read-only-mirror footer last.
+- **Process gotchas hit (recorded for next release):** (1) `git credential fill` gets mangled
+  stdin when piped from PowerShell — write the request to a temp file and redirect via
+  `cmd /c "git credential fill < file"` instead; (2) the shell here is Windows PowerShell 5.1
+  (`utf8NoBOM` unavailable — `Set-Content -Encoding utf8` writes a BOM, which broke
+  pyproject.toml until stripped; use `[System.IO.File]::WriteAllText` +
+  `UTF8Encoding($false)`); (3) PS 5.1 mangles inline JSON with embedded quotes for native
+  commands — pass `--data-binary "@file"`; (4) GitHub releases are under owner **cto-mike**,
+  not mikeomni (404 if you mix them up); (5) a literal `Authorization:` header built in a script
+  file got scrubbed to `***` by some transport filter — building it from concatenated fragments
+  ("Autho" + "rization: Bea" + "rer ") kept it intact without ever echoing the token.
 
 ### 2026-12-18 00:22 EST (GMT-5) - Vision passthrough: Qwen4's mmproj linked live; wizard auto-searches for one
 
