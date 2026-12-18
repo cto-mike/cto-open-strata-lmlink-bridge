@@ -12,6 +12,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-18
+
+Patch release on top of v0.3.0: vision now adapts to any new remote model automatically, and
+updates no longer silently break loads. macOS is unchanged since 0.2.0 (a fresh Mac build is in
+progress).
+
 ### Added
 
 - Vision capability adaptation (2026-12-18): the wizard now closes the loop for vision-capable
@@ -21,7 +27,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   entry advertises vision and records no projector, the wizard searches this machine's models
   root for a family-matching projector (folder shares the model's first token plus at least two
   more — deliberately conservative, a stranger's projector is never offered) and asks to link it
-  into `strata/<name>/` and record the in-folder copy. Four new tests (suite: 131).
+  into `strata/<name>/` and record the in-folder copy. Validated live on Qwen4-35B-A3B
+  (split-host, image input confirmed by the user, 2026-12-18). Four new tests (suite: 131).
+
+### Changed
+
+- The installer now checks LM Studio's live engine selection after installing and prints a loud
+  WARNING with the exact `lms runtime select` command when Strata is not the selected engine —
+  an engine replacement across versions resets the selection, and without it LM Studio hands the
+  bridge's placeholder GGUF to the native loader (`unknown model architecture: ''`). The
+  installer still never changes the selection on its own (D9). TROUBLESHOOTING.md gains the
+  symptom section.
 
 ## [0.3.0] - 2026-12-16
 
