@@ -340,6 +340,52 @@ def find_projector(root: Path, model_id: str) -> Path | None:
     return best if best_score >= 3 else None
 
 
+def record_projector(home: Path, name: str, src: Path) -> bool:
+    """Link a projector file into the model's picker folder and record it in bridge.json - the
+    self-contained setup the installer expects: a re-install keeps working even if the original
+    folder moves. Returns True when the entry was found and updated."""
+    for d in installer.our_backends(home):
+        cfg_path = d / "bridge.json"
+        c = installer.read_json(cfg_path)
+        entry = next((m for m in c.get("models", [])
+                      if isinstance(m, dict) and m.get("name") == name), None)
+        if entry is None:
+            continue
+        folder = installer.models_root(home) / "strata" / name
+        folder.mkdir(parents=True, exist_ok=True)
+        tgt = folder / (src.name if src.name.startswith("mmproj") else "mmproj-" + src.name)
+        installer.share_model(tgt, src)
+        entry["mmproj"] = str(tgt)
+        cfg_path.write_text(json.dumps(c, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        return True
+    return False
+
+
+def ask_projector_override(home: Path, name: str, input_fn=input) -> bool:
+    """The wizard's explicit answer to 'which projector file?': a full path, or a bare file name
+    to search for under LM Studio's models folder. Enter skips - the conservative auto-lookup in
+    offer_projector_link still gets its chance. Returns True when one was recorded."""
+    spec = _ask("Vision projector file - full path, or a file name to search for "
+                "(Enter = auto-lookup / skip)", input_fn=input_fn)
+    if not spec.strip():
+        return False
+    p = Path(spec.strip()).expanduser()
+    if not p.is_file():
+        hits = [q for q in installer.models_root(home).rglob(p.name) if q.is_file()]
+        if len(hits) == 1:
+            p = hits[0]
+        else:
+            print(f"    {p.name}: {len(hits)} matches on this machine" if hits
+                  else f"    {p} not found")
+            print("    skipping the override - the auto-lookup below still gets a chance.")
+            return False
+    if record_projector(home, name, p):
+        print(f"  recorded: {p} - reload the model in LM Studio; Bionic should now offer images.")
+        return True
+    print("    no registry entry for this model - nothing recorded.")
+    return False
+
+
 def offer_projector_link(home: Path, name: str, input_fn=input) -> None:
     """The remote model advertises vision but the entry records no projector: Bionic keys its
     image button off an mmproj-*.gguf file next to the picker GGUF, not off the props. Find a
@@ -376,11 +422,8 @@ def offer_projector_link(home: Path, name: str, input_fn=input) -> None:
             input_fn=input_fn).lower() not in ("y", "yes", ""):
         print("  skipped - TROUBLESHOOTING.md 'vision (image input) not offered' shows how later.")
         return
-    tgt = folder / (src.name if src.name.startswith("mmproj") else "mmproj-" + src.name)
-    installer.share_model(tgt, src)
-    entry["mmproj"] = str(tgt)
-    cfg_path.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print("  recorded. Reload the model in LM Studio - Bionic should now offer images.")
+    if record_projector(home, name, src):
+        print("  recorded. Reload the model in LM Studio - Bionic should now offer images.")
 
 
 # --------------------------------------------------------------------------------------------- known-good configs
@@ -674,6 +717,10 @@ the server's address, its port, its api key, and where the model file (GGUF) is 
         if p:
             print(f"\n  saved a known-good record: {p.name} - the wizard offers it for a "
                   f"one-keystroke reload next time.")
+        # vision advertised? an explicit override first (path or file name); the conservative
+        # auto-lookup still runs as a fallback - it returns early once a projector is recorded.
+        if mods_now and mods_now.get("vision"):
+            ask_projector_override(home, name, input_fn)
         offer_projector_link(home, name, input_fn)     # vision advertised but no projector recorded?
     return rc, url
 

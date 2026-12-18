@@ -16,6 +16,8 @@ Subcommands:
   checklist [--side]   the setup guide, split by machine (what the Strata box does vs the LM Studio box)
   probe URL            ask an upstream which model it serves (/health + /v1/models) — run this on either
                        machine to confirm what a client's bridge.json entry actually points at
+  sync [options]       register everything the upstream is CURRENTLY serving - entries, placeholder +
+                       picker links, vision projectors - so a server-side change needs no wizard
 """
 from __future__ import annotations
 
@@ -274,6 +276,8 @@ def cmd_add_model(a) -> None:
     if a.gguf:
         entry["gguf"] = a.gguf
         entry.pop("match_all", None)
+    if getattr(a, "mmproj", None):
+        entry["mmproj"] = a.mmproj
     if a.kind:
         entry["kind"] = a.kind
     if a.match_all:
@@ -379,6 +383,9 @@ On the CLIENT machine (LM Studio / Bionic)
        python -m bridge.installer config add-model --name <model> --url http://<server>:<port> [--api-key KEY]
      {wiz_cmd} does this case interactively: asks for the server's address/port/api key, probes
      it, offers the model names it serves, writes the stand-in, installs, and verifies.
+      Models changed on the server since the install? No wizard needed - one command registers
+      everything the server serves right now (entries + picker links + vision projectors):
+        python -m bridge.installer config sync [--prune]
   4. Check the registry and the server:
        python -m bridge.installer config validate
        python -m bridge.installer config probe <the url above>
@@ -454,6 +461,177 @@ def cmd_probe(a) -> None:
         sys.exit(1)
 
 
+# --------------------------------------------------------------------------------------------- sync
+
+def cmd_sync(a) -> None:
+    """Register everything the upstream is CURRENTLY serving - no wizard, no hand-editing.
+
+    Probes /v1/models and, per model id: creates or updates its bridge.json entry (url, api key,
+    props.context_length, props.modalities), makes sure a placeholder GGUF + picker link exist so
+    LM Studio can index it, and - when the server reports vision and the entry has no projector
+    yet - links a family-matched mmproj-*.gguf from this machine. Entries whose gguf is a real
+    file are never touched. --prune also removes placeholder-only entries the server no longer
+    serves; --dry-run shows the plan without writing anything."""
+    from . import installer, wizard
+    path = Path(a.bridge) if getattr(a, "bridge", None) else default_bridge()
+    if path is None or not path.is_file():
+        sys.exit("no installed bridge.json found: run install first, or pass --bridge <path>")
+    c, err = _load(path)
+    if err:
+        sys.exit(f"{path}: {err}")
+    models = c.setdefault("models", [])
+
+    # where to sync from: flags win, else the first entry that has a url
+    seed = next((m for m in models if isinstance(m, dict) and m.get("url")), None)
+    url = (getattr(a, "url", None) or (seed or {}).get("url") or "").rstrip("/")
+    key = getattr(a, "api_key", None)
+    if key is None and seed is not None:
+        if seed.get("api_key_env"):
+            import os
+            key = os.environ.get(seed["api_key_env"]) or None
+        else:
+            key = seed.get("api_key")
+    if not url:
+        sys.exit("no upstream to sync from: pass --url, or give an existing entry a url")
+
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    try:
+        with urlopen(Request(url + "/v1/models", headers=headers),
+                     timeout=getattr(a, "timeout", 8.0)) as r:
+            payload = json.loads(r.read())
+    except HTTPError as e:
+        tail = " (the api key was rejected - pass --api-key)" if e.code in (401, 403) else ""
+        sys.exit(f"{url}/v1/models: HTTP {e.code}{tail}")
+    except (OSError, ValueError) as e:
+        sys.exit(f"{url}/v1/models: {e}")
+    served = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(served, list) or not served:
+        sys.exit(f"{url}/v1/models listed no models - nothing to sync")
+
+    backend_dir = path.parent                      # bridge.json lives IN the backend folder
+    home = installer.lms_home(getattr(a, "lmstudio_home", None))
+    root = installer.models_root(home)
+    prefix = c.get("name_prefix", installer.NAME_PREFIX)
+    dry = getattr(a, "dry_run", False)
+    seen, changed = set(), False
+    for m in served:
+        if not isinstance(m, dict) or not isinstance(m.get("id"), str):
+            continue
+        name = m["id"]
+        seen.add(name)
+        entry = next((x for x in models if isinstance(x, dict) and x.get("name") == name), None)
+        existed = entry is not None
+        old_props = dict((entry or {}).get("props") or {})
+        if not existed:
+            entry = {"name": name}
+            models.append(entry)
+        entry["url"] = url
+        if key is not None and not (entry.get("api_key") or entry.get("api_key_env")):
+            entry["api_key"] = key
+        props = entry.setdefault("props", {})
+        if isinstance(m.get("context_length"), int) and m["context_length"] > 0:
+            props["context_length"] = m["context_length"]
+        arch = m.get("architecture") or {}
+        kinds = {str(x).lower() for x in (arch.get("input_modalities") or [])}
+        modalities = {"vision": "image" in kinds, "video": "video" in kinds,
+                      "audio": "audio" in kinds}
+        if any(modalities[k] for k in ("vision", "video", "audio")):
+            props["modalities"] = modalities
+        note = ""                                    # what actually changed, for existing entries
+        if existed:
+            bits = []
+            if props.get("context_length") != old_props.get("context_length"):
+                bits.append(f"ctx {old_props.get('context_length')} -> {props.get('context_length')}")
+            if props.get("modalities") != old_props.get("modalities"):
+                bits.append("modalities updated")
+            if bits:
+                note = " (" + ", ".join(bits) + ")"
+
+        # placeholder GGUF (backend folder) + picker link - unless the entry has a real model file
+        gguf = entry.get("gguf")
+        real = (isinstance(gguf, str) and Path(gguf).is_file()
+                and not installer._placeholder_gguf(Path(gguf)))
+        if real:
+            if not dry:
+                changed = True
+            print(f"  {'updated' if existed else 'added  '} {name} -> {url}"
+                  f" (props refreshed; the real gguf is untouched)")
+            continue
+        ph = backend_dir / (installer.link_base({"name": name}, prefix="") + ".gguf")
+        folder = root / "strata" / name
+        link = folder / (installer.link_base(entry) + ".gguf")
+        if dry:
+            print(f"  would {'update' if existed else 'add   '} {name} -> {url}{note}"
+                  f"\n            placeholder {ph}\n            picker link {link}")
+        else:
+            if not ph.is_file():
+                ph.write_bytes(wizard.GGUF_STUB)
+            folder.mkdir(parents=True, exist_ok=True)
+            installer.share_model(link, ph)
+            entry["gguf"] = str(ph)
+            changed = True
+            print(f"  {'updated' if existed else 'added  '} {name} -> {url}{note}")
+
+        # vision: link a family-matched projector when the entry has none recorded yet
+        if not entry.get("mmproj") and (props.get("modalities") or {}).get("vision"):
+            src = wizard.find_projector(root, name)
+            if src is not None:
+                tgt = folder / (src.name if src.name.startswith("mmproj") else "mmproj-" + src.name)
+                print(f"    vision: family match {src} -> {tgt}")
+                if not dry:
+                    installer.share_model(tgt, src)
+                    entry["mmproj"] = str(tgt)
+            else:
+                print(f"    {name}: the server reports vision, but no mmproj-*.gguf for it was found "
+                      f"on this machine - set one with: config add-model --name {name} --mmproj <path>")
+
+    # --prune: drop placeholder-only entries the server no longer serves (never match_all, never real files)
+    if getattr(a, "prune", False):
+        for entry in [x for x in models if isinstance(x, dict) and x.get("name") not in seen]:
+            name = entry.get("name", "?")
+            g = entry.get("gguf")
+            if entry.get("match_all") or not isinstance(g, str) or not g:
+                print(f"  prune: keeping {name} (match_all entries are never pruned)")
+                continue
+            if not installer._placeholder_gguf(Path(g)):
+                print(f"  prune: keeping {name} - its gguf is a real file "
+                      f"(remove it by hand, or with: config remove-model {name})")
+                continue
+            print(f"  pruned  {name} (the server no longer serves it)")
+            models.remove(entry)
+            changed = True
+            if dry:
+                continue
+            try:
+                Path(g).unlink()
+            except OSError:
+                pass
+            folder = root / "strata" / name
+            base = installer.link_base(entry)
+            if folder.is_dir():          # only our own files go; anything else keeps the folder
+                for f in folder.iterdir():
+                    if f.is_file() and (f.name == base + ".gguf" or f.name.startswith("mmproj")):
+                        try:
+                            f.unlink()
+                        except OSError:
+                            pass
+                try:
+                    folder.rmdir()       # fails silently when foreign files remain
+                except OSError:
+                    pass
+
+    if dry:
+        print(f"\ndry run - nothing written ({url} serves {len(seen)} model(s))")
+        return
+    if not changed:
+        print(f"\nnothing to change: {url} serves {', '.join(sorted(seen))} and bridge.json matches")
+        return
+    path.write_text(json.dumps(c, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")   # no BOM
+    print(f"\nsynced {len(seen)} model(s) from {url} into {path}")
+    print('  next: restart LM Studio (backends are scanned at startup); for each NEW model run')
+    print('        "lms runtime select" on the bridge alias, then load it from the "strata" folder.')
+
+
 # --------------------------------------------------------------------------------------------- CLI
 
 def add_parser(p) -> None:
@@ -474,6 +652,8 @@ def add_parser(p) -> None:
     am.add_argument("--api-key", help="the upstream's api key")
     am.add_argument("--api-key-env", help="read the api key from this environment variable instead")
     am.add_argument("--gguf", help="the model file LM Studio loads (a remote entry may omit it)")
+    am.add_argument("--mmproj", help="the vision projector file for this entry (an mmproj-*.gguf - "
+                   "Bionic's image button keys off it sitting next to the picker GGUF, not the props)")
     am.add_argument("--kind", choices=["strata", "openai"], help="profile kind (default: strata, or openai "
                    "with --match-all)")
     am.add_argument("--match-all", action="store_true", help="catch every model not otherwise listed")
@@ -496,7 +676,18 @@ def add_parser(p) -> None:
     pr.add_argument("--api-key", help="the upstream's api key, if it has one")
     pr.add_argument("--timeout", type=float, default=5.0, help="seconds per request (default 5)")
 
+    sy = sub.add_parser("sync", help="register everything the upstream is currently serving "
+                       "(entries + placeholders + picker links + vision projectors) - no wizard")
+    sy.add_argument("--bridge", help="bridge.json to edit (default: the installed backend's)")
+    sy.add_argument("--url", help="upstream address (default: the first entry's url)")
+    sy.add_argument("--api-key", help="the upstream's api key (default: the entry's)")
+    sy.add_argument("--prune", action="store_true", help="also remove placeholder-only entries the "
+                   "server no longer serves")
+    sy.add_argument("--dry-run", action="store_true", help="show the plan; write nothing")
+    sy.add_argument("--timeout", type=float, default=8.0, help="seconds for the probe (default 8)")
+
 
 def run(a) -> None:
     {"validate": cmd_validate, "show": cmd_show, "add-model": cmd_add_model,
-     "remove-model": cmd_remove_model, "checklist": cmd_checklist, "probe": cmd_probe}[a.config_cmd](a)
+     "remove-model": cmd_remove_model, "checklist": cmd_checklist, "probe": cmd_probe,
+     "sync": cmd_sync}[a.config_cmd](a)

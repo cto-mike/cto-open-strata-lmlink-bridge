@@ -322,3 +322,177 @@ def test_check_bridge_name_prefix():
     assert configtool._check_bridge({"models": [base], "name_prefix": ""}) == []   # "" disables it
     probs = configtool._check_bridge({"models": [base], "name_prefix": 5})
     assert any("name_prefix" in p for p in probs)
+
+
+# --------------------------------------------------------------------------------------------- sync
+
+def _sync_server(models_payload):
+    """A local upstream whose /v1/models answers with the given per-model entries."""
+    class SyncHandler(_Handler):
+        def do_GET(self):
+            if self.path == "/v1/models":
+                body = json.dumps({"data": models_payload}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            super().do_GET()
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), SyncHandler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, f"http://127.0.0.1:{srv.server_address[1]}"
+
+
+def _sync_home(tmp_path, monkeypatch, models):
+    """(backend dir, bridge path) with the fake LM Studio home wired in."""
+    from bridge import wizard
+    home = tmp_path / "home"
+    home.mkdir(exist_ok=True)
+    monkeypatch.setattr(installer, "lms_home", lambda arg=None: home)
+    backend = tmp_path / "backend"
+    backend.mkdir(exist_ok=True)
+    bridge = backend / "bridge.json"
+    bridge.write_text(json.dumps({"models": models}), encoding="utf-8")
+    return backend, bridge, wizard
+
+
+def test_sync_creates_entries_and_links(tmp_path, monkeypatch, capsys):
+    backend, bridge, wizard = _sync_home(tmp_path, monkeypatch, [])
+    srv, url = _sync_server([
+        {"id": "alpha-model", "context_length": 32768},
+        {"id": "beta-vision", "context_length": 8192,
+         "architecture": {"input_modalities": ["text", "image"]}},
+    ])
+    try:
+        configtool.cmd_sync(ns(bridge=str(bridge), url=url, api_key="k", prune=False,
+                               dry_run=False, timeout=5, lmstudio_home=None))
+        cfg = json.loads(bridge.read_text())
+        assert [m["name"] for m in cfg["models"]] == ["alpha-model", "beta-vision"]
+        a, b = cfg["models"]
+        assert a["url"] == url and a["api_key"] == "k" and a["props"]["context_length"] == 32768
+        assert "modalities" not in a["props"]                    # text-only: nothing recorded
+        assert b["props"]["modalities"]["vision"] is True        # the server's architecture lands in props
+        assert (backend / "alpha-model.gguf").read_bytes() == wizard.GGUF_STUB   # placeholder
+        link = tmp_path / "home" / "models" / "strata" / "alpha-model" / "cslb-alpha-model.gguf"
+        assert link.is_file() and link.stat().st_size == len(wizard.GGUF_STUB)   # picker link
+        assert a["gguf"] == str(backend / "alpha-model.gguf")
+        out = capsys.readouterr().out
+        assert "added   alpha-model" in out and "the server reports vision" in out  # no projector here
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_sync_updates_existing_entry_in_place(tmp_path, monkeypatch, capsys):
+    from bridge import wizard
+    home = tmp_path / "home"
+    home.mkdir(exist_ok=True)
+    monkeypatch.setattr(installer, "lms_home", lambda arg=None: home)
+    backend = tmp_path / "backend"
+    backend.mkdir(exist_ok=True)
+    bridge = backend / "bridge.json"
+    (backend / "alpha-model.gguf").write_bytes(wizard.GGUF_STUB)
+    bridge.write_text(json.dumps({"models": [
+        {"name": "alpha-model", "url": "http://old:1", "gguf": str(backend / "alpha-model.gguf"),
+         "props": {"context_length": 4096}},
+    ]}), encoding="utf-8")
+    srv, url = _sync_server([{"id": "alpha-model", "context_length": 131072}])
+    try:
+        configtool.cmd_sync(ns(bridge=str(bridge), url=url, api_key=None, prune=False,
+                               dry_run=False, timeout=5, lmstudio_home=None))
+        cfg = json.loads(bridge.read_text())
+        assert len(cfg["models"]) == 1                            # updated, not duplicated
+        assert cfg["models"][0]["url"] == url
+        assert cfg["models"][0]["props"]["context_length"] == 131072
+        out = capsys.readouterr().out
+        assert "updated" in out
+        assert "ctx 4096 -> 131072" in out                          # the plan says WHAT changed
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_sync_keeps_real_gguf_entries(tmp_path, monkeypatch, capsys):
+    backend, bridge, _ = _sync_home(tmp_path, monkeypatch, [])
+    real = backend / "real.gguf"
+    real.write_bytes(b"GGUF" + b"x" * 64)                         # not a stub: a real file
+    bridge.write_text(json.dumps({"models": [
+        {"name": "alpha-model", "url": "http://old:1", "gguf": str(real)}]}), encoding="utf-8")
+    srv, url = _sync_server([{"id": "alpha-model"}])
+    try:
+        configtool.cmd_sync(ns(bridge=str(bridge), url=url, api_key=None, prune=False,
+                               dry_run=False, timeout=5, lmstudio_home=None))
+        assert real.read_bytes() == b"GGUF" + b"x" * 64           # untouched
+        assert json.loads(bridge.read_text())["models"][0]["gguf"] == str(real)
+        assert "untouched" in capsys.readouterr().out
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_sync_prune_removes_stale_placeholder_entries(tmp_path, monkeypatch, capsys):
+    backend, bridge, wizard = _sync_home(tmp_path, monkeypatch, [])
+    stale = backend / "stale-model.gguf"
+    stale.write_bytes(wizard.GGUF_STUB)
+    folder = tmp_path / "home" / "models" / "strata" / "stale-model"
+    folder.mkdir(parents=True)
+    (folder / "cslb-stale-model.gguf").write_bytes(wizard.GGUF_STUB)
+    real = backend / "real.gguf"
+    real.write_bytes(b"GGUF" + b"x" * 64)
+    bridge.write_text(json.dumps({"models": [
+        {"name": "stale-model", "url": "http://x:1", "gguf": str(stale)},
+        {"name": "real-model", "url": "http://x:1", "gguf": str(real)},
+    ]}), encoding="utf-8")
+    srv, url = _sync_server([{"id": "new-model"}])
+    try:
+        configtool.cmd_sync(ns(bridge=str(bridge), url=url, api_key=None, prune=True,
+                               dry_run=False, timeout=5, lmstudio_home=None))
+        names = [m["name"] for m in json.loads(bridge.read_text())["models"]]
+        assert names == ["real-model", "new-model"]               # stale gone, real + new kept
+        assert not stale.exists() and not folder.exists()
+        assert real.exists()                                      # real files are never pruned
+        out = capsys.readouterr().out
+        assert "pruned  stale-model" in out and "real file" in out
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_sync_dry_run_writes_nothing(tmp_path, monkeypatch, capsys):
+    backend, bridge, _ = _sync_home(tmp_path, monkeypatch, [])
+    srv, url = _sync_server([{"id": "alpha-model"}])
+    try:
+        configtool.cmd_sync(ns(bridge=str(bridge), url=url, api_key=None, prune=False,
+                               dry_run=True, timeout=5, lmstudio_home=None))
+        assert json.loads(bridge.read_text()) == {"models": []}   # registry untouched
+        assert not (backend / "alpha-model.gguf").exists()        # no placeholder either
+        out = capsys.readouterr().out
+        assert "would add" in out and "dry run" in out
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_sync_empty_model_list_exits(tmp_path, monkeypatch):
+    backend, bridge, _ = _sync_home(tmp_path, monkeypatch, [])
+    srv, url = _sync_server([])
+    try:
+        with pytest.raises(SystemExit, match="nothing to sync"):
+            configtool.cmd_sync(ns(bridge=str(bridge), url=url, api_key=None, prune=False,
+                                   dry_run=False, timeout=5, lmstudio_home=None))
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_add_model_mmproj(tmp_path):
+    p = tmp_path / "bridge.json"
+    p.write_text(json.dumps({"models": []}), encoding="utf-8")
+    configtool.cmd_add_model(ns(bridge=str(p), name="vis", url="http://h:1", api_key=None,
+                                api_key_env=None, gguf=None, kind=None, match_all=False,
+                                protected=False, unmanaged=False, set=[],
+                                mmproj="D:/AI/mmproj-F32.gguf"))
+    entry = json.loads(p.read_text())["models"][0]
+    assert entry["mmproj"] == "D:/AI/mmproj-F32.gguf"

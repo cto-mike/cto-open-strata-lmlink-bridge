@@ -314,7 +314,9 @@ installer does for local installs):
    `New-Item -ItemType HardLink -Path "D:\AI\lmstudio\models\strata\<entry>\mmproj-<name>.gguf" -Target "<projector path>"`
 3. Record **the picker-folder copy** in the entry — not the original — so the setup is
    self-contained and survives the original folder being deleted or moved:
-   `.\config.ps1 add-model --name <entry-name> --set "mmproj=D:\AI\lmstudio\models\strata\<entry>\mmproj-<name>.gguf"`
+   `.\config.ps1 add-model --name <entry-name> --mmproj "D:\AI\lmstudio\models\strata\<entry>\mmproj-<name>.gguf"`
+   (since 2026-12-18; before that, `--set "mmproj=..."` works the same. `config sync` also links a
+   family-matched projector automatically when the server reports vision and the entry has none.)
    (Since 2026-12-16 the installer also keeps an in-folder projector when a recorded source path
    is missing, instead of pruning it.)
 4. Reload the model in LM Studio, then start a fresh Bionic chat.

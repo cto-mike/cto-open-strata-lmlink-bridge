@@ -12,6 +12,24 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `config sync` (2026-12-18): register everything a server is **currently** serving in one
+  command — no wizard, no hand-editing. It probes `/v1/models` and, per model id, creates or
+  updates the `bridge.json` entry (url, api key, `props.context_length`, `props.modalities` from
+  the server's reported architecture), writes the placeholder GGUF + picker link so LM Studio can
+  index it, and links a family-matched `mmproj-*.gguf` when the server reports vision and the
+  entry has none yet. Entries with a real model file are never touched. `--prune` removes
+  placeholder-only entries the server no longer serves (never `match_all`, never real files);
+  `--dry-run` shows the plan without writing. So a server-side model change is now:
+  `.\config.ps1 sync`, restart LM Studio, `lms runtime select` for new models. Eight new tests
+  (suite: 142).
+- `config add-model --mmproj <path>`: the vision projector file as a first-class flag (previously
+  only reachable via `--set mmproj=...`).
+- The split-host wizard now asks for the vision projector explicitly when the probe reports
+  vision: a full path, or a bare file name to search for under LM Studio's models folder
+  (Enter = the conservative auto-lookup still runs as a fallback).
+
 ## [0.3.1] - 2026-12-18
 
 Patch release on top of v0.3.0: vision now adapts to any new remote model automatically, and

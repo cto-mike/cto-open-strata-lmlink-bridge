@@ -194,6 +194,9 @@ machines. Every JSON file belongs to one side, and the config helper labels them
 .\config.ps1 add-model ...      # point the registry at a remote server (no hand-editing JSON)
 .\config.ps1 probe http://<server>:<port> [--api-key KEY]
                                 # which model does that address actually serve? (/health + /v1/models)
+.\config.ps1 sync [--prune] [--dry-run]
+                                # register everything the upstream serves RIGHT NOW: entries,
+                                # placeholder + picker links, vision projectors - no wizard needed
 ```
 
 The `probe` command is the quickest way to confirm what a client really uses: run it with the
@@ -201,6 +204,14 @@ The `probe` command is the quickest way to confirm what a client really uses: ru
 what LM Studio / Bionic shows. Note `127.0.0.1` always means "the machine you are on" — a split
 host needs the server's real address (and its run config must listen on `0.0.0.0`, with a firewall
 rule for the port).
+
+`sync` is the answer to "the server's model list changed — do I have to run the wizard again?":
+it probes `/v1/models`, creates or updates one `bridge.json` entry per served model (context
+length and modalities included, from what the server reports), makes sure LM Studio can index it
+(placeholder + picker link), links a family-matched `mmproj-*.gguf` when vision is advertised,
+and with `--prune` drops placeholder-only entries the server no longer serves. Real model files
+are never touched. Afterwards: restart LM Studio, and `lms runtime select` the bridge for any NEW
+model.
 
 > **Installer caveat:** `install.ps1`'s auto-sync assumes Strata is on the **same** machine — it
 > reads the run configs and links the GGUFs from local disk, so on a machine with no Strata it

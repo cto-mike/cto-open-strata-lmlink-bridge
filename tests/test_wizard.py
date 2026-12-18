@@ -592,6 +592,42 @@ def test_offer_projector_link_no_vision_no_ask(tmp_path, capsys):
     assert inp.asked == [] and capsys.readouterr().out == ""
 
 
+def test_ask_projector_override_records_bare_name(tmp_path, capsys):
+    home = _vision_home(tmp_path, mmproj="mmproj-F32.gguf")
+    inp = _ScriptedInput(["mmproj-F32.gguf"])        # a bare file name: searched under the models root
+    assert wizard.ask_projector_override(home, "qwen4-35b-a3b-gsq-rco-iq3_xxs", inp) is True
+    tgt = home / "models" / "strata" / "qwen4-35b-a3b-gsq-rco-iq3_xxs" / "mmproj-F32.gguf"
+    assert tgt.is_file()                             # linked into the picker folder
+    entry = json.loads((dest(home) / "bridge.json").read_text())["models"][0]
+    assert entry["mmproj"] == str(tgt)               # and recorded in bridge.json
+    assert "recorded" in capsys.readouterr().out
+
+
+def test_ask_projector_override_enter_skips(tmp_path):
+    home = _vision_home(tmp_path, mmproj="mmproj-F32.gguf")
+    inp = _ScriptedInput([""])                       # Enter = no override; auto-lookup still runs later
+    assert wizard.ask_projector_override(home, "qwen4-35b-a3b-gsq-rco-iq3_xxs", inp) is False
+    entry = json.loads((dest(home) / "bridge.json").read_text())["models"][0]
+    assert not entry.get("mmproj")
+
+
+def test_ask_projector_override_missing_name_falls_back(tmp_path, capsys):
+    home = _vision_home(tmp_path)                    # no projector anywhere on this machine
+    inp = _ScriptedInput(["nope.gguf"])
+    assert wizard.ask_projector_override(home, "qwen4-35b-a3b-gsq-rco-iq3_xxs", inp) is False
+    out = capsys.readouterr().out
+    assert "not found" in out and "auto-lookup" in out    # honest, and the fallback still gets a chance
+
+
+def test_ask_projector_override_full_path_wins(tmp_path):
+    home = _vision_home(tmp_path, mmproj="mmproj-F32.gguf")
+    src = home / "models" / "Qwen4-35B-A3B-GGUF" / "mmproj-F32.gguf"
+    inp = _ScriptedInput([str(src)])
+    assert wizard.ask_projector_override(home, "qwen4-35b-a3b-gsq-rco-iq3_xxs", inp) is True
+    entry = json.loads((dest(home) / "bridge.json").read_text())["models"][0]
+    assert entry["mmproj"].endswith("mmproj-F32.gguf")
+
+
 def test_saved_split_restore_installs(tmp_path, capsys):
     home = make_home(tmp_path)
     wizard.save_known_good(home, {"kind": "split-host", "url": "http://127.0.0.1:1",

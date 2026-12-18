@@ -18,6 +18,16 @@
 
 ## Resume here
 
+- **`config sync` shipped — dynamic server adaptation, no wizard (2026-12-18 02:10 EST):**
+  user asked whether the bridge can adapt when the remote server's model list changes, and for a
+  known-vision-file lookup with a wizard override. Built: `config sync` (probes `/v1/models`,
+  creates/updates every served entry incl. ctx + modalities, placeholder + picker link, auto-links
+  a family-matched mmproj; `--prune`, `--dry-run`), `config add-model --mmproj <path>`, and a
+  wizard projector-override question (full path or bare name; Enter = auto-lookup fallback).
+  Suite **142 passed** (11 new). Live dry-run (read-only): Qwen4 fully in sync; found
+  `D:\AI\lmstudio\models\unsloth\Inkling-2-Mini-GGUF\mmproj-F32.gguf` — a real `sync` would flip
+  Inkling to vision:true and link it; **user's call, nothing written yet**. Unreleased; journal
+  entry below.
 - **v0.3.1 RELEASED on both forges (2026-12-18 00:50 EST):** mikeomni — "SharpnelRP is working on
   the mac version. Can we push the latest Window release for now?" → patch release carrying the
   post-0.3.0 work (engine-selection guard, wizard vision-projector auto-search, docs). Version
@@ -1012,6 +1022,41 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-18 02:10 EST (GMT-5) - `config sync`: adapt to whatever the server serves; mmproj lookup + wizard override
+
+- **User questions:** (1) can the bridge dynamically adapt when the remote Strata's model list
+  changes, or must the wizard be re-run every time? (2) can we keep a lookup of known vision
+  (projector) files and assign them, with an optional override name during wizard setup?
+- **Answer to (1):** the engine already follows the server at request time - what goes stale is
+  the LM Studio-facing side (entries + placeholder + picker link in `bridge.json`). New command
+  `config sync`: probes `/v1/models` and, per served model id, creates or updates the entry (url;
+  api key only when absent; `props.context_length`; `props.modalities` from
+  `architecture.input_modalities`), writes the placeholder GGUF + picker link when missing, and
+  links a family-matched `mmproj-*.gguf` when the server reports vision and the entry has none.
+  Entries whose gguf is a real file are never touched. `--prune` drops placeholder-only entries
+  the server no longer serves (never `match_all`, never real files); `--dry-run` prints the plan -
+  including WHAT changed in props (`ctx 4096 -> 131072`, `modalities updated`) - without writing.
+  Server-side model change is now: `.\config.ps1 sync`, restart LM Studio, `lms runtime select`
+  for NEW models.
+- **Answer to (2):** `config add-model --name <n> --mmproj <path>` (first-class flag; the
+  `--set mmproj=...` form still works), and the split-host wizard now asks for the projector
+  explicitly when the probe reports vision: full path, or a bare file name searched under the
+  models root (single hit wins); Enter falls through to the conservative family auto-lookup as
+  before. `record_projector` was extracted from `offer_projector_link` so both paths share the
+  link + record + save code.
+- **Tests:** 11 new - sync (create/update/real-gguf-untouched/prune/dry-run/empty-list,
+  `--mmproj` flag) + wizard override (bare name, Enter skip, missing name falls back, full path
+  wins). Suite **142 passed** (was 131).
+- **Live dry-run against `http://192.168.11.152:47832` (read-only, nothing written):** Qwen4
+  entry fully in sync (no prop note - idempotent). Discovery: this machine DOES carry
+  `D:\AI\lmstudio\models\unsloth\Inkling-2-Mini-GGUF\mmproj-F32.gguf`, and the server reports
+  image input for `inkling-2-mini-sq-20`, but the live entry still says `vision:false` with no
+  mmproj - a real `sync` would flip it to `vision:true` and link the projector. Left as the
+  user's call (dry-run only).
+- **Docs:** CHANGELOG `[Unreleased]`; README config-command table + a `sync` paragraph;
+  TROUBLESHOOTING vision section gains the `--mmproj` flag; the checklist client section points
+  at `config sync` for "models changed since the install".
 
 ### 2026-12-18 00:50 EST (GMT-5) - v0.3.1 released on both forges (Windows; mac side rides 0.2.0 dmg)
 
