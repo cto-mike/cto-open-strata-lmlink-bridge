@@ -28,9 +28,9 @@
   validate 8/8 OK, server serves `qwen4-35b-a3b-ud-q4_k_xl` (matches the registry), selection
   correct in the v2 preferences file. **Bug found + fixed:** `selected_gguf` read only the v1
   preferences file while LM Studio 0.4.x writes v2 - the install's own guard printed a stale
-  "Strata is NOT selected" warning; reader now prefers v2 (v1 fallback), 4 new tests. The live
-  load test (Bionic chat through the bridge) is the user's next step; TESTED row pending.
-  Journal entry below.
+  "Strata is NOT selected" warning; reader now prefers v2 (v1 fallback), 4 new tests. User
+  confirmed 09:25 EST: loaded, vision attributed in LM Studio, chat + Bionic chat successful -
+  TESTED row PASS. Journal entry below.
 - **v0.4.0 merged + released on both forges — mac engine mode + config sync together
   (2026-12-18 09:00 EST):** user: "the mac version has been updated, review and create a new
   release." shrapnelrp had already pushed StrataBridge 2.0 straight to the **GitHub mirror**
@@ -349,7 +349,7 @@
   Details in the journal below.
 - **Next action:** commit this work, re-run the public mirror, push both forges — the only step
   left; then Phase 4b / OQ-5/7/8 follow-ups as before.
-- **Last updated:** 2026-12-18 09:20 EST (GMT-5, machine local time)
+- **Last updated:** 2026-12-18 09:25 EST (GMT-5, machine local time)
 
 ## Phase status
 
@@ -1062,6 +1062,20 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-18 09:25 EST (GMT-5) - v0.4.0 live load PASS (user-confirmed); Inkling vision will follow the server
+
+- **User confirmed the 09:20 upgrade end-to-end:** the Qwen4 UD-Q4_K_XL entry was visible with
+  **vision properly attributed in LM Studio**, chat succeeded, and **Bionic chatted successfully**.
+  TESTED row flipped to PASS.
+- **User observation:** the `cslb-inkling-2-mini-sq-20` picker entry shows no vision attribute in
+  LM Studio's load list. Expected: the entry still carries `vision:false` and no mmproj because
+  the server is not serving Inkling right now (only `qwen4-35b-a3b-ud-q4_k_xl`), so sync has
+  nothing to refresh it from. The fix is automatic once the server serves Inkling again:
+  `config sync` picks up the server's reported `input_modalities` (vision:true), records the props,
+  and links the family-matched projector — `D:\AI\lmstudio\models\unsloth\Inkling-2-Mini-GGUF\
+  mmproj-F32.gguf` **is on this machine** (verified 09:25) — then a reload in LM Studio shows the
+  vision attribute. No manual steps beyond `config sync` + reload.
 
 ### 2026-12-18 09:20 EST (GMT-5) - v0.4.0 installed live on the client; engine-selection reader fixed (v2 prefs)
 
