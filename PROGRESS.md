@@ -18,6 +18,20 @@
 
 ## Resume here
 
+- **v0.4.0 merged + released on both forges — mac engine mode + config sync together
+  (2026-12-18 09:00 EST):** user: "the mac version has been updated, review and create a new
+  release." shrapnelrp had already pushed StrataBridge 2.0 straight to the **GitHub mirror**
+  (Forgejo was down — 502 from the pangolin tunnel, app unknown) and cut the v0.4.0 GitHub
+  release with the rebuilt dmg — but their history was based on the pre-sync mirror tip, so the
+  push had **dropped the `config sync` commit from GitHub**. Review verdict: the mac work is
+  clean (all changes gated behind `IS_MACOS`/`darwin`, Windows/Linux paths untouched, the app's
+  bundled `bridge/` snapshot matches the repo, suite green on their tree). Merged canonical:
+  cherry-picked both of their commits onto `7f2ecb7` (CHANGELOG conflict resolved by folding the
+  sync entries into `[0.4.0]`; PROGRESS keeps both bullets/entries); merged suite **142 passed**.
+  Released v0.4.0 on both forges from the merged head; the GitHub release keeps shrapnelrp's dmg
+  and gains the Windows zip. Follow-up: the app's bundled `bridge/` snapshot predates `config
+  sync` (built from the pre-sync tree) — `build.sh` will pick it up at the next mac rebuild.
+  Journal entry below.
 - **v0.4.0 RELEASED — macOS engine mode (2026-12-18 22:00 PHT):** shrapnelrp asked for the
   Windows architecture on the Mac ("use Strata as the inference engine instead of the proxy",
   Windows code as reference). After a same-day A/B benchmark on the MacBook Air M3 24 GB
@@ -322,7 +336,7 @@
   Details in the journal below.
 - **Next action:** commit this work, re-run the public mirror, push both forges — the only step
   left; then Phase 4b / OQ-5/7/8 follow-ups as before.
-- **Last updated:** 2026-12-18 22:00 PHT (GMT+8, machine local time)
+- **Last updated:** 2026-12-18 09:00 EST (GMT-5, machine local time)
 
 ## Phase status
 
@@ -1035,6 +1049,38 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-18 09:00 EST (GMT-5) - v0.4.0 merge + release: mac engine mode and config sync ship together
+
+- **User:** "The mac version has been updated, please review and create a new release as
+  appropriate."
+- **State found:** shrapnelrp had already pushed StrataBridge 2.0 (2 commits: the feature +
+  the release journal) and cut the **v0.4.0 GitHub release** (id 487947450, rebuilt 828,488 B
+  dmg attached) — directly on the mirror, because **Forgejo was down** (502 from the pangolin
+  tunnel, "Application: Unknown", still down through this session). Their history was based on
+  the pre-sync mirror tip `8b67fc3`, so the push had **dropped the redacted `config sync`
+  commit (`b29068f`) from GitHub** — the v0.4.0 they released had no sync.
+- **Review verdict (the mac work itself — clean):** every change is gated behind `IS_MACOS` /
+  `sys.platform == "darwin"` (backend name `strata-macos-arm64`, run-config discovery from
+  `~/.local/share/strata/install/`, `start_command_macos`, control-dir resolution in
+  `strata_dir`/`server_py`, bundled-python default for the shebang launcher); Windows/Linux
+  paths untouched; the app bundle's `bridge/` snapshot matches the repo tree it was built from;
+  suite green on their tree (131 = the pre-sync count, confirming the missing sync); no private
+  strings or redaction placeholders introduced. A/B numbers in their journal are consistent
+  with the TESTED rows (+69% generation over llama.cpp, TTFT 3.9 s vs 15.1 s).
+- **Merge (canonical):** cherry-picked `8a3eff8` + `4373cf6` onto `7f2ecb7` (the sync commit).
+  One real conflict — CHANGELOG `[Unreleased]` (sync entries) vs their `[0.4.0]` cut — resolved
+  by folding the sync entries into `[0.4.0]` (both belong to this release); PROGRESS keeps both
+  Resume bullets and both journal entries. Merged suite **142 passed**.
+- **Release:** v0.4.0 cut on both forges from the merged head — Windows zip (canonical +
+  redacted mirror) and the rebuilt mac dmg on both release pages; the existing GitHub release
+  keeps shrapnelrp's dmg asset and gains the Windows zip. Forgejo tag `v0.4.0` on the merged
+  commit; the mirror is rebuilt by the standard pipeline (which rewrites history, so the mirror
+  v0.4.0 tag moves to the merged head).
+- **Follow-ups noted:** (1) the app's bundled `bridge/` snapshot predates `config sync`
+  (built from the pre-sync tree) — `build.sh` picks the current package up at the next mac
+  rebuild; (2) Forgejo outage — this session's canonical push happened only after it recovered;
+  (3) the live Inkling vision flip found by the sync dry-run is still the user's call.
 
 ### 2026-12-18 22:00 PHT (GMT+8) - v0.4.0: macOS engine mode — Strata as the inference engine
 
