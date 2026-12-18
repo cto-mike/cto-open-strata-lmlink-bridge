@@ -18,6 +18,19 @@
 
 ## Resume here
 
+- **v0.4.0 RELEASED — macOS engine mode (2026-12-18 22:00 PHT):** shrapnelrp asked for the
+  Windows architecture on the Mac ("use Strata as the inference engine instead of the proxy",
+  Windows code as reference). After a same-day A/B benchmark on the MacBook Air M3 24 GB
+  (Strata-via-bridge 9.3–15.4 tok/s / TTFT 3.9 s vs llama.cpp 5.5 tok/s / TTFT 15.1 s, +69%),
+  StrataBridge 2.0 ships engine mode: `engine.sh` grows status/list/enable/start/resync/
+  disable/uninstall commands, `build.sh` bundles the repo `bridge/` package into the app
+  (Strata's bundled python3.12 runs it), the applet menu is engine-first, and the installer
+  gained macOS parity (run-config discovery, start recipes, control-dir resolution). The
+  legacy symlink mode stays as a fallback toggle. Live-verified end-to-end incl. a 0.3.1→0.4.0
+  backend migration and disable→enable cycle; TESTED row added. Tag `v0.4.0`, pushed both
+  forges (GitHub via the redaction mirror), Mac dmg attached to both releases. Journal entry
+  below. Next work: Bionic-over-LM-Link check with the engine-mode entry; IQ3_XXS shard 2
+  download; optional `engine-resync` URL-persistence refinement.
 - **`config sync` shipped — dynamic server adaptation, no wizard (2026-12-18 02:10 EST):**
   user asked whether the bridge can adapt when the remote server's model list changes, and for a
   known-vision-file lookup with a wizard override. Built: `config sync` (probes `/v1/models`,
@@ -26,8 +39,8 @@
   wizard projector-override question (full path or bare name; Enter = auto-lookup fallback).
   Suite **142 passed** (11 new). Live dry-run (read-only): Qwen4 fully in sync; found
   `D:\AI\lmstudio\models\unsloth\Inkling-2-Mini-GGUF\mmproj-F32.gguf` — a real `sync` would flip
-  Inkling to vision:true and link it; **user's call, nothing written yet**. Unreleased; journal
-  entry below.
+  Inkling to vision:true and link it; **user's call, nothing written yet**. Shipped in v0.4.0;
+  journal entry below.
 - **v0.3.1 RELEASED on both forges (2026-12-18 00:50 EST):** mikeomni — "SharpnelRP is working on
   the mac version. Can we push the latest Window release for now?" → patch release carrying the
   post-0.3.0 work (engine-selection guard, wizard vision-projector auto-search, docs). Version
@@ -309,7 +322,7 @@
   Details in the journal below.
 - **Next action:** commit this work, re-run the public mirror, push both forges — the only step
   left; then Phase 4b / OQ-5/7/8 follow-ups as before.
-- **Last updated:** 2026-12-18 00:50 EST (GMT-5, machine local time)
+- **Last updated:** 2026-12-18 22:00 PHT (GMT+8, machine local time)
 
 ## Phase status
 
@@ -1022,6 +1035,50 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-18 22:00 PHT (GMT+8) - v0.4.0: macOS engine mode — Strata as the inference engine
+
+shrapnelrp (Mac, GMT+8): "modify the MacOS version of StrataBridge to use Strata as the
+inference engine instead of the proxy. Look for the Windows version code as a reference."
+Then: push both forges + release for Mac.
+
+- **Why (the A/B test that decided it):** same day, same box (MacBook Air M3, 24 GB), same
+  prompt, thinking mode, protected Strata resident in both runs: path B (Strata→bridge)
+  **9.3 tok/s cold-ish / 15.4 warm, TTFT 3.9 s, ready in 0.29 s**; path A (LM Studio's own
+  llama.cpp 2.87.1) **5.5 tok/s fair run (ctx 4096 × parallel 1), TTFT 15.1 s, 5m 13s cold
+  load**; the first two A runs (2.8 / 1.5 tok/s) were artifacts of LM Studio's default load
+  config (ctx 128000 × parallel 4) thrashing the compressor on 24 GB. +69% generation cleared
+  the pre-registered ≥+25% adoption bar (record: `~/Documents/Strata/Workspace/upgrade.md`,
+  kept out-of-repo with the raw `bench_bridge.py` harness + `bench-results.jsonl`).
+- **What shipped:** `mac-platform/strata-bridge/engine.sh` +7 engine commands (status, list,
+  enable, start, resync, disable, uninstall) driving the repo's own installer + config tooling
+  through Strata's bundled python3.12; `build.sh` bundles the `bridge/` package into the app
+  (v2.0, ad-hoc signed, dmg rebuilt); `main.applescript` engine-first menu (legacy items kept);
+  `bridge/installer.py` + `bridge/strata_server_patch.py` macOS parity (run-config discovery
+  from `~/.local/share/strata/install/`, `start_command_macos`, control-dir resolution for
+  `strata_dir`/`server_py`, bundled-python default for the shebang launcher) — subagent-built,
+  Windows/Linux paths untouched, `run_configs` discovery verified against the real configs.
+- **Live verification (all on this Mac):** shebang backend accepted by LM Studio (the one
+  blocking unknown, answered 15:00 PHT); `engine-enable` idempotent (kept the serving url);
+  `engine-start` launches the headless server (pid → `.headless.pid`); disable→enable cycle
+  (llama.cpp@2.87.1 ↔ strata runtime); 0.3.1→0.4.0 backend migration (install + LM Studio
+  restart + re-select + resync); entries load in ~0.3–0.8 s; exact-reply chat completions
+  through LM Studio → bridge → Strata ("FINAL VERIFICATION OK", "V040 OK"); sustained 15.4
+  tok/s. TESTED.md row added (rule 6).
+- **Gotchas recorded (all bit us once):** LM Studio 0.4.x stores engine selection in
+  `backend-preferences-v2.json` (the repo's v1 reader reports "none selected"); picker
+  identifiers use `@` where bridge entries use `-` (`engine-disable` normalizes); `lms runtime
+  select` wants `name@version`, not the backend folder name; `lms load <path>` silently drops
+  to interactive mode (use the identifier + `-y`; `--auto` is Bionic-only); a backgrounded
+  launcher inside `$( )` hangs the caller (pid file instead); engine-selection resets on
+  LM Studio updates make placeholder loads fail with `llama_model_loader: failed to load
+  model` until re-selected (installer guard already prints the fix).
+- **Release:** version bumped (pyproject/`bridge/__init__`/uv.lock/README alias) 0.3.1 →
+  0.4.0; CHANGELOG cut; tag `v0.4.0`; pushed Forgejo (canonical) + GitHub (via the
+  `tools/redact.rules` mirror pipeline — no pwsh on the Mac, so `git-filter-repo` was run
+  directly under Strata's python3.12, with the same verify step); `StrataBridge.dmg` attached
+  to both releases. The 1.x app in shrapnelrp's workspace was replaced in place (same bundle
+  id; no uninstall needed).
 
 ### 2026-12-18 02:10 EST (GMT-5) - `config sync`: adapt to whatever the server serves; mmproj lookup + wizard override
 
