@@ -12,6 +12,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- The engine-selection reader (`installer.selected_gguf`) now prefers LM Studio 0.4.x's
+  `backend-preferences-v2.json` and falls back to the legacy v1 list. Before this it read v1
+  only, which current LM Studio no longer writes — on a 0.4.x install the guard could report a
+  stale selection (e.g. "Strata is NOT selected" while Strata actually is). Found during the
+  live 0.3.0 -> 0.4.0 upgrade on 2026-12-18; shrapnelrp's v0.4.0 journal had already flagged
+  the v1/v2 gap from the Mac side. Four new tests (installer suite: 41).
+
 ## [0.4.0] - 2026-12-18
 
 Minor release on top of v0.3.1: **macOS engine mode** — the Mac side finally gets the

@@ -18,6 +18,19 @@
 
 ## Resume here
 
+- **v0.4.0 installed live (0.3.0 -> 0.4.0) + engine-selection reader fixed (2026-12-18 09:20
+  EST):** user: "Kindly run the install for me and verify it." Split-host safe path: backup
+  bridge.json -> `install.ps1 --no-models` (old backend folder removed, picker links survive as
+  hard links, registry starts empty by design) -> restored the 3 entries from the backup into
+  the new 0.4.0 registry with fresh placeholders -> `config sync` (idempotent; refreshed the
+  served entry) -> `lms runtime select strata-windows-x86_64@0.4.0` after launching LM Studio
+  (backends are scanned at startup; `lms` cannot see a new backend before that). Verified:
+  validate 8/8 OK, server serves `qwen4-35b-a3b-ud-q4_k_xl` (matches the registry), selection
+  correct in the v2 preferences file. **Bug found + fixed:** `selected_gguf` read only the v1
+  preferences file while LM Studio 0.4.x writes v2 - the install's own guard printed a stale
+  "Strata is NOT selected" warning; reader now prefers v2 (v1 fallback), 4 new tests. The live
+  load test (Bionic chat through the bridge) is the user's next step; TESTED row pending.
+  Journal entry below.
 - **v0.4.0 merged + released on both forges — mac engine mode + config sync together
   (2026-12-18 09:00 EST):** user: "the mac version has been updated, review and create a new
   release." shrapnelrp had already pushed StrataBridge 2.0 straight to the **GitHub mirror**
@@ -336,7 +349,7 @@
   Details in the journal below.
 - **Next action:** commit this work, re-run the public mirror, push both forges — the only step
   left; then Phase 4b / OQ-5/7/8 follow-ups as before.
-- **Last updated:** 2026-12-18 09:00 EST (GMT-5, machine local time)
+- **Last updated:** 2026-12-18 09:20 EST (GMT-5, machine local time)
 
 ## Phase status
 
@@ -1049,6 +1062,46 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-18 09:20 EST (GMT-5) - v0.4.0 installed live on the client; engine-selection reader fixed (v2 prefs)
+
+- **User:** "Kindly run the install for me and verify it." (the v0.4.0 release was out; the live
+  client was still on the 0.3.0 backend).
+- **Pre-flight checks:** local Strata Desktop host running (node, PID 29980, listening 47832 —
+  FR-10: never stop/restart it; the install neither starts nor stops anything); this box is
+  192.168.2.123 while the served server is 192.168.11.152 (genuinely another machine); local
+  Strata run configs exist (4x qwen4-ud-q4_k_xl @ 127.0.0.1:18500 — stale local leftovers, NOT
+  what a plain install would register, confirming `--no-models` was the right flag); LM Studio
+  not running; engine exe present in the repo.
+- **The upgrade path (now documented by doing it):** `install.ps1 --no-models` removes the other
+  Strata backend versions (0.3.0 folder went away), creates 0.4.0 with engine + libs, and writes
+  an EMPTY registry (the `--no-models` keep-registry path only sees the *same* folder's
+  bridge.json). Picker links survive because hard links outlive the deleted folder. So: backup
+  bridge.json first -> install -> restore entries (fresh 24-byte placeholders in the new folder,
+  `gguf` repointed; mmproj paths verified — they live under models\strata\ and were untouched) ->
+  `config sync` to refresh the served entry. The engine's FindEntry folder rule
+  (models\strata\<name>\ -> entry by name) means a stale `gguf` path would not break routing
+  anyway — verified in strata-bridge.cs before relying on it.
+- **Result:** 3 entries restored (old Qwen4 + Inkling dormant, new Qwen4 UD-Q4_K_XL served with
+  vision + projector), validate 8/8 OK, `/v1/models` with the runtime-read key serves exactly
+  `qwen4-35b-a3b-ud-q4_k_xl`. `lms runtime ls` cannot see a freshly installed backend until LM
+  Studio scans it at startup — launched LM Studio, waited, then `lms runtime select
+  strata-windows-x86_64@0.4.0` succeeded.
+- **Bug found during verification — `selected_gguf` read only v1 preferences:** LM Studio 0.4.x
+  writes `.internal/backend-preferences-v2.json` (formatDefaults + versions map); the repo's
+  reader only knew the v1 list (frozen here since Nov 1). Consequence: the installer's
+  engine-selection guard printed "Strata is NOT selected (currently selected: llama.cpp ...
+  2.67.0)" from the stale v1 while the real v2 choice was Strata. shrapnelrp's v0.4.0 journal had
+  already flagged the v1/v2 gap from the Mac side ("the repo's v1 reader reports 'none
+  selected'"). Fix: read v2 first (name from formatDefaults.gguf, version from versions map),
+  fall back to v1; 4 new tests (installer suite 41). The guard now reports
+  `strata-windows-x86_64-0.4.0` correctly on this box.
+- **Not done here (user's next step):** load `cslb-qwen4-35b-a3b-ud-q4_k_xl` in LM Studio and
+  chat through Bionic to close the loop (TESTED row pending). The dormant entries stay registered
+  by choice (user values the old connections); when the server serves Inkling/old-Qwen4 again,
+  `config sync` repairs them automatically.
+- **Also noted:** the local Strata patch step reported "no patch needed" (the 0.1.78 control
+  component already carries it).
 
 ### 2026-12-18 09:00 EST (GMT-5) - v0.4.0 merge + release: mac engine mode and config sync ship together
 

@@ -614,3 +614,48 @@ def test_reinstall_renames_link_and_honours_custom_prefix(tmp_path):
     assert (folder / "test-strata.gguf").is_file()          # new bare link
     assert not (folder / "cslb-test-strata.gguf").exists()          # old prefixed link pruned
     assert json.loads(p.read_text())["name_prefix"] == ""           # choice persists
+
+
+# --------------------------------------------------------------------------------- engine selection
+
+def _prefs(home, v1=None, v2=None):
+    d = home / ".internal"
+    d.mkdir(parents=True, exist_ok=True)
+    if v1 is not None:
+        (d / "backend-preferences-v1.json").write_text(json.dumps(v1))
+    if v2 is not None:
+        (d / "backend-preferences-v2.json").write_text(json.dumps(v2))
+    return home
+
+
+def test_selected_gguf_reads_v2_preferred_over_stale_v1(tmp_path):
+    # LM Studio 0.4.x writes backend-preferences-v2.json; the v1 list can be stale (it stopped
+    # being written before 0.4.x). The guard must report the v2 choice, not the stale v1 one.
+    home = _prefs(
+        tmp_path / "lmstudio",
+        v1=[{"model_format": "gguf", "name": "llama.cpp-win-x86_64-nvidia-cuda12-avx2", "version": "2.67.0"}],
+        v2={"formatDefaults": {"gguf": "strata-windows-x86_64"},
+            "versions": {"strata-windows-x86_64": "0.4.0"}},
+    )
+    assert installer.selected_gguf(home) == "strata-windows-x86_64-0.4.0"
+
+
+def test_selected_gguf_falls_back_to_v1(tmp_path):
+    home = _prefs(tmp_path / "lmstudio",
+                  v1=[{"model_format": "gguf", "name": "llama.cpp-linux-x86_64-nvidia-cuda12-avx2", "version": "9.9.9"}])
+    assert installer.selected_gguf(home) == "llama.cpp-linux-x86_64-nvidia-cuda12-avx2-9.9.9"
+
+
+def test_selected_gguf_v2_without_gguf_default_falls_back_to_v1(tmp_path):
+    home = _prefs(
+        tmp_path / "lmstudio",
+        v1=[{"model_format": "gguf", "name": "llama.cpp-x", "version": "1.0"}],
+        v2={"formatDefaults": {}, "versions": {}},
+    )
+    assert installer.selected_gguf(home) == "llama.cpp-x-1.0"
+
+
+def test_selected_gguf_none_when_nothing_recorded(tmp_path):
+    home = tmp_path / "lmstudio"
+    home.mkdir()
+    assert installer.selected_gguf(home) is None

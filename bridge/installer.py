@@ -170,7 +170,19 @@ def our_backends(home: Path) -> list[Path]:
 
 
 def selected_gguf(home: Path) -> str | None:
-    """The GGUF engine LM Studio has selected, as a backend folder name (name-version)."""
+    """The GGUF engine LM Studio has selected, as a backend folder name (name-version).
+
+    LM Studio 0.4.x writes ``.internal/backend-preferences-v2.json`` (a ``formatDefaults`` +
+    ``versions`` map); older builds wrote the v1 list. Read v2 first and fall back to v1, so the
+    engine-selection guard stays honest on current LM Studio instead of reporting a stale choice."""
+    try:
+        v2 = json.loads((home / ".internal" / "backend-preferences-v2.json").read_text())
+        name = (v2.get("formatDefaults") or {}).get("gguf")
+        if name:
+            version = (v2.get("versions") or {}).get(name)
+            return f"{name}-{version}" if version else name
+    except (OSError, ValueError):
+        pass
     try:
         prefs = json.loads((home / ".internal" / "backend-preferences-v1.json").read_text())
     except (OSError, ValueError):
