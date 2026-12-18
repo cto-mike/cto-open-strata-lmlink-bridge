@@ -62,6 +62,10 @@ def server_py(strata_dir: str | None = None) -> Path:
         win = _windows_control_serve()
         if win is not None:
             return win
+    if sys.platform == "darwin":
+        ctl = Path("/Applications/Strata.app/Contents/Resources/control") / "serve" / "server.py"
+        if ctl.is_file():
+            return ctl                                         # the Strata app bundles its control component
     return Path.home() / "Strata" / "serve" / "server.py"          # upstream default (../Strata source checkout)
 
 

@@ -12,8 +12,35 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-18
+
+Minor release on top of v0.3.1: **macOS engine mode** — the Mac side finally gets the
+Windows architecture, where Strata *is* the inference engine instead of a file proxy —
+plus **`config sync`** on the Windows side: register everything a server currently
+serves in one command, no wizard. Motivated by a same-day A/B benchmark on a MacBook Air
+M3 24 GB (Q4_K_XL, thinking mode): Strata-via-bridge **9.3–15.4 tok/s, TTFT 3.9 s, ready
+in ~0.3 s** vs LM Studio's own llama.cpp engine **5.5 tok/s, TTFT 15.1 s, 5m 13s cold
+load** (+69% generation; full record in `PROGRESS.md` and the journal). The old symlink
+mode is kept as a fallback toggle (zero resident processes when idle).
+
 ### Added
 
+- **macOS engine mode (StrataBridge.app 2.0)** — `mac-platform/strata-bridge/engine.sh`
+  grows seven commands: `engine-status`, `engine-list`, `engine-enable [model] [url]`,
+  `engine-start [model]` (headless Strata server, pid tracked), `engine-resync`,
+  `engine-disable`, `engine-uninstall`. They discover Strata's run configs
+  (`~/.local/share/strata/install/strata-*.json`), install the `strata-macos-arm64`
+  backend from the repo's `bridge/` package (**bundled into the app** by `build.sh`, run
+  with Strata's bundled Python 3.12), register placeholder picker entries under
+  `models/strata/<name>/`, select the runtime, and can start the headless server. The
+  applet menu is engine-first; legacy symlink commands (`scan/list/status/enable/
+  disable/select/resync/uninstall`) are unchanged.
+- **macOS installer parity** (`bridge/installer.py`, `bridge/strata_server_patch.py`):
+  `run_configs()` discovers macOS run configs (newest-first, `*.bak` skipped);
+  `start_command_macos()` parses the sibling `run-<model>.sh` or builds the recipe from
+  `/Applications/Strata.app/Contents/Resources/control`; `strata_dir()`/`server_py()`
+  prefer the app's control dir; the shebang launcher's `--python` default prefers the
+  bundled `python3.12` (system python3 may be < 3.10). Windows/Linux paths untouched.
 - `config sync` (2026-12-18): register everything a server is **currently** serving in one
   command — no wizard, no hand-editing. It probes `/v1/models` and, per model id, creates or
   updates the `bridge.json` entry (url, api key, `props.context_length`, `props.modalities` from
@@ -29,6 +56,25 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The split-host wizard now asks for the vision projector explicitly when the probe reports
   vision: a full path, or a bare file name to search for under LM Studio's models folder
   (Enter = the conservative auto-lookup still runs as a fallback).
+
+### Changed
+
+- The prebuilt macOS dist (`mac-platform/strata-bridge/dist/`) is rebuilt as 2.0:
+  engine-mode `engine.sh` + applet, bundled `bridge/` package, ad-hoc signed.
+- **Upgrade path:** re-running `engine-enable` (or the app's *Enable — Strata engine*)
+  migrates a 0.3.x backend install to 0.4.0 — it installs the new backend folder,
+  prunes the old one and re-registers entries; restart LM Studio afterwards so it
+  rescans backends, then re-select if prompted. Verified live on the M3 (0.3.1 → 0.4.0,
+  entry reloaded, chat through LM Studio → bridge → Strata OK).
+
+### Known issues
+
+- If LM Studio resets its GGUF engine selection (updates/reinstalls), bridge entries fail
+  with `llama_model_loader: failed to load model` until the Strata runtime is re-selected
+  (`engine.sh engine-enable`, or the installer's printed fix command).
+- LM Studio 0.4.x keeps engine selection in `backend-preferences-v2.json`; picker
+  identifiers can differ from bridge entry names (subfolders appear as `family@variant`).
+  Both are handled by 2.0's `engine.sh`.
 
 ## [0.3.1] - 2026-12-18
 

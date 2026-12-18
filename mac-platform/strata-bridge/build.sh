@@ -12,9 +12,22 @@ echo "==> Compiling applet"
 rm -rf "$APP"
 /usr/bin/osacompile -o "$APP" "$HERE/main.applescript"
 
-echo "==> Bundling engine + icon"
+echo "==> Bundling engine + bridge package + icon"
 cp "$HERE/engine.sh" "$APP/Contents/Resources/engine.sh"
 chmod +x "$APP/Contents/Resources/engine.sh"
+# Engine mode (Strata as the inference engine) runs the repo's bridge package
+# through Strata's bundled Python. Bundle it so the app is self-contained:
+# engine.sh finds bridge/ next to itself and the installer writes its launcher
+# against this copy.
+BRIDGE_SRC="$(cd "$HERE/../.." && pwd)/bridge"
+if [ -d "$BRIDGE_SRC" ]; then
+	rm -rf "$APP/Contents/Resources/bridge"
+	cp -R "$BRIDGE_SRC" "$APP/Contents/Resources/bridge"
+	find "$APP/Contents/Resources/bridge" -name '__pycache__' -type d -exec rm -rf {} + 2>/dev/null || true
+	echo "    bundled bridge package from $BRIDGE_SRC"
+else
+	echo "    WARNING: $BRIDGE_SRC not found - engine mode will not work in this build" >&2
+fi
 if [ -f "/Applications/Strata.app/Contents/Resources/Strata.icns" ]; then
 	cp "/Applications/Strata.app/Contents/Resources/Strata.icns" "$APP/Contents/Resources/applet.icns"
 fi
@@ -27,7 +40,7 @@ set_plist() { # key type value
 set_plist CFBundleName string "Strata Bridge"
 set_plist CFBundleIdentifier string "ai.strata.bridge"
 set_plist CFBundleIconFile string "applet"
-set_plist CFBundleShortVersionString string "1.0"
+set_plist CFBundleShortVersionString string "2.0"
 set_plist LSMinimumSystemVersion string "13.0"
 
 echo "==> Ad-hoc signing"

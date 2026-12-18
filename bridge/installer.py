@@ -40,7 +40,10 @@ from .__init__ import __version__ as VERSION
 
 HERE = Path(__file__).resolve().parent
 IS_WINDOWS = shim.IS_WINDOWS
-NAME = "strata-windows-x86_64" if IS_WINDOWS else "strata-linux-x86_64-nvidia-cuda12"
+IS_MACOS = sys.platform == "darwin"
+NAME = ("strata-windows-x86_64" if IS_WINDOWS else
+        "strata-macos-arm64" if IS_MACOS else
+        "strata-linux-x86_64-nvidia-cuda12")
 NAME_PREFIX = "cslb-"                        # picker-name prefix for bridge-served models (bridge.json "name_prefix")
 ENGINE = "strata-bridge.exe" if IS_WINDOWS else "strata-bridge"        # the program LM Studio starts
 SERVER_EXE = "llama-server.exe" if IS_WINDOWS else "llama-server"      # the fallback's program
@@ -219,6 +222,8 @@ def fallback_backend(home: Path, arg: str | None) -> Path:
                     found = sorted(backends(home).glob(family + "-*"), key=version_key)
                     if found:
                         break
+            elif IS_MACOS:
+                found = sorted(backends(home).glob("llama.cpp-mac-arm64-apple-metal-advsimd-*"), key=version_key)
             else:
                 found = sorted(backends(home).glob("llama.cpp-linux-x86_64-nvidia-cuda12-avx2-*"), key=version_key)
             cand = found[-1] if found else None
@@ -260,6 +265,10 @@ def as_alias(folder: str) -> str:
 # --------------------------------------------------------------------------------------------- Strata models
 
 def strata_dir(arg: str | None) -> Path:
+    if arg is None and not os.environ.get("STRATA_DIR") and IS_MACOS:
+        control = Path("/Applications/Strata.app/Contents/Resources/control")   # the app's source lives there
+        if (control / "serve" / "server.py").is_file():
+            return control
     d = Path(arg or os.environ.get("STRATA_DIR") or Path.home() / "Strata").expanduser().resolve()
     if not d.is_dir():
         sys.exit(f"Strata folder {d} not found: pass --strata-dir or set STRATA_DIR")
@@ -320,11 +329,35 @@ def start_command_linux(sdir: Path, cfg: Path, port: int) -> dict:
                      "--port", str(port)], "cwd": str(sdir), "from": "built (no run script)"}
 
 
+def start_command_macos(sdir: Path, cfg: Path, port: int) -> dict | None:
+    """macOS: the run-<model>.sh Strata wrote next to the config, else the same command built from the Strata
+    app's control component (its bundled python3.12 running serve/server.py). None when neither exists
+    (install() then treats Strata as started by you, like start_command_win)."""
+    script = sdir / ("run-" + cfg.stem[len("strata-"):] + ".sh")
+    if script.is_file():
+        cwd, argv = str(sdir), None
+        for line in script.read_text().splitlines():
+            w = shlex.split(line)
+            if w[:1] == ["cd"] and len(w) == 2:
+                cwd = w[1]
+            elif w[:1] == ["exec"]:
+                argv = [x for x in w[1:] if x != "--open"]
+        if argv:
+            return {"argv": argv, "cwd": cwd, "from": str(script)}
+    control = Path("/Applications/Strata.app/Contents/Resources/control")
+    py = control / "python" / "bin" / "python3.12"
+    if not py.is_file():
+        return None
+    return {"argv": [str(py), str(control / "serve" / "server.py"), "--engine", "strata", "--config", str(cfg),
+                     "--port", str(port)], "cwd": str(control), "from": "built (Strata app control component)"}
+
+
 def run_configs(paths: list[str], manage: bool, dest: Path, instances: str | None = None) -> list[dict]:
     """The Strata models, from the run configs Strata's setup writes. Windows: every *.json in the instances
-    folder; Linux: every strata-*.json in the Strata folder. Several configs may share one port - Strata
-    runs one model per port - so discovery takes them NEWEST-WRITTEN first: Strata rewrites the live
-    instance's config (and rotates its api key) whenever the served model changes, so the newest file
+    folder; macOS: every strata-*.json in ~/.local/share/strata/install/; Linux: every strata-*.json in the
+    Strata folder. Several configs may share one port - Strata runs one model per port - so discovery takes
+    them NEWEST-WRITTEN first: Strata rewrites the live instance's config (and rotates its api key)
+    whenever the served model changes, so the newest file
     describes what is actually running and the older ones are stale. Explicit --config paths keep the
     order given; the losers are noted, never silently dropped."""
     def newest_first(files) -> list[Path]:
@@ -332,6 +365,13 @@ def run_configs(paths: list[str], manage: bool, dest: Path, instances: str | Non
     if IS_WINDOWS:
         files = [Path(p).resolve() for p in paths] if paths else newest_first(instances_dir(instances).glob("*.json"))
         start = lambda f, port: start_command_win(f, port)
+    elif IS_MACOS:
+        # macOS: Strata's app writes its run configs to ~/.local/share/strata/install/ (Strata's own
+        # source-checkout layout does not apply; strata_dir() would point at the app's control dir).
+        idir = Path.home() / ".local" / "share" / "strata" / "install"
+        files = ([Path(p).resolve() for p in paths] if paths
+                 else newest_first(f for f in idir.glob("strata-*.json") if not f.name.endswith(".bak")))
+        start = lambda f, port: start_command_macos(f.parent, f, port)
     else:
         sdir = strata_dir(None)
         files = [Path(p).resolve() for p in paths] if paths else newest_first(sdir.glob("strata-*.json"))
@@ -490,7 +530,12 @@ def install(a) -> None:
         if engine_src.is_file():
             share_lib(dest / ENGINE, engine_src)
     else:
-        python = a.python or str(HERE.parent / ".venv" / "bin" / "python")
+        python = a.python
+        if not python and IS_MACOS:                       # the system python3 may be too old (>= 3.10 needed)
+            bundled = Path("/Applications/Strata.app/Contents/Resources/control/python/bin/python3.12")
+            if bundled.is_file():
+                python = str(bundled)
+        python = python or str(HERE.parent / ".venv" / "bin" / "python")
         if not Path(python).is_file():
             sys.exit(f"{python} not found: run ./install (it creates the venv with uv)")
         launcher = ("import sys\n"

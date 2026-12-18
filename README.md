@@ -36,12 +36,17 @@ one machine talking to a remote Strata on another — chat, tool calls, 131k con
 verified live; record in [`docs/VALIDATION.md`](docs/VALIDATION.md)); released as v0.1.0, v0.2.0,
 v0.3.0 (2026-12-16: split-host wizard, model-facing naming, key self-healing, context + vision
 capture), then **v0.3.1** (2026-12-18: wizard auto-finds vision projectors, engine-selection
-guard after updates — CHANGELOG.md for the full list).
+guard after updates), then **v0.4.0** (2026-12-18: macOS engine mode — CHANGELOG.md for the full
+list).
 
-macOS path: **Phase 5 delivered** — [`mac-platform/`](mac-platform/README.md) ships *StrataBridge*,
-a symlink-registration app that makes Strata-installed models visible to LM Studio (and thus to
-Bionic over LM Link) with zero copying and zero resident processes. Verified end-to-end:
-Windows 11 (Bionic) → Wi-Fi → MacBook Air M3 24 GB ran Qwen4 35B UD-Q4_K_XL through LM Link.
+macOS path: **engine mode shipped (v0.4.0)** — [`mac-platform/`](mac-platform/README.md) ships
+*StrataBridge* 2.0, which registers the same Windows-style bridge backend in LM Studio: Strata
+**is** the inference engine, and the app's `engine.sh` installs the backend, registers models
+from Strata's run configs, starts the headless server and selects the runtime (measured on a
+MacBook Air M3 24 GB: 9.3–15.4 tok/s vs 5.5 for LM Studio's own llama.cpp engine, TTFT 3.9 s vs
+15.1 s — A/B record in the repo journal). The original symlink-registration mode (zero copying,
+zero resident processes) is kept as a fallback toggle. Verified end-to-end both ways: Windows 11
+(Bionic) → Wi-Fi → MacBook Air M3 24 GB ran Qwen4 35B UD-Q4_K_XL through LM Link.
 
 Tested models & platforms: [`TESTED.md`](TESTED.md) — every test run records the model loaded and
 the platform there (PROGRESS rule 6).
@@ -56,7 +61,7 @@ Requirements: Windows 10/11, LM Studio installed, Strata set up with at least on
 # 2. install the backend into LM Studio (reads your Strata run configs)
 .\install.ps1
 # 3. select the runtime and restart LM Studio (backends are scanned at startup)
-lms runtime select strata-windows-x86_64@0.3.1
+lms runtime select strata-windows-x86_64@0.4.0
 ```
 
 Prefer questions to commands? `.\wizard.ps1` — a guided flow that detects your setup, asks for

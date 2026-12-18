@@ -10,7 +10,7 @@
 		</data>
 		<key>Resources/Scripts/main.scpt</key>
 		<data>
-		ToDkJpe5r9eSVml5TEAxAmoV/aE=
+		0EoPyN7FHNfd7CXZ8daVXmYGMxA=
 		</data>
 		<key>Resources/applet.icns</key>
 		<data>
@@ -20,9 +20,41 @@
 		<data>
 		ar5xmDs9mPpaINVXiVlVqUCB8ao=
 		</data>
+		<key>Resources/bridge/__init__.py</key>
+		<data>
+		4iv9ieui58ps891smI2s1pK8rME=
+		</data>
+		<key>Resources/bridge/config.py</key>
+		<data>
+		maSc+L3ZCFg7Jh3YpEi0PySBnA0=
+		</data>
+		<key>Resources/bridge/configtool.py</key>
+		<data>
+		2uU1cqCc0x0vssZk8F5mrfXg5qM=
+		</data>
+		<key>Resources/bridge/core.py</key>
+		<data>
+		+nfsxsc/nd+E32YRMrHcroPuTys=
+		</data>
+		<key>Resources/bridge/installer.py</key>
+		<data>
+		MJCoGth4IkU6casBMkCnblhZ46k=
+		</data>
+		<key>Resources/bridge/shim.py</key>
+		<data>
+		8C8LPnwDGFN6tKGKbfQYMPDYUK0=
+		</data>
+		<key>Resources/bridge/strata_server_patch.py</key>
+		<data>
+		Y0CCNummWLR4sImMu30LmcrjG9c=
+		</data>
+		<key>Resources/bridge/wizard.py</key>
+		<data>
+		CdGeaLth7WRMNErb+jhX9ttjLjw=
+		</data>
 		<key>Resources/engine.sh</key>
 		<data>
-		VCmhcR7CGb+p6UrAmQeMZlvuy/o=
+		MR1MbNEfUroshkVmKS+9NleqQjY=
 		</data>
 	</dict>
 	<key>files2</key>
@@ -42,11 +74,11 @@
 		<dict>
 			<key>hash</key>
 			<data>
-			ToDkJpe5r9eSVml5TEAxAmoV/aE=
+			0EoPyN7FHNfd7CXZ8daVXmYGMxA=
 			</data>
 			<key>hash2</key>
 			<data>
-			XYeT+aJm27O4PawvA5p4unRpwDr4Hj3PFsdPDAWsalQ=
+			m5dpuyaoakCNrw0K92VbsSgM/ppnXNnJjrYc0NsadLU=
 			</data>
 		</dict>
 		<key>Resources/applet.icns</key>
@@ -71,15 +103,103 @@
 			NV2dNLwgykV7aWfTBywUILBA9Lidl7F51PrkQw77SbM=
 			</data>
 		</dict>
+		<key>Resources/bridge/__init__.py</key>
+		<dict>
+			<key>hash</key>
+			<data>
+			4iv9ieui58ps891smI2s1pK8rME=
+			</data>
+			<key>hash2</key>
+			<data>
+			6G+XVblpAZ1lf6DODJHjGe3VWcyQ6UBHMo+O2twsBmY=
+			</data>
+		</dict>
+		<key>Resources/bridge/config.py</key>
+		<dict>
+			<key>hash</key>
+			<data>
+			maSc+L3ZCFg7Jh3YpEi0PySBnA0=
+			</data>
+			<key>hash2</key>
+			<data>
+			z1M36XYdluw4Du39OXxf09GWA/yNKHyiKEXBfbsSTl4=
+			</data>
+		</dict>
+		<key>Resources/bridge/configtool.py</key>
+		<dict>
+			<key>hash</key>
+			<data>
+			2uU1cqCc0x0vssZk8F5mrfXg5qM=
+			</data>
+			<key>hash2</key>
+			<data>
+			v9zDDUFcPHTUNol4DwRJdgvbQhL2H8GuqyJd1mKOtQI=
+			</data>
+		</dict>
+		<key>Resources/bridge/core.py</key>
+		<dict>
+			<key>hash</key>
+			<data>
+			+nfsxsc/nd+E32YRMrHcroPuTys=
+			</data>
+			<key>hash2</key>
+			<data>
+			o5t5sIvO5KZRIjHoKR+CUb7D9Um6Z/gteL8r6Robe/4=
+			</data>
+		</dict>
+		<key>Resources/bridge/installer.py</key>
+		<dict>
+			<key>hash</key>
+			<data>
+			MJCoGth4IkU6casBMkCnblhZ46k=
+			</data>
+			<key>hash2</key>
+			<data>
+			PY5u5Peym8fV9DDtzB5v5CZ+6QjeUSFWKDFiF2/q+vc=
+			</data>
+		</dict>
+		<key>Resources/bridge/shim.py</key>
+		<dict>
+			<key>hash</key>
+			<data>
+			8C8LPnwDGFN6tKGKbfQYMPDYUK0=
+			</data>
+			<key>hash2</key>
+			<data>
+			80POdKJRLmvYHX2HaXo3KLh7R3Og366+bI9TDML+RsQ=
+			</data>
+		</dict>
+		<key>Resources/bridge/strata_server_patch.py</key>
+		<dict>
+			<key>hash</key>
+			<data>
+			Y0CCNummWLR4sImMu30LmcrjG9c=
+			</data>
+			<key>hash2</key>
+			<data>
+			qOmTyLaZnlx/O6tRi+7gcOWrWOxPqoOmVkvJOeIsbnw=
+			</data>
+		</dict>
+		<key>Resources/bridge/wizard.py</key>
+		<dict>
+			<key>hash</key>
+			<data>
+			CdGeaLth7WRMNErb+jhX9ttjLjw=
+			</data>
+			<key>hash2</key>
+			<data>
+			yMwNWzedt444srRM22ZyE7BDpzh7h4Gt96YX9cOalCI=
+			</data>
+		</dict>
 		<key>Resources/engine.sh</key>
 		<dict>
 			<key>hash</key>
 			<data>
-			VCmhcR7CGb+p6UrAmQeMZlvuy/o=
+			MR1MbNEfUroshkVmKS+9NleqQjY=
 			</data>
 			<key>hash2</key>
 			<data>
-			ftECymv09EZa3MeVFYuT1ir0XlgchrdKvZUExFlxctE=
+			i1225WPWwuHXaRcEYZyj6Irbda9LQ+Ul0x4YxOi4cps=
 			</data>
 		</dict>
 	</dict>

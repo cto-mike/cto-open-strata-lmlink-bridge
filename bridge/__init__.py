@@ -2,4 +2,4 @@
 
 Designed for CTO, 2026. In memory of J.J., N.O. and other absent friends.
 """
-__version__ = "0.3.1"
+__version__ = "0.4.0"
