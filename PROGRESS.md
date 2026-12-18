@@ -18,6 +18,12 @@
 
 ## Resume here
 
+- **Known-good record added for the current .152 model (2026-12-18 17:10 EST):** user asked for a
+  known-good config for the current models; both existing records pointed at placeholder paths in
+  backend folders already gone (0.2.0/0.3.0). Added `20261218T220849-422109.json` via the wizard's
+  own `save_known_good` (split-host `.152:47832`, model `qwen4-35b-a3b-ud-q4_k_xl`, ctx 262144,
+  vision true, api key carried from the live registry, gguf = the 0.4.0 placeholder). The wizard
+  now offers it first for a one-keystroke reload. Journal entry below.
 - **v0.4.0 installed live (0.3.0 -> 0.4.0) + engine-selection reader fixed (2026-12-18 09:20
   EST):** user: "Kindly run the install for me and verify it." Split-host safe path: backup
   bridge.json -> `install.ps1 --no-models` (old backend folder removed, picker links survive as
@@ -349,7 +355,7 @@
   Details in the journal below.
 - **Next action:** commit this work, re-run the public mirror, push both forges — the only step
   left; then Phase 4b / OQ-5/7/8 follow-ups as before.
-- **Last updated:** 2026-12-18 09:25 EST (GMT-5, machine local time)
+- **Last updated:** 2026-12-18 17:10 EST (GMT-5, machine local time)
 
 ## Phase status
 
@@ -1062,6 +1068,19 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-18 17:10 EST (GMT-5) - known-good record added for the current .152 model
+
+- **User:** "A known good configuration was not created for the current models for .152, can you
+  add one?" Correct: both existing records pointed at placeholder paths inside backend folders
+  already gone (0.2.0 / 0.3.0 - removed by the upgrades), so neither could re-register its model.
+- Added via the wizard's own `save_known_good` (byte-format compatible with a wizard run):
+  `20261218T220849-422109.json` - split-host `http://192.168.11.152:47832`, model
+  `qwen4-35b-a3b-ud-q4_k_xl`, serves = the id itself (no rename), ctx 262144, vision true,
+  api key carried from the live registry (read at runtime, never printed), gguf = the 0.4.0
+  placeholder (existence verified). The wizard now offers it first for a one-keystroke reload
+  (it probes before installing; a stale key or a switched-back model is reported, not fatal).
+  Old records kept untouched (restoring them is safe: `--no-models` keeps the live registry).
 
 ### 2026-12-18 09:25 EST (GMT-5) - v0.4.0 live load PASS (user-confirmed); Inkling vision will follow the server
 
