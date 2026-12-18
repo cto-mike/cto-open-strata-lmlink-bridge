@@ -536,6 +536,62 @@ def test_offer_runtime_select_skip_and_run(tmp_path, capsys, monkeypatch):
     assert "selected" in out
 
 
+def _vision_home(tmp, name="qwen4-35b-a3b-gsq-rco-iq3_xxs", mmproj=None, family_dir="Qwen4-35B-A3B-GGUF"):
+    """A home with our backend installed, one vision entry without mmproj recorded, the picker
+    folder in place, and (optionally) a candidate projector under the models root."""
+    home = make_home(tmp)
+    d = dest(home)
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "backend-manifest.json").write_text(json.dumps({"name": installer.NAME}))
+    (d / "bridge.json").write_text(json.dumps({"models": [
+        {"name": name, "props": {"modalities": {"vision": True}}}, ]}, indent=2))
+    root = home / "models"
+    (root / "strata" / name).mkdir(parents=True)
+    if mmproj:
+        sdir = root / family_dir
+        sdir.mkdir(parents=True, exist_ok=True)
+        (sdir / mmproj).write_bytes(b"M" * 1024)
+    return home
+
+
+def test_offer_projector_link_links_and_records(tmp_path, capsys):
+    home = _vision_home(tmp_path, mmproj="mmproj-F32.gguf")
+    inp = _ScriptedInput(["Y"])
+    wizard.offer_projector_link(home, "qwen4-35b-a3b-gsq-rco-iq3_xxs", inp)
+    out = capsys.readouterr().out
+    assert "family match" in out and "Reload the model" in out
+    tgt = home / "models" / "strata" / "qwen4-35b-a3b-gsq-rco-iq3_xxs" / "mmproj-F32.gguf"
+    assert tgt.is_file() and tgt.stat().st_size == 1024          # linked into the picker folder
+    entry = json.loads((dest(home) / "bridge.json").read_text())["models"][0]
+    assert entry["mmproj"] == str(tgt)                           # the in-folder copy is recorded
+
+
+def test_offer_projector_link_skip_keeps_entry_clean(tmp_path, capsys):
+    home = _vision_home(tmp_path, mmproj="mmproj-F32.gguf")
+    wizard.offer_projector_link(home, "qwen4-35b-a3b-gsq-rco-iq3_xxs", _ScriptedInput(["n"]))
+    out = capsys.readouterr().out
+    assert "skipped" in out and "not offered" in out
+    entry = json.loads((dest(home) / "bridge.json").read_text())["models"][0]
+    assert not entry.get("mmproj")
+
+
+def test_offer_projector_link_wrong_family_is_not_offered(tmp_path, capsys):
+    home = _vision_home(tmp_path, mmproj="mmproj-F32.gguf", family_dir="Mistral-Small-GGUF")
+    inp = _ScriptedInput([])                                     # must never ask about a stranger
+    wizard.offer_projector_link(home, "qwen4-35b-a3b-gsq-rco-iq3_xxs", inp)
+    out = capsys.readouterr().out
+    assert inp.asked == [] and "no projector file" in out
+
+
+def test_offer_projector_link_no_vision_no_ask(tmp_path, capsys):
+    home = _vision_home(tmp_path, mmproj="mmproj-F32.gguf")
+    (dest(home) / "bridge.json").write_text(json.dumps({"models": [
+        {"name": "qwen4-35b-a3b-gsq-rco-iq3_xxs"}]}))            # no props at all
+    inp = _ScriptedInput([])
+    wizard.offer_projector_link(home, "qwen4-35b-a3b-gsq-rco-iq3_xxs", inp)
+    assert inp.asked == [] and capsys.readouterr().out == ""
+
+
 def test_saved_split_restore_installs(tmp_path, capsys):
     home = make_home(tmp_path)
     wizard.save_known_good(home, {"kind": "split-host", "url": "http://127.0.0.1:1",

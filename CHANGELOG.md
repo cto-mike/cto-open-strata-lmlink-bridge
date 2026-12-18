@@ -12,6 +12,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Vision capability adaptation (2026-12-18): the wizard now closes the loop for vision-capable
+  remote models. Props (context length, modalities) were already probed from the server and
+  recorded per entry; what Bionic additionally needs is an `mmproj-*.gguf` file next to the
+  picker GGUF. After a successful split-host install (fresh or from a known-good record), if the
+  entry advertises vision and records no projector, the wizard searches this machine's models
+  root for a family-matching projector (folder shares the model's first token plus at least two
+  more — deliberately conservative, a stranger's projector is never offered) and asks to link it
+  into `strata/<name>/` and record the in-folder copy. Four new tests (suite: 131).
+
 ## [0.3.0] - 2026-12-16
 
 Phase 4b closed: the split-host topology (bridge on one machine, Strata on another) validated live

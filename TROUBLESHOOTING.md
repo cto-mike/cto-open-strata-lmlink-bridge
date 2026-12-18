@@ -298,7 +298,11 @@ still said "The current model can't view images").
 
 LM Studio decides a model can take images by the presence of an **`mmproj-*.gguf` file next to the
 model GGUF** in its models folder — not from `/props`. Split-host entries have no projector linked
-by default, so the model looks text-only. Fix (mirrors what the installer does for local installs):
+by default, so the model looks text-only. Since 2026-12-18 the wizard handles this for you: after
+a split-host install (fresh or restored from a known-good record), a vision entry with no recorded
+projector triggers a search of your models folder for a family match, and one "Y" links it and
+records it. For an existing entry, or if you declined the offer, do it by hand (mirrors what the
+installer does for local installs):
 
 1. Find the model's projector file, e.g.
    `D:\AI\lmstudio\models\unsloth\Inkling-2-Mini-GGUF\mmproj-F32.gguf`

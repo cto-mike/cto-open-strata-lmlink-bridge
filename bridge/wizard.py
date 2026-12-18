@@ -29,6 +29,7 @@ Options (anything else is passed through to `install`, e.g. --manage, --select, 
 """
 import json
 import os
+import re
 import subprocess
 import sys
 from collections import namedtuple
@@ -306,6 +307,80 @@ def offer_runtime_select(home: Path, input_fn=input) -> None:
         print(f"    {cmd}" + ("   (on the clipboard)" if copy_to_clipboard(cmd) else ""))
         if installer.IS_WINDOWS and spawn_powershell_window(cmd):
             print("    (a PowerShell window is open with the command, ready to copy)")
+
+
+# --------------------------------------------------------------------------------------------- vision projector
+
+def _tokens(text: str) -> set[str]:
+    return {t for t in re.split(r"[^0-9a-z]+", text.lower()) if t}
+
+
+def find_projector(root: Path, model_id: str) -> Path | None:
+    """Look for an mmproj-*.gguf on this machine that looks like it belongs to this model family:
+    the file's folder name must contain the model's first token and share at least two more
+    ('qwen4-35b-a3b-gsq-...' matches Qwen4-35B-A3B-GGUF; 'Inkling-2-Mini-GGUF' matches
+    'inkling-2-mini-...'). A projector from a DIFFERENT family loads or misbehaves silently, so
+    the match is deliberately conservative - returning None is a fine answer."""
+    toks = [t for t in re.split(r"[^0-9a-z]+", model_id.lower()) if t]
+    if not toks:
+        return None
+    want = set(toks)
+    best, best_score = None, 0
+    try:
+        cands = list(root.rglob("mmproj*.gguf"))
+    except OSError:
+        return None
+    for c in cands:
+        parent = _tokens(str(c.parent))
+        if toks[0] not in parent or "strata" in parent:   # the picker folder's own copy is already in place
+            continue
+        score = len(want & parent)
+        if score > best_score:
+            best, best_score = c, score
+    return best if best_score >= 3 else None
+
+
+def offer_projector_link(home: Path, name: str, input_fn=input) -> None:
+    """The remote model advertises vision but the entry records no projector: Bionic keys its
+    image button off an mmproj-*.gguf file next to the picker GGUF, not off the props. Find a
+    family match on this machine and offer the self-contained setup the installer expects - link
+    it into strata/<name>/ and record THAT copy, so a re-install keeps working even if the
+    original folder moves."""
+    cfg_path = cfg = entry = None
+    for d in installer.our_backends(home):
+        c = installer.read_json(d / "bridge.json")
+        e = next((m for m in c.get("models", [])
+                  if isinstance(m, dict) and m.get("name") == name), None)
+        if e is not None:
+            cfg_path, cfg, entry = d / "bridge.json", c, e
+            break
+    if entry is None or entry.get("mmproj"):
+        return
+    if not (((entry.get("props") or {}).get("modalities") or {}).get("vision")):
+        return
+    root = installer.models_root(home)
+    folder = root / "strata" / name
+    if not folder.is_dir():
+        return
+    src = find_projector(root, name)
+    if src is None:
+        print("\n  The model advertises vision, but no projector file for it was found on this")
+        print("  machine. Bionic will not offer an image option until an mmproj-*.gguf sits next")
+        print("  to the picker GGUF - copy one in, then record it (TROUBLESHOOTING.md, the")
+        print("  'vision (image input) not offered' section).")
+        return
+    print("\n  The model advertises vision. Bionic's image button keys off an mmproj-*.gguf")
+    print("  next to the picker GGUF (not the props). A family match on this machine:")
+    print(f"    {src}")
+    if _ask("Link it into the model's folder and record it?", default="Y",
+            input_fn=input_fn).lower() not in ("y", "yes", ""):
+        print("  skipped - TROUBLESHOOTING.md 'vision (image input) not offered' shows how later.")
+        return
+    tgt = folder / (src.name if src.name.startswith("mmproj") else "mmproj-" + src.name)
+    installer.share_model(tgt, src)
+    entry["mmproj"] = str(tgt)
+    cfg_path.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print("  recorded. Reload the model in LM Studio - Bionic should now offer images.")
 
 
 # --------------------------------------------------------------------------------------------- known-good configs
@@ -599,6 +674,7 @@ the server's address, its port, its api key, and where the model file (GGUF) is 
         if p:
             print(f"\n  saved a known-good record: {p.name} - the wizard offers it for a "
                   f"one-keystroke reload next time.")
+        offer_projector_link(home, name, input_fn)     # vision advertised but no projector recorded?
     return rc, url
 
 
@@ -716,6 +792,8 @@ def main(argv: list[str] | None = None, input_fn=input) -> int:
                     default="Y", input_fn=input_fn).lower() in ("y", "yes", ""):
                 rc, url = install_saved_split(home, prof, Path(args.standin), passthrough, fwd)
                 offer_runtime_select(home, input_fn)
+                if rc == 0 and prof.get("model"):
+                    offer_projector_link(home, prof["model"], input_fn)
                 closing(url)
                 return rc
             if prof.get("kind") == "same-machine":
