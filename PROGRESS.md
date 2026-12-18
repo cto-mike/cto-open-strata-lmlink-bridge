@@ -18,16 +18,16 @@
 
 ## Resume here
 
-- **Vision passthrough: Qwen4's projector linked live; wizard now auto-searches for one
-  (2026-12-18 00:22 EST):** user asked how to pass the remote model's capabilities (vision) to the
-  bridged connection and adapt for new models. Props passthrough already adapts (the wizard probes
-  `/v1/models` per install and records `input_modalities` + `context_length` into the entry). The
-  real gap was the other lever: Bionic's image button keys off an `mmproj-*.gguf` next to the
-  picker GGUF. Live: hard-linked the unsloth Qwen4 projector into the picker folder and recorded
-  the in-folder copy (self-contained, Inkling pattern); user to reload + test images (TESTED row
-  PENDING). Durable: after a successful split-host install the wizard now searches the models
-  root for a family-matching projector and offers to link + record it (4 new tests). Journal
-  entry below.
+- **Vision passthrough COMPLETE — Qwen4 image input confirmed working (2026-12-18 00:30 EST):**
+  user asked how to pass the remote model's capabilities (vision) to the bridged connection and
+  adapt for new models. Props passthrough already adapts (the wizard probes `/v1/models` per
+  install and records `input_modalities` + `context_length` into the entry). The real gap was the
+  other lever: Bionic's image button keys off an `mmproj-*.gguf` next to the picker GGUF. Live:
+  hard-linked the unsloth Qwen4 projector into the picker folder and recorded the in-folder copy
+  (self-contained, Inkling pattern) — **user confirmed "Vision support now working after lm studio
+  reload and bionic restart"** (TESTED row PASS). Durable: after a successful split-host install
+  the wizard now searches the models root for a family-matching projector and offers to link +
+  record it (4 new tests). Journal entry below.
 - **Qwen4 split-host PASS on v0.3.0; update-reverts-selection guard shipped (2026-12-18 ~05:00
   EST):** user loaded Qwen4-35B-A3B-GSQ-RCO on the remote Strata and ran the wizard; the load
   failed `unknown model architecture: ''` because the 0.2.0→0.3.0 engine replacement had reset
@@ -291,7 +291,7 @@
   Details in the journal below.
 - **Next action:** commit this work, re-run the public mirror, push both forges — the only step
   left; then Phase 4b / OQ-5/7/8 follow-ups as before.
-- **Last updated:** 2026-12-18 00:22 EST (GMT-5, machine local time)
+- **Last updated:** 2026-12-18 00:30 EST (GMT-5, machine local time)
 
 ## Phase status
 
@@ -1025,8 +1025,10 @@ reading of the session before it.)
   `models\unsloth\Qwen4-35B-A3B-GGUF\mmproj-F32.gguf` (1.66 GiB) into
   `models\strata\qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated\` and recorded the entry's `mmproj` at
   the **picker-folder copy** via `config add-model --set mmproj=...` (installer keeps in-folder
-  projectors on re-runs even if a recorded source goes missing). User to reload the model and test
-  an image in Bionic — TESTED row PENDING until confirmed.
+  projectors on re-runs even if a recorded source goes missing). **Confirmed 00:30 EST:** user —
+  "Vision support now working after lm studio reload and bionic restart." TESTED row flipped to
+  PASS; this closes the last open item of the vision work (OQ-5 family fully validated on Qwen4
+  as well as Inkling).
 - **Adaptation shipped (wizard):** after a successful split-host install — fresh or restored from a
   known-good record — if the entry advertises vision and records no projector, the wizard searches
   the models root for a family-matching `mmproj-*.gguf` (candidate folder must contain the model
