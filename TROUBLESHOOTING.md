@@ -160,6 +160,22 @@ Related but different: a `401 Invalid API Key` from the **bridge itself** (not S
 bridge has an incoming `key` configured that LM Studio is not sending — that is split-host /
 incoming-auth territory; use `config.ps1` (see "Two computers" in the README).
 
+## Symptom: `error loading model: unknown model architecture: ''`
+
+Seen 2026-12-17 after updating the engine 0.2.0 → 0.3.0: LM Studio loads the bridge's
+placeholder GGUF with its **native llama.cpp** instead of starting the bridge, and llama.cpp
+reports the empty architecture of the 24-byte stub. The bridge was never invoked (no
+`strata-bridge.log` appears in the engine folder).
+
+- **Cause:** LM Studio's engine selection is per `name@version`. A version bump installs a new
+  runtime folder and the selection falls back to the default llama.cpp runtime. Same happens on a
+  fresh machine where the final select step was skipped.
+- **Fix:** `lms runtime select strata-windows-x86_64@<version>` (the exact command is printed by
+  the installer's WARNING when the selection is not Strata, offered by the wizard at the end, and
+  flagged by `doctor.ps1`), then restart LM Studio / Bionic.
+- **Verify:** `lms runtime ls` shows the ✓ on `strata-windows-x86_64@<version>`, and a
+  `strata-bridge.log` appears in the engine folder after a load attempt.
+
 ## Symptom: load fails or hangs — "upstream not reachable"
 
 - The bridge is a **pure forwarder**: it never starts Strata itself. Something must already be

@@ -590,8 +590,16 @@ def install(a) -> None:
             lms(lms_exe(home, a.lms), "runtime", "select", as_alias(dest.name))
             say("selected", "engine selection: Strata for GGUF")
     else:
-        print(f"  note      to use Strata for GGUF models, run:  lms runtime select {as_alias(dest.name)}"
-              f"\n            then restart LM Studio (backends are scanned at startup)")
+        sel = selected_gguf(home)
+        if sel == dest.name:
+            say("unchanged", "engine selection (Strata)", True)
+        else:
+            print(f"\n  WARNING   Strata is NOT LM Studio's selected GGUF engine (currently selected: "
+                  f"{sel or 'none'}).")
+            print(f"            LM Studio would load strata GGUFs with native llama.cpp and fail with")
+            print(f"            \"error loading model: unknown model architecture: ''\".")
+            print(f"            Fix:  lms runtime select {as_alias(dest.name)}")
+            print(f"            then restart LM Studio (backends are scanned at startup)\n")
     print_settings(home, models, only_problems=True)
     if newer := newer_llama(home, fb):
         print(f"note: LM Studio has a newer llama.cpp ({newer.name}); other models keep running on {fb.name}. "

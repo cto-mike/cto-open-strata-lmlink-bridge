@@ -18,6 +18,17 @@
 
 ## Resume here
 
+- **Qwen4 split-host PASS on v0.3.0; update-reverts-selection guard shipped (2026-12-18 ~05:00
+  EST):** user loaded Qwen4-35B-A3B-GSQ-RCO on the remote Strata and ran the wizard; the load
+  failed `unknown model architecture: ''` because the 0.2.0→0.3.0 engine replacement had reset
+  LM Studio's engine selection to the default llama.cpp runtime (the placeholder GGUF went to the
+  native loader — the bridge was never invoked). Fix: `lms runtime select
+  strata-windows-x86_64@0.3.0` + Bionic restart — user confirmed it responds. Kept the
+  `name@version` runtime naming (LM Studio keys selection/updates on it) and hardened the
+  *re-selection* instead: install now checks the live selection and prints a WARNING with the fix
+  command when Strata isn't selected (D9 intact — still never changes it on its own);
+  TROUBLESHOOTING gains the symptom section; doctor's selection check already covers it.
+  Design discussion + TESTED row in the 2026-12-18 journal entry below.
 - **Phase 4b CLOSED; docs finalized; v0.3.0 release (2026-12-16 06:10 EST):** with the split-host
   validation proven live (chat, tools, context, vision — TESTED rows above) and the user's
   confirmation, Phase 4b is marked COMPLETE (two optional drills recorded in `docs/VALIDATION.md`;
@@ -270,7 +281,7 @@
   Details in the journal below.
 - **Next action:** commit this work, re-run the public mirror, push both forges — the only step
   left; then Phase 4b / OQ-5/7/8 follow-ups as before.
-- **Last updated:** 2026-12-16 06:10 EST (GMT-5, machine local time)
+- **Last updated:** 2026-12-18 05:00 EST (GMT-5, machine local time)
 
 ## Phase status
 
@@ -983,6 +994,33 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-18 05:00 EST (GMT-5) - Qwen4 split-host PASS after re-select; update-reverts-selection guarded
+
+- **Live:** user loaded Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-abliterated on the remote Strata
+  (`strata-server.local:47832`), ran the wizard on the v0.3.0 install (entry
+  `qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated`, 131k ctx recorded, placeholder GGUF + picker link
+  created). Bionic load failed `error loading model: unknown model architecture: ''`.
+  Diagnosis (read-only): no `strata-bridge.log` in the 0.3.0 folder → the bridge never ran;
+  `lms runtime ls` showed the ✓ on `llama.cpp-nvidia-cuda13@2.87.1` — the 0.2.0→0.3.0 engine
+  replacement reset the selection, so LM Studio fed the 24-byte placeholder to the native llama.cpp
+  loader. Fixed with `lms runtime select strata-windows-x86_64@0.3.0`; user confirmed "It responds
+  now after restarting Bionic." (TESTED row added.)
+- **Design question (user): should the runtime name drop the version so the selection survives
+  updates?** Decision: **no — keep `name@version`.** LM Studio's runtime system is version-scoped
+  (ls/select/get/update all key on it; manifests carry versions; two versions can coexist for
+  rollback). A stable unversioned name would fight that system: constant-version manifests break
+  `lms runtime update` semantics and LM Studio's caching, and overwriting a folder in place risks a
+  half-updated runtime. The actual problem is only that the *selection* reverts on version change —
+  so harden re-selection, not naming.
+- **Guards shipped (this commit):** (1) `install` (without `--select`) now reads the live selection
+  (`selected_gguf`) and, when Strata isn't selected, prints a WARNING naming the current selection,
+  the exact `unknown model architecture: ''` symptom it causes, and the fix command — instead of the
+  old quiet "note" (which the 2026-12-17 update slipped past). D9 respected: selection is still
+  never changed on its own; `--select` and the wizard's offer remain explicit user choices.
+  (2) TROUBLESHOOTING gains a symptom section for the `''` architecture error (cause: selection
+  resets on version bump / fresh machine; fix + verify steps). (3) `doctor.ps1`'s engine-selection
+  check already existed and catches this on demand.
 
 ### 2026-12-16 06:25 EST (GMT-5) - v0.3.0 release completed on both forges
 
