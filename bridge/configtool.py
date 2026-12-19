@@ -28,6 +28,8 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
+from .config import normalize_url
+
 SERVER = "SERVER"      # the Strata machine (the model server)
 CLIENT = "CLIENT"      # the LM Studio / Bionic machine
 UNKNOWN = "?"
@@ -266,7 +268,7 @@ def cmd_add_model(a) -> None:
         entry = {"name": a.name}
         models.append(entry)
     if a.url:
-        entry["url"] = a.url
+        entry["url"] = normalize_url(a.url)      # trailing /v1 (Strata's UI shows it attached) dropped
     if a.api_key:
         entry["api_key"] = a.api_key
         entry.pop("api_key_env", None)
@@ -404,7 +406,7 @@ Rule of thumb: bridge.json lives on the CLIENT; Strata run configs live on the S
 
 def cmd_probe(a) -> None:
     """Ask an upstream (Strata or any OpenAI-compatible server) what it is: /health + /v1/models."""
-    url = a.url.rstrip("/")
+    url = normalize_url(a.url)
     host = urlsplit(url).hostname or ""
     if host in ("127.0.0.1", "localhost", "::1"):
         print("note: 127.0.0.1 means THIS computer - on the client machine, probe the server's address")
@@ -483,7 +485,7 @@ def cmd_sync(a) -> None:
 
     # where to sync from: flags win, else the first entry that has a url
     seed = next((m for m in models if isinstance(m, dict) and m.get("url")), None)
-    url = (getattr(a, "url", None) or (seed or {}).get("url") or "").rstrip("/")
+    url = normalize_url(getattr(a, "url", None) or (seed or {}).get("url") or "")
     key = getattr(a, "api_key", None)
     if key is None and seed is not None:
         if seed.get("api_key_env"):

@@ -79,3 +79,18 @@ def port_of(entry):
     """The TCP port of an entry's upstream url."""
     p = urlsplit(entry.get("url", "http://127.0.0.1:8080")).port
     return p if p else (443 if entry.get("url", "").startswith("https") else 80)
+
+
+def normalize_url(url):
+    """The upstream's base url: scheme + host[:port], trailing slashes removed - and a trailing
+    ``/v1`` dropped too. The bridge appends the API paths itself (``/v1/models``,
+    ``/v1/chat/completions``, ...), so a url pasted with the ``/v1`` Strata shows would otherwise
+    produce ``/v1/v1/...``. This is the common case for tunnel urls (Cloudflare quick tunnels,
+    Pangolin), which users copy from Strata's UI with the ``/v1`` attached. A deeper path prefix
+    (``https://host/strata``) is kept as-is: the engine concatenates onto it, which is what a
+    path-preserving proxy wants. https is accepted everywhere (the engine uses HttpWebRequest and
+    the tools urllib, both speak TLS with normal certificate validation)."""
+    u = str(url or "").strip().rstrip("/")
+    if u.lower().endswith("/v1"):
+        u = u[:-3].rstrip("/")
+    return u

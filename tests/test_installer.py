@@ -324,6 +324,21 @@ def test_auto_protect_running_upstream(tmp_path):
         srv.shutdown()
 
 
+def test_config_install_carries_installed_registry_entries(tmp_path):
+    """--config installs/updates ONE entry: entries already in bridge.json (split-host stand-ins,
+    add-model runs) are not run configs and must ride along - a second entry's install once pruned
+    the first one's registry entry and picker folder (2026-12-18 live run)."""
+    home, _ = make_home(tmp_path)
+    cfg_a, _ = make_instance(tmp_path, name="entry-a", port=59997)
+    run_install(home, [cfg_a], tmp_path)
+    cfg_b, _ = make_instance(tmp_path, name="entry-b", port=59998)
+    run_install(home, [cfg_b], tmp_path)
+    reg = json.loads((dest(home) / "bridge.json").read_text())
+    assert sorted(m["name"] for m in reg["models"]) == ["entry-a", "entry-b"]   # the earlier entry survived
+    assert (home / "models" / "strata" / "entry-a" / "cslb-entry-a.gguf").is_file()
+    assert (home / "models" / "strata" / "entry-b" / "cslb-entry-b.gguf").is_file()
+
+
 # --------------------------------------------------------------------------------------------- uninstall / status
 
 def test_uninstall_roundtrip(tmp_path):

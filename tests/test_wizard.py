@@ -483,6 +483,21 @@ def test_wizard_split_host_with_gguf(tmp_path, capsys, mock_upstream):
     assert "answers" in out and "Served models" in out      # the wizard confirmed the server live
 
 
+def test_wizard_split_host_tunnel_url_kept(tmp_path, capsys, mock_upstream):
+    """The address answered as a full URL (the Cloudflare/Pangolin tunnel branch) must reach the
+    stand-in and bridge.json as "url" - the fresh-question path once dropped it and registered
+    http://host:443 instead of the tunnel's https (2026-12-18 live run)."""
+    home = make_home(tmp_path)
+    inp = _ScriptedInput([mock_upstream, "k", "", "", "", "n"])
+    # full URL (no port question), key, name (empty -> the served default), no GGUF, accept the
+    # placeholder (Enter), skip the runtime-select question
+    assert wizard.main(wizard_args(home, tmp_path), input_fn=inp) == 0
+    standin = json.loads((tmp_path / "client-model.json").read_text())
+    assert standin["url"] == mock_upstream and "host" not in standin and "port" not in standin
+    reg = json.loads((dest(home) / "bridge.json").read_text())
+    assert reg["models"][0]["url"] == mock_upstream
+
+
 def test_wizard_split_host_renamed_records_serves(tmp_path, capsys, mock_upstream):
     """2026-12-16 live test: the picker name (pc2-inkling-2-mini-sq-20) differed from what Strata
     serves (inkling-2-mini-sq-20). The wizard offers to record the mapping; it must land in the
@@ -590,6 +605,27 @@ def test_offer_projector_link_no_vision_no_ask(tmp_path, capsys):
     inp = _ScriptedInput([])
     wizard.offer_projector_link(home, "qwen4-35b-a3b-gsq-rco-iq3_xxs", inp)
     assert inp.asked == [] and capsys.readouterr().out == ""
+
+
+def test_offer_projector_link_prefixed_name_uses_served_id(tmp_path, capsys):
+    """2026-12-18 live run: the picker name carried a prefix the projector's family folder does
+    not know ('ambassador-qwen4-...'); the auto-lookup must search the served id, not the display
+    name - the projector WAS on the machine."""
+    home = _vision_home(tmp_path, name="ambassador-qwen4-35b-a3b-gsq-rco-iq3_xxs",
+                        mmproj="mmproj-F32.gguf")
+    cfg_path = dest(home) / "bridge.json"
+    c = json.loads(cfg_path.read_text())
+    c["models"][0]["serves"] = "qwen4-35b-a3b-gsq-rco-iq3_xxs"
+    cfg_path.write_text(json.dumps(c))
+    inp = _ScriptedInput(["Y"])
+    wizard.offer_projector_link(home, "ambassador-qwen4-35b-a3b-gsq-rco-iq3_xxs", inp)
+    out = capsys.readouterr().out
+    assert "family match" in out and "recorded" in out
+    tgt = (home / "models" / "strata" / "ambassador-qwen4-35b-a3b-gsq-rco-iq3_xxs"
+           / "mmproj-F32.gguf")
+    assert tgt.is_file()
+    entry = json.loads(cfg_path.read_text())["models"][0]
+    assert entry["mmproj"] == str(tgt)
 
 
 def test_ask_projector_override_records_bare_name(tmp_path, capsys):

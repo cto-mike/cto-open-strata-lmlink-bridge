@@ -139,16 +139,22 @@ class MockUpstream:
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
-    """Patch HERE to a temp dir and make give_up observable instead of fatal."""
+    """Patch HERE to a temp dir and make give_up observable instead of fatal. Engines created
+    through make_engine are stopped at teardown - BEFORE monkeypatch unwinds - so a watch thread
+    still polling a wrong/unready mock upstream can never reach the real os._exit (it would kill
+    the whole pytest process; seen twice under load before this guard)."""
     monkeypatch.setattr(core, "HERE", str(tmp_path))
     exits = []
+    made = []
 
     def fake_exit(code=0):
         exits.append(code)
         raise SystemExit(code)
 
     monkeypatch.setattr(core.os, "_exit", fake_exit)
-    return {"tmp": tmp_path, "exits": exits}
+    yield {"tmp": tmp_path, "exits": exits, "made": made}
+    for eng in made:
+        eng.stop_watching()
 
 
 def make_engine(env, upstream, *, entry_name="test-model", entry_extra=None, model_file=True, cfg_extra=None):
@@ -167,6 +173,7 @@ def make_engine(env, upstream, *, entry_name="test-model", entry_extra=None, mod
     eng = core.Engine(args, core.parse_args(args), CFG, entry)
     eng.engine_port = int(args[args.index("--port") + 1])
     eng.start_serving_async()
+    env["made"].append(eng)
     return eng
 
 

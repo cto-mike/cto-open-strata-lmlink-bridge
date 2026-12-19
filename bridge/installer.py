@@ -34,8 +34,9 @@ import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from . import shim, strata_server_patch
+from . import config, shim, strata_server_patch
 from .__init__ import __version__ as VERSION
 
 HERE = Path(__file__).resolve().parent
@@ -388,24 +389,34 @@ def run_configs(paths: list[str], manage: bool, dest: Path, instances: str | Non
         sdir = strata_dir(None)
         files = [Path(p).resolve() for p in paths] if paths else newest_first(sdir.glob("strata-*.json"))
         start = lambda f, port: start_command_linux(sdir, f, port)
-    models, seen_ports = [], set()
+    models, seen = [], set()
     for f in files:
         c = json.loads(f.read_text(encoding="utf-8-sig"))  # tolerate a BOM (Windows tools write one)
         a = c.get("args", [])
         if "--native" not in a or not c.get("model_name"):
             print(f"  skipped   {f} (no --native model or model_name)")
             continue
-        port = int(c.get("port", 8080))
-        if port in seen_ports:
-            print(f"  skipped   {f} (port {port} is served by a newer config - Strata runs one model per port)")
-            continue
-        seen_ports.add(port)
+        # The upstream address: an explicit "url" wins (scheme included - https tunnels work), a
+        # host field carrying "://" is the same thing, else http://host:port as always. A trailing
+        # /v1 is dropped (the bridge appends the API paths itself; Strata's UI shows /v1 attached).
         host = c.get("host") or "127.0.0.1"
+        url = c.get("url") or (host if "://" in str(host) else None)
+        if url:
+            url = config.normalize_url(str(url))
+            port = urlsplit(url).port or (443 if url.startswith("https") else 80)
+        else:
+            port = int(c.get("port", 8080))
+            url = f"http://{'127.0.0.1' if host == '0.0.0.0' else host}:{port}"
+        if url in seen:
+            print(f"  skipped   {f} (this upstream is served by a newer config - Strata runs one "
+                  f"model per upstream)")
+            continue
+        seen.add(url)
         mmproj = (a[a.index("--mmproj") + 1] if "--mmproj" in a
                   else (c.get("vision") or {}).get("mmproj"))   # Strata keeps it in the vision block too
         ready = str(dest / "run" / f"{c['model_name']}.ready") if manage else None
         models.append({"name": c["model_name"], "gguf": a[a.index("--native") + 1],
-                       "url": f"http://{'127.0.0.1' if host == '0.0.0.0' else host}:{port}",
+                       "url": url,
                        "api_key": c.get("api_key"), "config": str(f), "mmproj": mmproj,
                        "ready_s": int(c.get("engine_ready_s") or 0),
                        "start": start(f, port) if manage else None, "ready": ready,
@@ -478,6 +489,30 @@ def upstream_serving(url: str, name: str, timeout: float = 2.0) -> str | None:
 
 # --------------------------------------------------------------------------------------------- install / uninstall / status
 
+def prior_registry(home: Path, dest: Path) -> tuple[list[dict], dict, list[Path]]:
+    """(entries, top-level record, backend dirs) of the OTHER Strata backend folders - the versions
+    this install replaces. An upgrade deletes those folders with their bridge.json; carrying the
+    entries over is what keeps known connections alive across a version bump (the picker links are
+    hard links and outlive the folder - the registry did not). `dest` itself is excluded; the
+    caller lets dest's own registry win. The dirs let the caller recognise carried placeholders
+    whose stub lived in a folder about to be deleted."""
+    entries, top, dirs = [], {}, []
+    for old in sorted(our_backends(home), key=lambda p: p.name):
+        if old == dest:
+            continue
+        dirs.append(old)
+        try:
+            reg = json.loads((old / "bridge.json").read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            continue
+        if not top and isinstance(reg.get("name_prefix"), str):
+            top = reg
+        for m in reg.get("models", []):
+            if isinstance(m, dict) and m.get("name"):
+                entries.append(dict(m))
+    return entries, top, dirs
+
+
 def install(a) -> None:
     home = lms_home(a.lmstudio_home)
     fb = fallback_backend(home, a.fallback)
@@ -487,20 +522,49 @@ def install(a) -> None:
     # --no-models: the model side is read-only. An existing registry (from an earlier --config or
     # add-model run) is kept as it is; on a fresh machine there is nothing to register.
     prev = read_json(dest / "bridge.json")
-    models = ([m for m in prev.get("models", []) if isinstance(m, dict)]
-              if a.no_models else run_configs(a.config, a.manage, dest, a.instances))
+    # Known connections from previous backend versions ride along: the folders they live in are
+    # about to be deleted, and the picker links (hard links) outlive them - the registry did not.
+    prior, prior_top, prior_dirs = prior_registry(home, dest)
+    if a.no_models:
+        merged = {m["name"]: m for m in prior}
+        merged.update({m["name"]: m for m in prev.get("models", [])
+                       if isinstance(m, dict) and m.get("name")})
+        models = list(merged.values())
+    else:
+        models = run_configs(a.config, a.manage, dest, a.instances)
+        known = {m["name"] for m in models}
+        carried = [m for m in prior if m["name"] not in known]
+        if carried:
+            models.extend(carried)
+            print(f"  carried  {len(carried)} known connection(s) from previous backend "
+                  f"version(s): {', '.join(m['name'] for m in carried)}")
+        if a.config:
+            # --config installs/updates ONE entry (the wizard's stand-in, a hand-written config):
+            # the rest of the installed registry is not run configs - split-host entries from
+            # earlier wizard/add-model runs. They ride along instead of being pruned: adding an
+            # entry must never delete the folders of the known-good configurations already in
+            # bridge.json (2026-12-18 live run: a fresh tunnel entry's install pruned the three
+            # existing strata/<name> folders with their links).
+            own = {m["name"] for m in models}
+            extra = [dict(m) for m in prev.get("models", [])
+                     if isinstance(m, dict) and m.get("name") and m["name"] not in own]
+            if extra:
+                models.extend(extra)
+                print(f"  carried  {len(extra)} entr(y/ies) from the installed registry: "
+                      f"{', '.join(m['name'] for m in extra)}")
 
     # The picker name is a client-side choice: keep a link_name already set in the installed
     # bridge.json (matched by model name) so a reinstall does not reset it.
     prev_links = {m.get("name"): m["link_name"]
-                  for m in prev.get("models", [])
+                  for m in list(prev.get("models", [])) + prior
                   if isinstance(m, dict) and m.get("link_name")}
     for x in models:
         if not x.get("link_name") and prev_links.get(x["name"]):
             x["link_name"] = prev_links[x["name"]]
     # Bridge-served models get a distinctive picker prefix so Bionic/LM Studio can tell them apart
-    # from real local GGUFs ("name_prefix" in bridge.json; "" disables the prefix).
-    name_prefix = str(prev.get("name_prefix", NAME_PREFIX))
+    # from real local GGUFs ("name_prefix" in bridge.json; "" disables the prefix). An upgrade
+    # inherits the prefix the previous backend had when the new registry does not set one.
+    name_prefix = str(prev.get("name_prefix", prior_top.get("name_prefix", NAME_PREFIX)))
 
     engine_src = Path(a.engine_exe) if a.engine_exe else (HERE.parent / "engine" / ENGINE)
     if IS_WINDOWS and (not engine_src.is_file() or engine_src.stat().st_size < 1024):
@@ -516,6 +580,24 @@ def install(a) -> None:
             remove_tree(old)
     dest.mkdir(exist_ok=True)
     (dest / "run").mkdir(exist_ok=True)
+
+    # Carried placeholders whose stub lived in a backend folder just deleted get a fresh one in
+    # the new folder (the engine routes by folder name either way; this keeps the registry
+    # self-describing and `config sync`'s placeholder checks honest). A real model file that
+    # happens to be gone is left alone - the link loop below reports it.
+    for x in models:
+        g = x.get("gguf")
+        if not isinstance(g, str) or not g or Path(g).is_file():
+            continue
+        gp = Path(g)
+        if not any(d in gp.parents for d in prior_dirs):
+            continue
+        from . import wizard
+        ph = dest / (link_base({"name": x["name"]}, prefix="") + ".gguf")
+        if not ph.is_file():
+            ph.write_bytes(wizard.GGUF_STUB)
+        x["gguf"] = str(ph)
+        say("recreated", f"placeholder for {x['name']} (was {g})")
 
     m = json.loads((fb / "backend-manifest.json").read_text())
     m.update(name=NAME, version=VERSION, domains=["llm"],
@@ -560,8 +642,11 @@ def install(a) -> None:
     for x in models:                                       # FR-10: an upstream already serving its model is protected
         if x.get("url") and upstream_serving(x["url"], x.get("serves") or x["name"]):
             x["protected"] = True
-            p = int(x["url"].rsplit(":", 1)[1].rstrip("/"))
-            if p not in protected_ports:
+            try:
+                p = urlsplit(x["url"]).port                # explicit port only; a bare tunnel host
+            except ValueError:                             # has none to protect locally
+                p = None
+            if p and p not in protected_ports:
                 protected_ports.append(p)
     # A cold Strata load of a big model can outlast any fixed guess (the live one measured 960 s here),
     # so default the wait to what Strata itself measured, with a floor.
@@ -594,8 +679,8 @@ def install(a) -> None:
     wanted = set()
     for x in ([] if a.no_models else models):              # --no-models: never create or change model links
         folder = models_root(home) / "strata" / x["name"]
-        print(f"model {x['name']} -> {x['url']}\n  ({x['config']}; "
-              + (f"started with {x['start']['from']})" if x["start"] else "Strata started by you)"))
+        print(f"model {x['name']} -> {x['url']}\n  ({x.get('config') or 'carried over from a previous install'}; "
+              + (f"started with {x['start']['from']})" if x.get("start") else "Strata started by you)"))
         parts = shards(Path(x["gguf"]))
         missing = [p for p in parts if not p.is_file()] or ([] if parts else [Path(x["gguf"])])
         if missing:

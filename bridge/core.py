@@ -82,6 +82,7 @@ class Engine:
 
         self.srv = ThreadingHTTPServer((opt("--host", "127.0.0.1"), int(opt("--port"))), self._handler_class())
         self.srv.daemon_threads = True
+        self._watch_stop = threading.Event()    # tests stop the watch thread before their patches unwind
         threading.Thread(target=self.watch, daemon=True).start()
         self.reap_stale()
 
@@ -92,6 +93,8 @@ class Engine:
     def give_up(self, msg, code=1):
         """End this engine. Before it is healthy LM Studio reports a failed load (and logs the
         message); after, LM Studio drops the model."""
+        if self._watch_stop.is_set():
+            return    # tests only: the watch thread was stopped; nothing left to give up on
         self.log(("giving up: " if code else "exiting: ") + msg)
         sys.stderr.write(f"strata-bridge: {msg}\n")
         sys.stderr.flush()
@@ -253,6 +256,12 @@ class Engine:
                 self.log("swap lock busy for too long; leaving the upstream running")
 
     # ------------------------------------------------------------------------------------- lifecycle watch
+    def stop_watching(self):
+        """Ask the watch thread to stop at its next check (tests; production never calls it).
+        Without this, a thread still polling a wrong/unready mock upstream outlives the test's
+        monkeypatched os._exit and kills the whole pytest process via the real one."""
+        self._watch_stop.set()
+
     def watch(self):
         wait = float(self.CFG.get("wait_for_strata_s", 600))
         try:
@@ -263,6 +272,8 @@ class Engine:
             self.give_up(f"could not start upstream: {e!r}")
         deadline = time.time() + wait
         while True:
+            if self._watch_stop.is_set():
+                return
             up, serving, loaded, rejected = self.upstream_health()
             if rejected:
                 self.give_up(self.key_rejected_msg())
@@ -281,6 +292,8 @@ class Engine:
         self.log(f"ready: upstream serves {serving or self.name}")
         while True:  # loaded: watch for a swap to another model
             time.sleep(3)
+            if self._watch_stop.is_set():
+                return
             up, serving, _, rejected = self.upstream_health()
             if up and serving is not None and serving != self.expected:
                 self.give_up(f"upstream now serves {serving!r}: LM Studio drops {self.name!r}", code=0)

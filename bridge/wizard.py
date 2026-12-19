@@ -36,9 +36,10 @@ from collections import namedtuple
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-from . import installer
+from . import config, installer
 
 
 # --------------------------------------------------------------------------------------------- detection
@@ -106,12 +107,14 @@ def config_model_name(f: Path) -> str:
 
 def build_standin(model_name: str, host: str, port: int, api_key: str | None, gguf: Path,
                   serves: str | None = None, context_length: int | None = None,
-                  modalities: dict | None = None) -> dict:
+                  modalities: dict | None = None, url: str | None = None) -> dict:
     """The minimal stand-in run config TROUBLESHOOTING.md documents; `install --config` accepts it.
     `host` must be the server's REAL address (the installer rewrites 0.0.0.0 to 127.0.0.1, a
-    same-machine convenience that would point a split host at itself). `serves`: the id the
-    upstream actually serves when the picker name is a rename - install keeps it in bridge.json
-    so the bridge matches the entry against the served id, not the display name.
+    same-machine convenience that would point a split host at itself). `url`: a full upstream URL
+    (scheme included) - Cloudflare/Pangolin tunnels are https and carry no plain host/port; when
+    given it wins over host/port and the installer keeps it as the entry's url.
+    `serves`: the id the upstream actually serves when the picker name is a rename - install keeps
+    it in bridge.json so the bridge matches the entry against the served id, not the display name.
     `context_length`: the window the upstream reports for the model - install keeps it as the
     entry's `props.context_length`, which the bridge advertises through its synthesized /props
     when the upstream has none (without it the advertised window is the 4096 fallback and
@@ -119,8 +122,14 @@ def build_standin(model_name: str, host: str, port: int, api_key: str | None, gg
     `modalities`: {"vision": bool, ...} the upstream's architecture reports - kept as
     `props.modalities`; the bridge merges entry modalities over its {"vision": false, ...}
     defaults, so this is what makes Bionic show the vision (image) capability."""
-    d = {"model_name": model_name, "host": host, "port": port,
-         "api_key": api_key or None, "args": ["--native", str(gguf)]}
+    d = {"model_name": model_name}
+    if url:
+        d["url"] = url
+    else:
+        d["host"] = host
+        d["port"] = port
+    d["api_key"] = api_key or None
+    d["args"] = ["--native", str(gguf)]
     if serves:
         d["serves"] = serves
     props = {}
@@ -161,7 +170,7 @@ def probe_server(url: str, api_key: str | None = None, timeout: float = 8.0) -> 
 
     Deliberately gentler than `config probe` (configtool.cmd_probe): the wizard asks questions,
     it does not exit - an unreachable server is a warning here, a failure there."""
-    url = url.rstrip("/")
+    url = config.normalize_url(url)
     headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
 
     def fetch(path):
@@ -386,6 +395,20 @@ def ask_projector_override(home: Path, name: str, input_fn=input) -> bool:
     return False
 
 
+def find_projector_for_entry(root: Path, entry: dict, name: str) -> Path | None:
+    """find_projector over the names this entry is known by, most authoritative first: the id the
+    server actually serves, then the registered name. A display name carrying a prefix the family
+    folders do not know ('ambassador-qwen4-...') must not hide the model's family from the match -
+    the served id ('qwen4-35b-a3b-ud-q4_k_xl') does (2026-12-18 live run: the auto-lookup asked
+    for the wrong first token and found nothing although the projector was on the machine)."""
+    for cand in (entry.get("serves"), name):
+        if isinstance(cand, str) and cand:
+            src = find_projector(root, cand)
+            if src is not None:
+                return src
+    return None
+
+
 def offer_projector_link(home: Path, name: str, input_fn=input) -> None:
     """The remote model advertises vision but the entry records no projector: Bionic keys its
     image button off an mmproj-*.gguf file next to the picker GGUF, not off the props. Find a
@@ -408,7 +431,7 @@ def offer_projector_link(home: Path, name: str, input_fn=input) -> None:
     folder = root / "strata" / name
     if not folder.is_dir():
         return
-    src = find_projector(root, name)
+    src = find_projector_for_entry(root, entry, name)
     if src is None:
         print("\n  The model advertises vision, but no projector file for it was found on this")
         print("  machine. Bionic will not offer an image option until an mmproj-*.gguf sits next")
@@ -633,19 +656,28 @@ No Strata run configs found on this machine: this looks like a SPLIT HOST - Stra
 another computer, and LM Studio here talks to it over the network. The wizard needs four things:
 the server's address, its port, its api key, and where the model file (GGUF) is on THIS machine
 (LM Studio only exposes models it has indexed; the bridge itself never reads the file).""")
-    host = _ask("Strata server address (the machine Strata runs on, e.g. 192.168.1.50)",
-                required=True, input_fn=input_fn)
-    while True:
-        port_text = _ask("Port", default="18500", input_fn=input_fn)
-        try:
-            port = int(port_text)
-            if 0 < port < 65536:
-                break
-        except ValueError:
-            pass
-        print("    (a number between 1 and 65535)")
+    host = _ask("Strata server address (the machine Strata runs on, e.g. 192.168.1.50 - or a full\n"
+                "     https:// URL for a Cloudflare/Pangolin tunnel)", required=True, input_fn=input_fn)
+    tunnel_url = None                       # set only when the answer was a full URL (a tunnel)
+    if "://" in host:
+        # A tunnel url: scheme + host (+ optional port/path); no plain port question. A trailing
+        # /v1 Strata's UI shows is dropped - the bridge appends the API paths itself.
+        url = config.normalize_url(host)
+        port = urlsplit(url).port or (443 if url.startswith("https") else 80)
+        host = urlsplit(url).hostname or host
+        tunnel_url = url
+    else:
+        while True:
+            port_text = _ask("Port", default="18500", input_fn=input_fn)
+            try:
+                port = int(port_text)
+                if 0 < port < 65536:
+                    break
+            except ValueError:
+                pass
+            print("    (a number between 1 and 65535)")
+        url = f"http://{host}:{port}"
     key = _ask_key("API key", input_fn)
-    url = f"http://{host}:{port}"
 
     p = probe_server(url, key or None)
     if p.ids is not None:
@@ -708,7 +740,7 @@ the server's address, its port, its api key, and where the model file (GGUF) is 
     ctx_now = p.ctx                       # p is reused below for the saved record
     mods_now = p.mods
     rc = install_split_values(home, host, port, key or None, name, gguf, standin, passthrough, fwd,
-                              serves, ctx_now, mods_now)
+                              serves, ctx_now, mods_now, url=tunnel_url)
     if rc == 0:
         p = save_known_good(home, {"kind": "split-host", "url": url, "host": host, "port": port,
                                    "api_key": key or None, "model": name, "serves": serves,
@@ -729,13 +761,14 @@ def install_split_values(home: Path, host: str, port: int, key: str | None, name
                          gguf: Path | None, standin: Path, passthrough: list[str],
                          fwd: list[str], serves: str | None = None,
                          context_length: int | None = None,
-                         modalities: dict | None = None) -> int:
-    """Install a split-host entry from already-answered values (no questions in here)."""
+                         modalities: dict | None = None, url: str | None = None) -> int:
+    """Install a split-host entry from already-answered values (no questions in here).
+    `url`: a full upstream URL (https tunnels) - wins over host/port in the stand-in."""
     if gguf is None:
         return installer.main(["install", "--no-models", "--lmstudio-home", str(home),
                                *fwd, *passthrough])
     standin.write_text(json.dumps(build_standin(name, host, port, key, gguf, serves,
-                                                context_length, modalities),
+                                                context_length, modalities, url),
                                   indent=2) + "\n",
                        encoding="utf-8")
     print(f"\n  wrote {standin} - the stand-in run config (keep it: re-running `install --config` "
@@ -771,7 +804,7 @@ def install_saved_split(home: Path, prof: dict, standin: Path, passthrough: list
                               prof.get("api_key"), prof.get("model") or "", gguf,
                               standin, passthrough, fwd, prof.get("serves"),
                               prof.get("context_length") or probed_ctx,
-                              prof.get("modalities") or probed_mods)
+                              prof.get("modalities") or probed_mods, url=url)
     return rc, url
 
 

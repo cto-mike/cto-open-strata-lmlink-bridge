@@ -718,6 +718,11 @@ class Engine
         string urlStr = MiniJson.Str(entry, "url");
         if (string.IsNullOrEmpty(urlStr)) urlStr = "http://127.0.0.1:8080";
         UpstreamUrl = urlStr.TrimEnd('/');
+        // A trailing /v1 (Strata's UI shows the API base with it attached; tunnel urls get pasted
+        // that way) would produce /v1/v1/... - the paths below already include /v1. The Python side
+        // normalizes at input; this is the defense for hand-edited bridge.json.
+        if (UpstreamUrl.EndsWith("/v1", StringComparison.OrdinalIgnoreCase))
+            UpstreamUrl = UpstreamUrl.Substring(0, UpstreamUrl.Length - 3).TrimEnd('/');
         Uri uri = new Uri(UpstreamUrl);
         UpstreamPort = uri.Port; // Uri applies the scheme default (80/443), like port_of
 
