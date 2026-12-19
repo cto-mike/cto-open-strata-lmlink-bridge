@@ -12,8 +12,44 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-18
+
+Minor release on top of v0.4.0: **HTTPS tunnels end-to-end** — split-host clients can point
+the bridge at a Cloudflare/Pangolin tunnel (`https://…`), in a run config's `url` field and in
+the wizard's address question — plus **split-host registry carry-over**: known connections now
+survive version upgrades and `install --config` runs instead of being pruned. The fixes below
+were found in a live tunnel run on 2026-12-18: the wizard pruned three known-good
+configurations, the tunnel's https came back as `http://host:443`, and the projector
+auto-lookup missed a prefixed display name.
+
+### Added
+
+- **HTTPS tunnel support**: run configs accept a `url` field (scheme included; a trailing
+  `/v1` that Strata's UI shows is dropped — the bridge appends the API paths itself), and a
+  `host` carrying `://` works the same way; the wizard's split-host address question accepts a
+  full URL and asks no port question for it. The engine strips a trailing `/v1` from a
+  hand-edited `bridge.json` url as defense in depth.
+- **Known connections survive**: entries from previous backend versions' registries are
+  carried across an upgrade, and `install --config` — which updates ONE entry by design —
+  carries the installed registry's remaining entries along instead of pruning them (split-host
+  stand-ins and `add-model` runs are not run configs).
+
 ### Fixed
 
+- `install --config` no longer deletes the entries already in `bridge.json`. It installs/updates
+  ONE entry (the wizard's stand-in, a hand-written config), and the rest of the registry is not
+  run configs — split-host entries from earlier wizard/`add-model` runs now ride along instead of
+  being pruned. Found live 2026-12-18: a fresh Cloudflare-tunnel entry's install deleted the
+  picker folders of the three known-good configurations (links only; sources survived). Full
+  run-config installs still prune entries whose run config is gone.
+- The wizard's fresh split-host flow keeps a tunnel's full URL: the address answered as
+  `https://…` once reached the stand-in as `host`/`port` only, registering `http://host:443`
+  instead of the tunnel's https (the known-good restore path already carried the URL; the
+  question path did not).
+- The wizard's projector auto-lookup searches the id the server actually serves before the
+  registered name. A display name carrying a prefix the family folders do not know
+  (`ambassador-qwen4-…`) once hid the model's family from the match, so a projector that was on
+  the machine went unfound.
 - The engine-selection reader (`installer.selected_gguf`) now prefers LM Studio 0.4.x's
   `backend-preferences-v2.json` and falls back to the legacy v1 list. Before this it read v1
   only, which current LM Studio no longer writes — on a 0.4.x install the guard could report a
