@@ -18,6 +18,48 @@
 
 ## Resume here
 
+- **Bionic "Engine protocol tool call 0 did not return a name" — diagnosed, not ours (2026-12-18
+  18:25 EST):** user hit it once via the ambassador (tunnel) entry, retry recovered, and it hit
+  Bionic's approval-reviewer companion a second time. Validated: (a) nothing this morning could
+  cause it — engine exe is the same 12/16 build (today's install reused it), LM Studio is the same
+  0.4.31+1 (installed 12/10–11, no update staged), today's changes (registry/https/projector) do
+  not touch the chat relay; (b) the Strata stream is textbook OpenAI — probed live: `function.name`
+  arrives only in the FIRST delta of each tool call, continuations carry `arguments` fragments only
+  (standard); (c) the bridge relays the stream byte-faithfully (code-inspected: MiniJson
+  round-trips the request, responses relay raw after commit; SseKind only classifies); (d) the
+  session DB shows it is intermittent — error at one turn, the very next turn produced a named
+  tool call (`replace_file`) and the session ran on. Conclusion: LM Studio's engine-protocol
+  tool-call assembler drops the name when merging streamed deltas (known bug family: lmstudio
+  bug-tracker #1922 "Engine Protocol runtime … corrupts streamed tool_call arguments", #649
+  streamed function-call parts with empty name fields). Chunk-timing dependent, so the new tunnel
+  transport makes it likelier than last night's LAN runs; retry recovers. Options put to the user:
+  wait/upstream-report, or bridge hardening (repeat name/id/type in every tool-call delta — legal
+  OpenAI, robust against overwrite-style assemblers; C# engine change + rebuild, hot path). **User
+  chose wait/upstream only (18:30 EST):** report to lmstudio-bug-tracker #1922 with the captured
+  standard delta shape, referencing the public mirror
+  <https://github.com/cto-mike/cto-open-strata-lmlink-bridge> (an engine-protocol runtime over a
+  remote OpenAI-compatible server); no code change. **Done (18:29 EST):** the bug-report links are
+  documented in TROUBLESHOOTING.md — new symptom section "Engine protocol tool call 0 did not
+  return a name" (#1922 + related #649, the validated evidence, retry/intermittency, and the
+  optional relay-hardening lever). **Issues created (18:31 EST):** tracked as **issue #1** on both
+  trackers — Forgejo <[private-repo-url]/issues/1>
+  and GitHub <https://github.com/cto-mike/cto-open-strata-lmlink-bridge/issues/1>; the
+  TROUBLESHOOTING section cross-references the public one. **Upstream filed (18:34 EST):** #1922
+  verified closed-as-fixed (arguments corruption, 0.4.14 era — a different failure mode; tracker
+  search for our symptom: 0 hits) → new issue
+  [lmstudio-bug-tracker #2785](https://github.com/lmstudio-ai/lmstudio-bug-tracker/issues/2785);
+  our issue #1 updated on both trackers to reference it, TROUBLESHOOTING now leads with #2785.
+  No code changed this step; two one-shot probes
+  (`%TEMP%\strata-toolcall-probe.py`).
+- **Split-host wizard pruned the known-good entries — three fixes + live restore (2026-12-18
+  17:45 EST):** user's wizard run with the Cloudflare tunnel URL reported "removed …gguf" lines:
+  `install --config` had replaced the whole registry with the one new entry and pruned the other
+  three known-good picker folders (links only - sources survived). Fixed: `--config` installs now
+  carry the installed registry's entries along; the fresh split-host path keeps the tunnel's
+  https URL (it once registered `http://host:443`); the projector auto-search tries the served
+  model id first (a prefixed display name hid the family). 3 new tests, suite 149 green. Live
+  registry restored from the known-good records (4 entries, mmprojs re-linked, ambassador on its
+  https URL). No live load this session - restart LM Studio and load to confirm. Journal entry below.
 - **Known-good record added for the current .152 model (2026-12-18 17:10 EST):** user asked for a
   known-good config for the current models; both existing records pointed at placeholder paths in
   backend folders already gone (0.2.0/0.3.0). Added `20261218T220849-422109.json` via the wizard's
@@ -1068,6 +1110,81 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-18 18:34 EST (GMT-5) - Upstream bug filed: lmstudio-bug-tracker #2785 (tool-call name dropped)
+
+- **User:** "The referenced bug in LM Studio is status Closed. Is it still valid or should a new
+  bug report be made referencing that previous one?" Verified on their tracker: **#1922 closed as
+  completed 2026-05-22** ("Will be fixed in next LM Studio Engine Protocol release") — it described
+  corrupted tool_call *arguments* on the 0.4.14-beta/runtime-2.14.4 era; that fix predates our
+  0.4.31+1 (confirmed the current release, Dec 10 2026) and the failure mode differs from ours
+  (name dropped, not arguments corrupted). #649 also closed (2025; server-side mirror image).
+  A tracker search for "did not return a name": **0 hits** — our symptom is unmatched. Verdict:
+  new report, referencing #1922 as related-but-different history so it can't be closed as a dup.
+- Filed (user approved first) as cto-mike via the stored git credentials:
+  **[lmstudio-bug-tracker #2785](https://github.com/lmstudio-ai/lmstudio-bug-tracker/issues/2785)**.
+  Body leads with "reproduced on the current 0.4.31+1", the captured standard delta shape, the
+  intermittent/chunk-timing evidence, the approval-reviewer companion variant, and the explicit
+  not-a-duplicate distinction from #1922/#649.
+- Our issue #1 updated on both trackers (PATCH): the "Tracked upstream" line and the upstream
+  section now reference #2785 and record #1922/#649 as closed with different failure modes.
+  TROUBLESHOOTING.md's symptom section updated to lead with #2785.
+
+### 2026-12-18 18:31 EST (GMT-5) - Tool-call bug tracked as issue #1 on both trackers
+
+- **User:** "Can we add that bug report as an issue in our internal Forgejo and Github?" Created
+  via the REST APIs with the stored git credentials (no CLIs installed; credentials never
+  printed): **issue #1** on both — Forgejo
+  <[private-repo-url]/issues/1> and GitHub
+  <https://github.com/cto-mike/cto-open-strata-lmlink-bridge/issues/1>. Body: the diagnosis
+  summary, the captured standard delta shape, the upstream links (#1922, #649), retry/intermittency,
+  and the deferred relay-hardening option — written clean for the public mirror (no internal
+  hosts). TROUBLESHOOTING.md's new symptom section cross-references the public issue. Note:
+  `make_public_mirror.ps1` pushes refs only, so mirror syncs never touch issues.
+
+### 2026-12-18 18:29 EST (GMT-5) - LM Studio bug-report links documented for the tool-call error
+
+- **User:** "Please document a link to the bug report to LM Studio." Added a TROUBLESHOOTING.md
+  symptom section, "Bionic errors 'Engine protocol tool call 0 did not return a name'": links to
+  [lmstudio-bug-tracker #1922](https://github.com/lmstudio-ai/lmstudio-bug-tracker/issues/1922)
+  and the related [#649](https://github.com/lmstudio-ai/lmstudio-bug-tracker/issues/649), the
+  validated evidence summary (standard OpenAI delta shape captured; bridge relays byte-faithfully),
+  the intermittent/retry note (incl. the approval-reviewer companion variant), and the optional
+  relay-hardening lever (name/id/type repeated in every tool-call delta) — deliberately not
+  implemented yet, per the user's wait/upstream decision. No code changes.
+
+### 2026-12-18 17:45 EST (GMT-5) - Split-host wizard pruned the known-good entries; three fixes + live restore
+
+- **User ran `wizard.ps1` with the Cloudflare tunnel URL** (`https://ambassador-ssl-adsl-particle.trycloudflare.com`,
+  serves `qwen4-35b-a3b-ud-q4_k_xl`, registered as `ambassador-qwen4-35b-a3b-ud-q4_k_xl` with the
+  serves mapping) and reported two concerns; validation confirmed three defects:
+- **(1) Registry clobber + prune (the "removed …gguf" report):** `install --config` writes the
+  registry it is given - the single stand-in entry - and `prune_models` then deleted the picker
+  folders of the three other known-good entries (`qwen4-35b-a3b-ud-q4_k_xl`,
+  `qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated`, `pc2-inkling-2-mini-sq-20`). Only the links went:
+  the placeholder stubs survived in the backend folder and the mmproj sources under
+  `unsloth\`, so nothing was unrecoverable. Fix: a `--config` install (updates ONE entry by
+  design) now carries the entries already in the installed registry along; full run-config
+  installs still prune entries whose run config is gone.
+- **(2) The tunnel's https was dropped on the fresh-question path:** `run_split_host` computed
+  the full URL but did not pass it to `install_split_values`, so the stand-in and bridge.json got
+  `http://host:443` (the known-good record had the https URL; only the restore path was wired to
+  `url=`). Fix: pass it; the plain host/port branch keeps its stand-in shape unchanged.
+- **(3) The projector auto-lookup was blind to a renamed entry:** `find_projector` requires the
+  model name's FIRST token in the candidate folder; `ambassador-qwen4-…` looks for a family
+  folder containing `ambassador` - none exists - so it found nothing although
+  `unsloth\Qwen4-35B-A3B-GGUF\mmproj-F32.gguf` was on the machine. Fix:
+  `find_projector_for_entry` searches the served id first (the true model family), then the
+  registered name.
+- **Tests:** 3 new (tunnel URL kept end-to-end into stand-in + registry; prefixed name's
+  auto-lookup uses the served id; `--config` carries the installed registry) - suite 149 green.
+- **Live restore (17:40 EST):** all four entries re-registered from the known-good records via
+  `install_split_values` (the carry-over fix is visible in the install output: "carried 3
+  entr(y/ies) from the installed registry"), mmproj re-linked + recorded at the in-folder copies
+  for the three restored vision entries, and the ambassador entry re-registered on its https URL
+  with the Qwen4 projector linked. Picker folders verified under `D:\AI\lmstudio\models\strata\`.
+  No model was loaded this session (`.152` state unknown; tunnel serves the UD model) - the user
+  restarts LM Studio and loads to confirm. TESTED row added.
 
 ### 2026-12-18 17:10 EST (GMT-5) - known-good record added for the current .152 model
 

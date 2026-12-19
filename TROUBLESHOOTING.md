@@ -288,6 +288,33 @@ Conversations that exceed Strata's window fail upstream, not at the bridge.
   Cosmetic only; pick either working entry (same model behind both) and remove the redundant
   provider in Bionic's settings if the duplicates bother you.
 
+## Symptom: Bionic errors "Engine protocol tool call 0 did not return a name"
+
+- A **LM Studio-side bug**, not the bridge or Strata (validated live 2026-12-18 18:25 EST):
+  LM Studio's engine-protocol runtime assembles the model's streamed tool calls by index, and
+  sometimes loses the `function.name` that arrived in the stream's first delta — the turn aborts
+  with that error (critical, `internal_server_error`).
+- What was verified, so you don't have to re-verify: the upstream's stream is textbook OpenAI
+  (`name` only in the first delta of each tool call, continuation deltas carry `arguments`
+  fragments only — the standard shape), and the bridge relays the response byte-faithfully
+  (it only re-serializes the *request*; responses pass through raw after the first token).
+- **It is intermittent: press Retry** — the identical stream shape succeeds on the next attempt.
+  The same glitch can also hit Bionic's shell-approval reviewer companion session, which is why
+  the "Confirm shell command" dialog can appear with "Approval reviewer failed: …" inside it —
+  the dialog itself was created; only the reviewer's engine call failed.
+- Filed upstream 2026-12-18: [lmstudio-bug-tracker #2785](https://github.com/lmstudio-ai/lmstudio-bug-tracker/issues/2785)
+  — this exact symptom (name dropped from a streamed tool call, reproduced on the current
+  0.4.31+1). Related-but-closed history: [#1922](https://github.com/lmstudio-ai/lmstudio-bug-tracker/issues/1922)
+  (corrupted tool_call *arguments*, 0.4.14 era, fixed mid-2026 — a different failure mode) and
+  [#649](https://github.com/lmstudio-ai/lmstudio-bug-tracker/issues/649) (the server-side mirror
+  image, fixed 2025). Comments/upvotes on #2785 help prioritize the fix.
+- If it ever becomes worth working around locally: the bridge could repeat `name`/`id`/`type` in
+  every tool-call delta it relays (legal OpenAI, robust against overwrite-style assemblers) —
+  a C# engine change on the streaming path, deliberately not done yet (2026-12-18).
+- Tracked in this repo as **issue #1**:
+  <https://github.com/cto-mike/cto-open-strata-lmlink-bridge/issues/1> (the canonical internal
+  Forgejo repo carries the same issue).
+
 ## Symptom: vision (image input) not offered in Bionic for a bridge-served model
 
 Two independent levers — Bionic's image upload needs **both**; the props alone are not enough
