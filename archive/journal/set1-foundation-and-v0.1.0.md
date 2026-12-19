@@ -1,0 +1,501 @@
+# Journal archive — Set 1: foundation & v0.1.0 (2026-12-12 → 2026-12-13)
+> Moved verbatim out of PROGRESS.md on 2026-12-18 to keep the working journal small. Append-only history: do not edit entries here.
+
+### 2026-12-12 21:51–21:56 ET — spec & plan drafted
+- Probed machine (LM Studio, Strata layout, GPU, tooling). Web research: upstream Linux bridge design, LM Link docs, Strata README.
+- Wrote `SPEC.md` v0.1 and `PLAN.md`. Presented to user.
+
+### 2026-12-12 22:01–22:05 ET — spec & plan amended to v0.2 (user feedback)
+- Added: standalone package (G6/FR-11), generic OpenAI-upstream profiles (G7/FR-9), protected-server
+  self-protection (G8/FR-10, NFR-7), same-machine pretend-remote dry-run (AC-8, Phase 4a), real-remote goal
+  (AC-11), new OQ-7/8/9, risk-register updates. Presented to user.
+
+### 2026-12-12 22:05–22:10 ET — user corrections + continuation request
+- Fixed GUFOI → GUFO everywhere (11 occurrences; grep confirms none left).
+- Created this journal. Starting Phase 0.
+
+### 2026-12-12 22:10–22:20 ET — Phase 0 recon (steps 0.2–0.4 complete)
+- Cloned upstream to `upstream/` (read-only reference).
+- Identified live Strata server: 127.0.0.1:18500, pid 11872 (PROTECTED — serving this chat).
+- Probed (read-only): `/health` OK unauthenticated; `/props` + `/v1/models` OK with API key from instance config.
+- Findings F1–F7 recorded above; OQ-1 and OQ-2 effectively answered; FR-7 patch unnecessary.
+- Asked user decisions D1–D3.
+
+### 2026-12-12 22:20–22:55 ET — decisions D1–D3 answered; spike built, restart needed
+- D1: uv installed via winget (D1 approved). D2 approved ("run it now"). D3: standalone + Forgejo sync (need URL → D5).
+- Read real backend manifest + `lms runtime ls`/select flow from upstream (`lmstudio_backend.py`).
+- Built spike backend + fake GGUF (F8). Running app doesn't see it (F9); restore target recorded (F10);
+  launcher options inventoried (F11). Backed up runtime prefs.
+- Asked user D6 (LM Studio restart) — spike test pending on that.
+
+### 2026-12-12 23:00–23:20 ET — user restarted LM Studio; spike still not indexed; root-caused
+- Forgejo server URL received: `[private-forgejo-host]` (repo name still needed → D5).
+- After restart, `lms runtime ls` still did not show `strata-spike-win-x86_64`. Investigations:
+  - Found `~\.lmstudio\.internal\internal-engine-index.json` — built at app start (24 entries, one per
+    backend folder; spike absent). `lms` does NOT read this file directly (patching it changed nothing;
+    backup restored). It queries the running app.
+  - No `lms` command rescans (`runtime update`/`survey` don't). Restart is the only known trigger.
+  - Key timeline insight: the restart's scan ran while the manifest was still my *minimal* version.
+    The exact-clone manifest was swapped in AFTER the scan. So "manifest rejected" is not yet proven.
+- Current staged state for next scan: full clone manifest (name/version changed, `executable_relative_path`
+  = `spike-engine.cmd`), hardlinked `llama-server.exe` + `llm_engine_cuda12.node` +
+  `liblmstudio_bindings_cuda12.node` present in spike folder, artifacts json → spike-engine.cmd.
+- Also noted: `~\.lmstudio\apps\bionic` and `apps\bionic.new` each have their own `.internal` engine
+  index + backend-preferences — Bionic keeps a separate home. Relevant when bridging to Bionic.
+- Next: user restarts LM Studio again → check `lms runtime ls` → select/load/verify → restore
+  selection to cuda13-avx2 2.86.1.
+
+### 2026-12-12 23:20–23:30 ET — SPIKE SUCCESS; OQ-3/OQ-4 answered; environment restored
+User approved agent-driven LM Studio restarts ("You do it this time"). Sequence and results:
+
+- **F12 — OQ-4 ANSWERED (manifest acceptance):** LM Studio accepts a hand-placed backend folder if the
+  manifest is a full valid one (exact clone of a real llama.cpp manifest works; my earlier minimal subset
+  did NOT — scan happens only at app start, into `internal-engine-index.json`). With the full manifest +
+  referenced files present, the folder indexed and appeared in `lms runtime ls`.
+- **F13 — `.cmd` launchers CANNOT be engines:** LM Studio (Electron/Node) `child_process.spawn` throws
+  `spawn EINVAL` for `.bat`/`.cmd` (Node security fix ≥18.20). Error seen in `%APPDATA%\LM Studio\logs\main.log`
+  (`[LMSExternal] ... startRuntimeAttempt ... spawn EINVAL`). **Windows engines must be real `.exe` files.**
+- **F14 — C# exe engine works end-to-end:** compiled `spike-engine.cs` with built-in
+  `Framework64\v4.0.30319\csc.exe` (zero dependencies). LM Studio: launched it with full llama-server-style
+  argv (`--model <gguf> --host --port <random> --api-key <random> --verbosity 3 --no-webui --jinja
+  --chat-template-file <tmp.jinja> --ctx-size --n-gpu-layers --parallel --mmproj ...`), polled `/health`,
+  read `/props`, then reported the model **loaded/IDLE** (7.25 GB, ctx 8192, parallel 4).
+- **F15 — request forwarding works:** with the LM Studio server running, `POST /v1/chat/completions`
+  reached the stub engine (LM Studio rewrites to `stream:true` + adds sampling params, `chat_template_kwargs`).
+  Reply was empty only because the stub answered non-streaming to a streaming request — production bridge
+  must speak SSE (upstream bridge already does).
+- **F16 — OQ-3 ANSWERED (termination):** `lms unload` **terminated spike-engine.exe** (process gone within
+  seconds, no orphan). Windows process management via engine-protocol runtime 3 behaves.
+- Restored: engine selection = `llama.cpp-win-x86_64-nvidia-cuda13-avx2@2.86.1` (note: `lms runtime select`
+  needs the `name@version` form when several versions are installed), server stopped, fake model dir removed.
+  Oddity observed: after the first agent-driven restart the ✓ selection had flipped to vulkan@2.86.1 —
+  possibly an auto-migration; not investigated further since we restored cuda13 deliberately.
+- `lms` CLI quirks learned: it queries the running app (not the index file); `runtime update/survey` do not
+  rescan; backend folder changes require an LM Studio restart.
+
+### 2026-12-12 23:50–00:10 ET — Phase 1: core ported behind the shim; 27 tests green on Windows
+
+- Scaffolded the package: `pyproject.toml` (hatchling, dep `psutil`, dev `pytest`), `bridge/` package
+  (`__init__.py`, `shim.py`, `config.py`, `core.py`), `tests/` (`test_shim.py`, `test_core.py`).
+  `uv sync --extra dev` works (needed a `README.md` to exist first — hatchling validates it; added a stub
+  README + upstream MIT `LICENSE` at repo root). `.venv/` added to `.gitignore`; `uv.lock` committed.
+- `bridge/shim.py`: flock (fcntl vs msvcrt LK_NBLCK poll), pid_alive (/proc vs psutil), proc_cmdline,
+  listener_pid (psutil net_connections), spawn_detached (start_new_session vs CREATE_NEW_PROCESS_GROUP),
+  stop_pid (SIGTERM→killpg→SIGKILL vs psutil terminate/kill), signal wiring (no-op on Windows per F16).
+- `bridge/config.py`: `bridge.json` profile registry — models[] with name/gguf/url/api_key/kind
+  (`strata`|`openai`)/protected/start/match_all/props; api_key_env expansion; protected_ports[].
+- `bridge/core.py`: full port of the upstream engine semantics (health/props/chat/proxy, SSE holdback +
+  commit, retry before first token, wrong-model refusal, stale-managed reaping) refactored onto the shim
+  with the profile registry; `kind: openai` profiles get synthesized `/props` when the upstream has none
+  (FR-9 — GUFO/Halogen path); every stop/swap path checks `protected` + `protected_ports` first (FR-10).
+- Tests: **27 passed on Windows in ~3.4 s**. Shim units (15): lock exclusion/reacquire, pid liveness,
+  cmdline, real-socket listener lookup, detach+stop, signal no-op. Core (12) against a mock OpenAI
+  upstream: health ok/loading/wrong-model, 401 auth, props merge + defaults, chat JSON forward with
+  model rewrite, SSE stream passthrough, tools + chat_template_kwargs forwarding, 503 retry,
+  stream-error-before-first-token retry, proxy passthrough, protected-entry refusal, protected-port
+  refusal (would SIGTERM the test process itself if the guard failed — surviving is the assertion),
+  generic-profile synth props, sse_kind units.
+- Bugs found & fixed while getting green: (a) test harness — `Engine.serve()` runs `serve_forever()`;
+  tests needed a new `Engine.start_serving_async()` (added to core, used by tests only); (b) core
+  `/props` had an inverted condition — a 200 upstream props response missing `model_path` must still get
+  the bridge's default merge, and `kind: openai` synthesis must also trigger when upstream `/props` is
+  unreachable or errors; (c) mock upstream cleanup (keep-alive closes are normal → silence handle_error
+  noise; expected give_up SystemExit warning filtered in pyproject).
+- PROTECTED live server (127.0.0.1:18500, pid 11872) untouched throughout — read-only only.
+
+### 2026-12-13 00:10–00:30 ET — Phase 1 exit: sample config + real-process smoke drive
+
+- Added `config/bridge.example.json`: profile registry template — the PROTECTED live server
+  (127.0.0.1:18500, `protected: true`, also listed in `protected_ports`) plus a generic
+  `kind: openai` / `match_all: true` profile with synthesis props (GUFO/Halogen/LM Link shape).
+- Added `tools/smoke_drive.py`: spawns a REAL engine subprocess with llama-server-style argv
+  (`--model --host --port --api-key`) against a mock Strata upstream, then checks /health, /props
+  (model_path + n_ctx merge), streaming chat (SSE passthrough incl. [DONE]) and tool-call +
+  chat_template_kwargs forwarding over real sockets. **All PASS, exit 0.**
+- Two findings from the drive, both fixed: (a) the mock answered JSON to streaming requests — it now
+  honors the request's `stream` flag like a real server; (b) mock `has_props` defaulted False when the
+  default props dict was used, so /props 404'd and the engine correctly passed the 404 through
+  (strata kind) — default is now True; "no props" is opt-in per test.
+- Confirmed live behavior worth keeping: when the upstream served a different model name than the
+  profile, the engine process logged `Strata is serving 'test-model', not 'smoke-model'` and exited —
+  the wrong-model guard works in a real process, not just unit tests.
+- Suite still green: 27 passed. **Phase 1 COMPLETE** → next: Phase 2 (installer + packaging + C# exe).
+
+### 2026-12-13 00:40–01:10 ET — Phase 2: installer core ported, real-machine round-trip green
+
+- Ported upstream `lmstudio_backend.py` → **`bridge/installer.py`** (cross-platform, uses `shim`):
+  install/uninstall/status/doctor subcommands; idempotent (`write`/`share_lib`/`share_model` compare before
+  acting); backend manifest cloned from the selected/fallback llama.cpp manifest with name/version/engine-protocol
+  rewritten (the spike-proven template); fallback `llama-server.exe` + all runtime DLLs/.node shared in as
+  hardlinks with copy fallback; `bridge.json` + `strata-launch.json` generated from Strata run configs
+  (Windows: `~\.strata\data\native-instances\*.json`; Linux: `strata-*.json`); `managed: false` default (FR-10,
+  D9 non-intrusive: prints the `lms runtime select` command + restart note, never auto-selects); auto-protect
+  for ports with a running upstream + `--protect-port`; prune-on-uninstall removes only our links/symlinks;
+  settings inspection (engine-protocol toggle, load guardrail vs model size, LM Link, JIT unload) as warnings.
+- Ported upstream patcher → **`bridge/strata_server_patch.py`** (MIT): adds `created`/`owned_by` to `/v1/models`
+  when missing; Windows resolves the newest `components\control\<ver>\serve\server.py`; states
+  applied/missing/upstream/unknown; compile-guarded writes; idempotent apply/revert. On this machine Strata
+  0.1.78 reports **upstream** (already has the fields — F3), so no patch is needed here.
+- Entry scripts `install.py`/`uninstall.py`/`status.py`/`doctor.py` + thin `.ps1` wrappers (D8).
+- `tests/test_installer.py` (12 tests): fake LM Studio home — install twice → "Nothing to change."; artifacts +
+  manifest point at the engine; model hardlink; duplicate-port dedup; `--protect-port`; auto-protect against a
+  live mock upstream; Windows engine-exe-missing refusal; uninstall round-trip (idempotent); status/doctor run;
+  version_key/as_alias; patcher cycle incl. upstream-detection. Fixture bug fixed (synthetic server.py needed a
+  closed dict for the compile guard). **Suite: 39 passed.**
+- **Real-machine dry run** (throwaway instance config + 100-byte GGUF, dead port 59997, `--allow-missing-engine`
+  since the exe isn't built yet, `--no-patch-strata`): install made 24 changes (manifest, display-data,
+  artifacts, bridge.json, strata-launch.json, 18 fallback DLLs hardlinked from cuda13-avx2-2.86.1 incl. the
+  193 MB ggml-cuda.dll — zero copies), second run "Nothing to change."; status + doctor clean apart from the
+  three expected warnings (engine exe missing, engine not selected, load-guardrail note for the toy model);
+  uninstall removed backend + model links and left both paths gone. PROTECTED server untouched; LM Studio not
+  restarted; environment as found. Fixture temp dir removed afterwards.
+- Note: `lms` currently reports the selected engine as `llama.cpp-win-x86_64-nvidia-cuda12-avx2@2.67.0`
+  (doctor line) — the machine's real selection; nothing was changed by this work.
+
+- **Decision confirmed (2026-12-13 01:20 ET):** for the Windows engine program, user chose the **full C# port**
+  (strict D7) over a C# launcher + bundled Python. `engine/strata-bridge.cs` will implement the whole
+  `bridge/core.py` contract with BCL only (compiled by the built-in csc.exe); `tools/smoke_drive.py` is the
+  language-agnostic acceptance test (it drives any exe by argv).
+
+### 2026-12-13 01:25–01:45 ET — C# engine built; find_entry folder rule fixed and tested
+
+- **`find_entry` folder rule fixed:** the first draft of rule 3 had the two path levels swapped
+  (`os.path.split` returns `(parent_dir, last_component)`), so a model under
+  `.../strata/<name>/` never matched. Correct rule: last component == entry name AND its parent
+  directory is named `strata`. The C# port was written correctly from the start (only Python had the bug).
+  New `tests/test_config.py` (7 tests): exact match, match_all, folder rule, negative folder cases
+  (wrong parent / wrong grandparent), first-entry-wins, `port_of` defaults. Installer test that relied on
+  the repo's `engine/` being empty now points `--engine-exe` at an explicit missing path instead. **46 passed.**
+- **C# engine written and compiled** (`engine/strata-bridge.cs`, ~1100 lines; `engine/build.ps1`): full port of
+  `bridge/core.py` per D7 — C# 5 / .NET Framework 4.x BCL only, built by the OS-shipped csc.exe (no extra
+  toolchain, 42 KB exe). Implements: bridge.json loading + 3-rule model matching, HttpListener server with
+  auth, /health, /props (incl. generic-openai synthesis for GUFO/Halogen), chat with SSE holdback+commit,
+  retry-before-first-token, wrong-model refusal, watch thread, managed upstream start/stop with the
+  protection guard (FR-10), stale-managed reaping, fallback llama-server hand-off, WMI cmdline queries,
+  netstat-based listener_pid, LockFileEx file lock, CreateProcess detached spawn with inherited log handle.
+  Deliberate divergences documented in the file header (MiniJson instead of System.Text.Json; no signals;
+  chunked responses instead of hand-written SSE framing; malformed upstream /props treated as unreachable).
+- **Bug found by the smoke drive and fixed:** MiniJson advanced only 4 chars over `"false"` (it is 5), so any
+  request containing `false` failed to parse ("bad JSON"). The streaming smoke body only had `true`, which is
+  why it slipped through; the tools/template-kwargs check caught it. After the fix both engines pass all
+  4 checks (`tools/smoke_drive.py` now drives the Python engine and, when the exe exists, the C# one).
+- Not yet done: real-machine install with the real exe, packaging, commit/push of this milestone.
+
+### 2026-12-13 01:45–01:55 ET — Real-machine round-trip with the real exe: PASSED
+
+- Decisions: **commit the built exe** (negation added to .gitignore for `engine/strata-bridge.exe`;
+  `build.ps1` kept so it can be rebuilt) and **verify on the real machine before packaging**.
+- Fixture bug found and fixed: Windows `Set-Content -Encoding UTF8` writes a BOM and the installer's
+  `json.loads(f.read_text())` choked on it → `run_configs` now reads with `utf-8-sig` (tolerant of BOM).
+- Throwaway round-trip (instance config + 100-byte GGUF, dead port 59997, real LM Studio home,
+  `--no-patch-strata`, **no** `--allow-missing-engine`): install made **25 changes** — the extra one vs.
+  the earlier dry run is the hardlinked `strata-bridge.exe` (42 KB). Status: `engine program
+  strata-bridge.exe (ok)`. Doctor: engine-missing warning GONE; only the two documented opt-in warnings
+  remain (engine not selected; load-guardrail note for the toy model). Uninstall: 4 changes, backend +
+  model links removed, both paths verified gone; fixture temp dir removed. PROTECTED server untouched;
+  LM Studio not restarted; engine selection unchanged.
+
+### 2026-12-13 01:55–02:10 ET — Packaging: release zip + AC-10 fresh-copy dry run PASSED
+
+- **README rewritten** (Windows-first quick start: unzip → `install.ps1` → `lms runtime select` → restart;
+  status/doctor/uninstall; `--manage`/`--protect-port` flags; generic-openai profile snippet for
+  GUFO/Halogen/remote peers; Linux note; engine rebuild note).
+- **`tools/make_release.ps1`**: builds `dist/strata-lmlink-bridge-<version>.zip` from an explicit include
+  list (bridge/, engine/ incl. the committed exe, config/, tests/, tools/, entry scripts + .ps1 wrappers,
+  pyproject, docs), strips caches/venvs. First zip: **106 KB**. `dist/` gitignored.
+- **AC-10 dry run** (fresh copy of the zip in `%TEMP%\bridge-fresh-010`, throwaway instance config +
+  100-byte GGUF, dead port 59997, `--no-patch-strata`): install 25 changes → second run **"Nothing to
+  change."** (exit 0) → status/doctor/uninstall all exit 0 → backend + model links verified gone.
+  Doctor shows only the two documented opt-in warnings. Fixture + fresh folder removed afterwards.
+  PROTECTED server untouched; LM Studio not restarted.
+- One transient: the first piped install invocation reported exit 1 while writing correct output
+  (PowerShell pipeline/stderr artifact); the re-run with redirected output exited 0 and confirmed
+  idempotency. Not a code issue.
+- **Phase 2 COMPLETE.** Next: Phase 3 (Strata integration polish) or the version tag + release artifact.
+
+### 2026-12-13 02:10–02:20 ET — Tagged v0.1.0, published release with zip artifact
+
+- Commit `17eb153` (README quick start, `tools/make_release.ps1`, `dist/` ignored, journal) pushed;
+  annotated tag **v0.1.0** created and pushed.
+- Forgejo release **v0.1.0** created (id 1) via API with stored credentials; `strata-lmlink-bridge-
+  0.1.0.zip` uploaded as asset (108,882 bytes). Note: Windows PowerShell 5.1 `Invoke-RestMethod` has no
+  `-Form`; used `curl.exe -F` for the multipart upload.
+- **Phase 2 fully closed.** Open decision for the user: proceed to Phase 3 (integration polish) or jump
+  to Phase 4a (same-machine pretend-remote end-to-end through LM Studio/Bionic) first.
+
+### 2026-12-13 02:20–02:50 ET — Phase 4a (same-machine pretend-remote): core path VERIFIED
+
+User chose Phase 4a before Phase 3. Live config identified by matching the running process command
+line: `096188ae-f417-4d16-8002-8e0af4a5b6b5.json` (port 18500, pid 11872, model qwen4-35b-a3b-ud-q4_k_xl,
+GGUF `D:\AI\strata\models\models\qwen4-35b-a3b\trunk40.gguf` 24.1 GB, `--pack` + vision fields present).
+
+- Installed with `--protect-port 18500 --no-patch-strata`; doctor shows upstream "[protected]",
+  `managed: false`. Runtime selected + LM Studio restarted.
+- **BUG FOUND + FIXED:** the installer linked models into `<lmstudio-home>/models`, but this machine's
+  LM Studio stores models at `D:\AI\lmstudio\models` (`settings.json` → `downloadsFolder`). LM Studio
+  never saw the model (and a pointless 24 GB copy landed on C:). Fix: `models_root(home)` reads
+  `downloadsFolder` from settings.json (fallback `<home>/models`); used by install/prune/status.
+  New test `test_links_into_configured_downloads_folder`. **48 tests green.** Orphaned C: copy removed
+  after verifying same size as the D: source; reinstall hardlinked on D: (same volume, instant).
+- **Runtime selection does not reliably survive an LM Studio restart** on this box: after the second
+  restart the ✓ had reverted to `llama.cpp-...cuda13-avx2@2.86.1` (and `.internal/backend-preferences-v1.json`
+  still listed the old cuda12@2.67.0 — two competing stores). Re-running `lms runtime select
+  strata-windows-x86_64@0.1.0` took effect live (no restart needed). **Caveat for users: after a
+  restart, re-check selection (doctor warns).** First load attempt with the wrong runtime failed as
+  expected with a llama.cpp tensor error (`per_layer_token_embd.weight not found`) — good evidence the
+  fallback/runtime path is real.
+- **Loaded `qwen4-35b-a3b-ud` through LM Studio via the bridge** (engine exe pid 30568 from the backend
+  folder; context 131072). Chat via LM Studio server API (port 1234):
+  - non-streaming: "BRIDGE-OK" ✓ (finish_reason stop)
+  - streaming: 28 SSE chunks incl. reasoning_content; aggregated "1..5" ✓
+  - tool calls: `get_weather {"city":"Paris"}`, finish_reason tool_calls ✓
+- **Protected server untouched throughout:** pid 11872, start time 2026-12-12 18:19:15, still LISTENING
+  on 18500 after load + all chats. Live session unaffected.
+- LM Link: this device (HPL-StrixPoint) Online; all peer devices disconnected.
+- Deferred (VRAM risk to the live session): loading a *different* GGUF model to watch the fallback
+  engage — the 16 GB GPU already holds the served model; a second big load would thrash it. Protected
+  refusal + fallback routing are unit-tested meanwhile.
+- Remaining for AC-8: a chat from **Bionic** (user-side, via LM Link) — everything server-side is green.
+
+### 2026-12-12 23:55 ET — AC-8 closed: proven the Bionic/LM Studio traffic is served by Strata
+
+User asked how to verify the answers really come from Strata (LM Studio/Bionic only show "Trunk40").
+Evidence chain, all observed:
+1. **llama.cpp cannot load this GGUF at all** (observed failure: `check_tensor_dims: tensor
+   'per_layer_token_embd.weight' not found`). Any successful trunk40 completion must therefore be
+   Strata-served via the bridge.
+2. **Strata server log** (`%LOCALAPPDATA%\Strata\install\strata-qwen4-35b-a3b-ud-q4_k_xl.log`) shows
+   `strata serve:` request-processing lines correlated with the user's Bionic chat (e.g. `prompt 7817
+   tokens … 97 generated` ≈ the Bionic greeting exchange) and this session (33k–37k-token prompts).
+3. **Canary test:** sent a request via LM Studio API (port 1234) with `max_tokens=7`; the Strata log
+   immediately gained `prompt 24 tokens = 0 reused + 24 read …, 7 generated` — exact shape match.
+4. User's three screenshots (LM Studio, Bionic, Strata UI) arrived in `~\.strata\data\uploads\` —
+   this very chat runs on the Strata server.
+5. User confirmed: Bionic chat works (model picker shows Trunk40 selected); LM Studio shows the model
+   loaded with the bridge runtime.
+
+**AC-8 fully satisfied.** Phase 4a complete. Next: Phase 3 polish.
+
+### 2026-12-12 23:58 — Phase 3: tunings + guardrail coverage
+
+- **FR-8 check (GPU budget / status item):** `status` and `doctor` already surface the biggest model size
+  (incl. mmproj) through the "load guardrail" row of `lmstudio_settings` — custom threshold ok/warn,
+  always-allow mode, and off. No code change needed; added `test_load_guardrail_rows` covering both
+  threshold directions.
+- **Tuning (PLAN item 3), three changes:**
+  - `wait_for_strata_s` is now derived from Strata's own measured cold load: the installer reads
+    `engine_ready_s` from each run config and defaults the wait to `max(600, ready_s * 3 // 2 + 120)`.
+    Motivation: this box's live instance measured **960 s** to cold-load, so the old fixed 600 s default
+    would have failed a cold load here. `--wait-for-strata` still overrides; the internal `ready_s` is
+    excluded from the shipped bridge.json (covered by tests).
+  - Swap lock no longer blocks unbounded: `lock_timeout_s` (default 300, new `--lock-timeout` flag,
+    written into bridge.json) bounds `acquire_lock`; on timeout the engine gives up with a clear
+    "another bridge held the swap lock" message, and an unload that cannot get the lock logs and leaves
+    the upstream running instead of failing.
+  - `strata-bridge.log` now rotates: new `shim.rotate_log(path, max_bytes)` renames the log to `.1`
+    (replacing any older copy) once it passes 5 MiB (`core.MAX_LOG_BYTES`); called before opening.
+- **PLAN item 2 (Windows Strata update path):** checked read-only — no `strata` CLI on PATH, no updater
+  artifacts under `%LOCALAPPDATA%\Strata`; the desktop app self-updates. N/A, nothing to port.
+- **PLAN item 1 (/v1/models patch):** already integrated earlier (`strata_server_patch.py`,
+  `--no-patch-strata` flag); state on this machine is `upstream` (Strata 0.1.78+ ships `created` and
+  `owned_by`), so no patch is applied here.
+- **Tests:** 50 → **54 green** (wait derivation, floor + explicit override, guardrail rows, log
+  rotation). Phase 3 exit AC-1 was demonstrated on the Phase 4a core path (streaming + tool calls via
+  LM Studio API); "unload stops Strata" on Windows is deferred to stale-managed reaping at next start by
+  design (no POSIX signals there — shim docstring).
+
+### 2026-12-13 00:10 — OQ-9: Windows lifecycle proven end-to-end on a spare Strata instance
+
+User chose the "spare Strata instance" option for destructive lifecycle testing. Setup: copy of the spare
+run config (`strata-inkling-2-mini-sq-20.json`, Inkling-2-Mini-SQv2-20, 19.4 GB) with conservative flags —
+`--vram-experts-gb 0 --ram-experts-gb 24 --max-context 8192`, no vision — because the live server held
+~12.9/16.3 GB VRAM at test time; the spare ran RAM-only and never touched the GPU. Test dir
+`%LOCALAPPDATA%\Temp\oq9-lifecycle` with its own bridge.json (ports 18600/18601 upstream, 18700+ engines,
+`protected_ports: [18500]`). Engines driven as plain Python processes with `argv[0]` pointing into the temp
+dir (same `HERE` mechanism the exe uses). Evidence, all from `strata-bridge.log`:
+
+- **00:03:46–00:04:37 — managed start:** engine A launched the spare via the installer's start recipe;
+  upstream pid 33632 bound 18600 and reported ready in ~50 s ("ready: upstream serves inkling-2-mini-sq-20").
+  Chat round-trip through the bridge on 18700 returned generated text (BRIDGE-…, 16-token cap).
+- **Hard-kill (LM Studio unload sim):** engine process force-killed; the spare **survived** and kept serving
+  (no signals exist on Windows — this is the documented orphan case; cleanup is reuse-or-reap at next start).
+- **00:05:23 — reuse:** engine B (same model) logged ready immediately with **no** start line — it reused
+  orphan pid 33632; only two serve.server processes existed (protected 11872 + spare). Chat forwarded.
+- **00:06:07–00:06:52 — swap:** engine C (alias entry, marker gguf) found 18600 serving the wrong model,
+  logged "stopping upstream (pid 33632)", started the alias instance (pid 32200, port 18601), ready in 43 s;
+  chat returned SWAP-OK. managed.json updated atomically under the swap lock.
+- **00:07:20 — protected refusal:** engine D (entry pointing at 18500 under a fake name) exited 1 with
+  "giving up: pid 11872 listens on a protected port: refusing to stop it (LM Studio loads fake-protected,
+  upstream serves qwen4-35b-a3b-ud-q4_k_xl)" — refusal fired **before** any stop. Live server verified
+  intact afterwards: pid 11872, start time unchanged (2026-12-12 18:19:15), /health loaded=True.
+- **Cleanup:** all test processes stopped, test ports free, only 11872 remains; temp dir removed.
+
+Two real bugs surfaced and were fixed (commit `7bb5cf9`, pushed; suite 54 → **56 green**):
+
+1. `start_command_win` passed a bare `--host` before `--port`; serve.server's `--host` takes a value
+   (the live app passes `--host 127.0.0.1`), so argparse would eat `--port` and every managed launch would
+   die before binding. Now `--host 127.0.0.1`; unit test pins the argv shape. (Latent until now: earlier
+   real-machine round-trips used `managed: false`, which never executes a start recipe.)
+2. `load_config` choked on a UTF-8 BOM (PowerShell 5.1 `Set-Content -Encoding utf8` writes one); now reads
+   `utf-8-sig`; unit test added.
+
+OQ-9 marked ANSWERED in SPEC.md. AC-11 (real remote LM Link networking) still waits for a second machine.
+
+### 2026-12-13 00:25 — Config helper: one CLI for every JSON, labelled SERVER vs CLIENT
+
+User request: *"add a helper script or executable to configure any json. Help the end user distinguish
+between setup needed on the model server (Strata) and client (LM Studio / Bionic) as these may be in
+different computers."* This is **Phase 4b prep** (split-host topology) — delivered as a `config`
+subcommand, since the installer CLI is already the package's entry point.
+
+- **New `bridge/configtool.py`**, wired as `python -m bridge.installer config ...` with root wrappers
+  `config.py` / `config.ps1` (mirroring install.py/install.ps1) and added to `tools/make_release.ps1`:
+  - `validate [PATH...]` — JSON syntax + per-type rules (bridge.json, strata-launch.json,
+    backend-manifest.json, Strata run configs, LM Studio settings); no args = auto-discover this machine's
+    standard locations. **Every file is labelled [SERVER]** (Strata machine — run configs) **or [CLIENT]**
+    (LM Studio machine — everything else). Exit 1 on problems.
+  - `show PATH` — the file plus a reading: run configs print host:port, served model and a split-host note
+    for `0.0.0.0`; bridge.json prints name → url per entry and whether the bridge manages it.
+  - `add-model` / `remove-model` — edit bridge.json without hand-editing: `--url/--api-key/--api-key-env/
+    --gguf/--kind/--match-all/--protected/--unmanaged` plus `--set KEY=VALUE` (JSON-or-string values, dot
+    paths for nesting, e.g. `props.context_length`). Written UTF-8 without BOM; updates in place by name.
+  - `checklist [--side all|server|client]` — the setup guide split by machine: file→side→location table,
+    what the Strata box does (run config, address, firewall/`0.0.0.0` for a split host) vs what the LM
+    Studio/Bionic box does (install, `add-model` for a remote entry, runtime select, LM Link), ending with
+    the probe-verify step and the rule "bridge.json lives on the CLIENT; run configs on the SERVER".
+  - `probe URL [--api-key]` — GET `/health` + `/v1/models` and print the served model ids: the quick way
+    to confirm what a client's bridge.json entry actually points at (answers "how do I know Bionic uses
+    the Strata model"). Warns on loopback URLs ("127.0.0.1 means THIS computer") and hints `--api-key`
+    on a 401.
+- **Tests:** 56 → **73 green** (`tests/test_configtool.py`: side detection, per-type rules, BOM-free
+  writes, add/update/remove, checklist split + side filter, probe against a mock upstream incl. the 401
+  hint, CLI wiring through `installer.main`).
+- **Real-machine smoke (read-only against the live server; pid 11872 untouched):** `config validate`
+  discovered 8 files (4 CLIENT + 4 SERVER run configs), all OK; `config probe http://127.0.0.1:18500`
+  → health `qwen4-35b-a3b-ud-q4_k_xl` loaded=True, and with the run config's api key
+  `serves: qwen4-35b-a3b-ud-q4_k_xl`; add/remove-model exercised on a temp copy — the installed
+  bridge.json untouched and still validating OK.
+- **README:** new "Two computers: Strata on one, LM Studio / Bionic on the other" section (side table +
+  helper commands + probe verification flow); the generic-upstream section now leads with
+  `config add-model`. PLAN Phase 4b gains a "prep DONE" note; 4b proper still awaits a second machine.
+
+<!-- append new entries below; never delete old ones -->
+
+### 2026-12-13 00:36 — Forgejo repo transferred from `[redacted-account]` to `mikeomni`
+
+User transferred the repo via the Forgejo Web UI (Settings → Transfer ownership). Follow-ups done:
+
+- Verified the new URL serves the same history: `git ls-remote
+  [private-repo-url]` → `4ff56ba` (matches local main).
+- **Old `[redacted-account]` URL: HTTP 301 exists but git's smart-HTTP client does not follow it** (`ls-remote` fails with
+  "RPC failed; HTTP 301") — so old-URL clones/fetches are NOT reliable; the new URL is mandatory.
+- Local clone updated: `git remote set-url origin …/mikeomni/cto-open-strata-lmlink-bridge.git`; fetch clean,
+  `main` in sync with `origin/main`.
+- No code or README references the old URL (only the historical D5 row in the decisions table above, which
+  stays as-is per append-only rule). Collaborators, issues/wiki, tags and public visibility moved with the
+  repo; `mikeomni` was already a collaborator and is now the owner.
+
+### 2026-12-13 00:44 — Phase 5 kickoff brief for the external macOS tester (shrapnelrp)
+
+User will hand Phase 5 (macOS port) to a separate tester, **shrapnelrp**, who will run their local
+Strata agent through it on their Apple Silicon Mac. New doc: **`docs/PHASE5-BRIEF.md`** (ships with the
+repo; ASCII-only, no BOM), covering:
+
+- **Access:** public clone URL (no login needed to read); shrapnelrp pushes as a repo collaborator
+  (added back in D5; collaborator lists survive Forgejo ownership transfer — note to verify in
+  Settings -> Collaborators if a push is rejected). Workflow: branch `phase5-macos` -> PR; no direct
+  pushes to main.
+- **Safety section (FR-10/NFR-7):** never stop/restart/swap a live Strata server serving an active
+  session — including the tester's own assistant; keep `managed: false` during exploration; destructive
+  lifecycle tests only on spare instances/mocks (OQ-9 pattern); no bulk unload.
+- **Scope from PLAN Phase 5:** shim macOS branch (psutil, `fcntl` lock, real signals, `run-*.sh` or
+  app CLI for Strata, Mach-O `llama-server` fallback), installer adaptation, engine entry point choice,
+  macOS docs, macOS shim tests.
+- **Exit criteria:** AC-7 = AC-1..AC-5 on macOS; results into a new `docs/VALIDATION.md` + journal.
+- **Conventions carried over from the Windows build:** conventional commits, append-only PROGRESS.md,
+  ASCII CLI output, `utf-8-sig` reads / BOM-free writes, venv/uv workflow.
+- **First steps for the tester's agent:** branch -> baseline `pytest` run (73 tests, record pass/fail
+  before changes) -> read README/SPEC §8/PLAN/PROGRESS -> read-only probe of local Strata
+  (`config probe` / `/health`) -> incremental implementation -> VALIDATION.md + PR.
+- **Repo map table** so the agent can orient quickly (`bridge/`, `engine/`, `tests/`, `upstream/`
+  read-only reference, `config/bridge.example.json`).
+
+Collaborator access could not be re-verified from this machine (Git Credential Manager holds the
+Forgejo credential interactively; `git credential fill` returned nothing non-interactively) — left as a
+verify-in-UI note in the brief. PLAN.md Phase 5 section updated with the brief/tester note.
+
+### 2026-12-13 00:55 — Dedication added
+
+User asked for a dedication in the code and documentation:
+
+> Designed for CTO, 2026. In memory of J.J., N.O. and other absent friends.
+
+Placed in `bridge/__init__.py` (package docstring — travels with the code and the release zip) and
+`README.md` (italic line under the intro). Import sanity-checked (`bridge.__version__` still 0.1.0).
+
+### 2026-12-13 00:57 — Dedication widened; CHANGELOG.md started as the release history
+
+User asked for the dedication in more essential places and a durable log/history of the
+development.
+
+- **Dedication added to:** `SPEC.md` (under the status/amendments header — it is the design doc,
+  and the dedication says "Designed for CTO") and `engine/strata-bridge.cs` (comment header; no
+  exe rebuild needed — comments do not change the binary). Already present: `bridge/__init__.py`,
+  `README.md`. New `CHANGELOG.md` carries it too.
+- **New `CHANGELOG.md`** (Keep a Changelog format, seeded from git history): `[0.1.0] - 2026-12-12`
+  (tag `v0.1.0`, commit `17eb153` — core, registry + protection, Windows installer, C# engine,
+  release zip, tests) and `[Unreleased]` for everything after the tag (config helper, mmproj
+  discovery, Phase 3 tunings, the `--host`/BOM fixes, AC-8 + OQ-9 verification, the repo transfer
+  note, Phase 5 brief, this dedication). README's doc-link line now includes the changelog.
+- **Logging arrangement (standing):** `PROGRESS.md` remains the step-by-step build journal
+  (append-only, updated every meaningful step); `CHANGELOG.md` is the user-facing history,
+  updated at each release (and for notable unreleased changes). Both ship in the repo/zip.
+
+### 2026-12-13 01:02 — README: collaborators + standard disclaimers
+
+User asked for collaborator names and standard disclaimers in the main README.
+
+- New `## Collaborators` section: **mikeomni** (Windows — build, engine, installer, tooling) and
+  **shrapnelrp** (macOS — port and validation, Phase 5). Matches the Phase 5 brief's tester.
+- New `## Disclaimers` section after License, consistent with the MIT license: no warranty
+  ("as is"), no liability, no trademark rights, no explicit patent grant (unlike Apache 2.0).
+
+### 2026-12-13 01:08 — PLANNED: GitHub public mirror (not started; no GitHub repo yet)
+
+User plans to mirror the Forgejo repo to GitHub as the public-access version:
+`https://github.com/cto-mike/cto-open-strata-lmlink-bridge`. Question asked: do the Forgejo
+pointing links in the docs need superseding at mirror time, and how?
+
+**Where Forgejo URLs currently live (grep audit):**
+- `PROGRESS.md` (journal entries + D5 record) — historical record; append-only rule says do NOT
+  rewrite these.
+- `CHANGELOG.md` Notes — historical note about the [redacted-account] -> mikeomni transfer; keep, add a new
+  entry at mirror time.
+- `docs/PHASE5-BRIEF.md` (repo URL, clone command, transfer note) — navigation for the tester, but
+  shrapnelrp collaborates on **Forgejo** (collaborator list lives there), so these stay unless the
+  user decides collaboration moves to GitHub.
+- `README.md` / `SPEC.md` — no Forgejo URLs (README has none; SPEC has only the repo name).
+- Local `.git/config` origin — not shipped; stays Forgejo.
+
+**Conclusion:** almost nothing needs superseding. The Forgejo URLs are records, not navigation.
+At mirror time the change is one small commit: README gains a "Public mirror" line pointing at
+GitHub; CHANGELOG gains a mirror note; a journal entry is appended here.
+
+**Mirror mechanism (recommended):** Forgejo built-in push mirror — repo Settings -> Mirrors ->
+add push mirror -> `https://github.com/cto-mike/cto-open-strata-lmlink-bridge.git`, auth with a
+GitHub PAT (fine-grained: Contents read/write on that repo). One-way, syncs branches + tags on
+every push (or on a schedule). Fallback: manual second remote (`git remote add github ...` then
+`git push github main --tags`). Create the GitHub repo **empty** (no README/license init) so the
+first mirror push is clean.
+
+**Before going public (checklist):**
+1. Secret scrub: confirm no API keys/tokens in the tree or history (bridge.json examples use
+   placeholders; Strata run configs are NOT in the repo). A `git log -p` scan for key-like
+   strings, or gitleaks, is enough.
+2. Eyeball PROGRESS.md for public exposure — it contains machine-local paths, ports and pids
+   (harmless-looking, but it becomes public). Decide if that is acceptable.
+3. Decide GitHub posture: read-only mirror (simplest; collaboration stays on Forgejo) vs accepting
+   PRs/issues there too (then branch protection + collaborator setup needed on GitHub as well).
+
+**Next action (when the GitHub repo exists):** set up the push mirror, verify GitHub receives
+main + tags, then the one flip commit (README mirror line + CHANGELOG note + journal entry).
