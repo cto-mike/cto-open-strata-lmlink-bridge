@@ -50,6 +50,12 @@
 
 ### Open items / watch list
 
+- **v0.5.1 Windows zip lacks a psutil bootstrap (shrapnelrp, `FEEDBACK.md`, 2026-12-19 17:16
+  GMT+8):** on stock Python 3.14 `python wizard.py` dies with `ModuleNotFoundError: psutil` —
+  the zip ships no venv, requirements.txt or uv.lock, and `install.ps1`/`wizard.ps1` detect a
+  `.venv` but never create one. His suggested fixes: self-bootstrap the venv in the scripts,
+  ship a dependency manifest, or vendor psutil; plus a CI smoke test on stock Python. He offered
+  to test a fix on his split-host box (no local Strata). Decide approach before next release.
 - **mac IQ3_XXS load failure (shrapnelrp, reported 2026-12-18 ~20:35 EST):** engine mode, load
   stuck at 98% then 503 "upstream not reachable at http://127.0.0.1:8080". Code read: the 503 is
   our bridge's own /health (bridge -> Strata leg down; bridge itself alive), and 8080 is the
@@ -635,3 +641,9 @@
 ### 2026-12-19 00:50 EST (GMT-5) - Live-diagnosis close-out: end-to-end completion PASS; three operational facts documented
 - User's toggle question ("Enable Local LLM Service shows on, no port under Developer") led to live probes: the UI toggle was ON but `lms status` said Server OFF - a desync; `lms server start` brought the REST server up on :1234 (configured port: `~/.lmstudio/.internal/http-server-config.json`). Then a one-word completion through LM Studio -> engine -> remote Strata (.152:47832) returned "OK" (finish_reason stop). First attempt with max_tokens=8 returned empty content - the reasoning model spent the whole budget thinking; 64 tokens -> OK. Bridge log shows the relayed probes (00:43:47 / 00:44:03) beside the user's 00:37 sessions. State at the time: 2 bridge engines (inkling + ambassador-qwen4), 4 registry entries, remote serving qwen4 + inkling-2-mini.
 - Documented in TROUBLESHOOTING (new "Probing directly" section before Appendix A): (1) the engine port 401s anything but LM Studio's session token by design - registry api_key is upstream-only auth, external probes cannot authenticate and that is not a bug; (2) the LM Studio server toggle can desync - trust `lms status`, ports live in .internal/http-server-config.json, and 41343/53860-style ports are the internal UI + WS inference endpoints, not REST; (3) reasoning models eat small max_tokens budgets. CHANGELOG [Unreleased] Docs bullet; TESTED.md row for the probe completion (rule 6). No code changes.
+### 2026-12-19 08:10 EST (GMT-5) - Forgejo back up; shrapnelrp's GitHub-only install-feedback branch synced to canonical
+- Context: the Forgejo instance ([private-forgejo-host]) had been down; shrapnelrp pushed branch `bionic/install-feedback` to the **GitHub mirror only** (2026-12-19 17:16 GMT+8): one commit adding `FEEDBACK.md` — Windows v0.5.1 install feedback on a stock-Python split-host candidate box. Confirmed the instance is back: git fetch/push against origin work; the anonymous API 403 is the sign-in gate by design (unchanged posture).
+- Sync audit: mirror `main` (`fcefe4c`) was already the current redacted snapshot of canonical `main` (`3ce58d0`) — diff is exactly the redaction set (identities/URLs remapped, mirror tooling excluded). The only GitHub-only ref was the feedback branch.
+- Cherry-picked his commit verbatim onto canonical `main` as `ddbdcbc` (author preserved: `cto-shrapnelrp <cto-shrapnelrp@users.noreply.github.com>` — the same identity his mac commit `c3298ff` already carries on Forgejo); pushed to Forgejo; re-ran `tools/make_public_mirror.ps1` so mirror `main` carries it too (the mirror push retires the delivery branch on GitHub; content lives on in main).
+- Substance of the feedback (watch-list item added): the v0.5.1 zip has no venv/requirements/uv.lock and the scripts never create the venv, so `wizard.py` dies on stock Python 3.14 with `ModuleNotFoundError: psutil` (psutil is the only runtime dep; `--help` runs clean after installing it). His offered fixes: self-bootstrap in `install.ps1`/`wizard.ps1`, ship a manifest, or vendor psutil — plus a CI smoke test on stock Python. He offered to test a fix on his box.
+- No code/test changes; no TESTED.md row (no model/platform run on this machine).

@@ -18,6 +18,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (session-token auth; the registry `api_key` is upstream-only), the LM Studio server toggle can
   desync (`lms status` is the source of truth), and reasoning models consume small `max_tokens`
   budgets (empty content with `stop` is not a failure).
+- `FEEDBACK.md` added: external install feedback on the v0.5.1 Windows release (shrapnelrp) —
+  the zip's scripts need `psutil` but the zip ships no venv bootstrap or dependency manifest;
+  the fix is tracked as open work.
 
 ## [0.5.1] - 2026-12-18
 
