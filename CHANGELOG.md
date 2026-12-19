@@ -12,6 +12,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Docs
+
+- TROUBLESHOOTING: new "Probing directly" section — the engine port 401s external probes by design
+  (session-token auth; the registry `api_key` is upstream-only), the LM Studio server toggle can
+  desync (`lms status` is the source of truth), and reasoning models consume small `max_tokens`
+  budgets (empty content with `stop` is not a failure).
+
 ## [0.5.1] - 2026-12-18
 
 Packaging fix: the release zips were missing the interactive wizard the README's quick start

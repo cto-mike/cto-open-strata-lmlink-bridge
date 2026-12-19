@@ -380,6 +380,28 @@ no key sent. `FAILED (…)` with no HTTP answer = not listening or a firewall bl
 4. Re-select the runtime if LM Studio forgot it: `lms runtime select strata-windows-x86_64@<version>`.
 5. Reload the model, send a test query, watch `strata-bridge.log`.
 
+## Probing directly: engine ports, the LM Studio server, small token budgets
+
+Three facts from live diagnosis on 2026-12-18/19. None of them is a bug:
+
+1. **The engine's HTTP port rejects everything but LM Studio itself.** `strata-bridge.exe` compares
+   the incoming `Authorization` header against a per-session token LM Studio hands it at load time
+   (engine source: the incoming-header check in `strata-bridge.cs`). The `api_key` in `bridge.json`
+   authenticates *upstream*, not the engine's own port — so an external probe carrying the registry
+   key gets a **401** by design. To verify an engine, read `strata-bridge.log` (`ready: upstream
+   serves …`, the relayed `chat:` lines) or go through LM Studio's REST API.
+2. **LM Studio's "Enable Local LLM Service" toggle can desync from reality.** The UI showed ON while
+   `lms status` said **Server: OFF** and nothing listened on the REST port. Source of truth is
+   `lms status` (reports ON/OFF + port); the configured port lives in
+   `~/.lmstudio/.internal/http-server-config.json` (1234 by default); `lms server start|stop`
+   syncs reality. Do not confuse it with LM Studio's other ports: `http-server.json` (internal UI
+   server) and `local-inference.json` (token-protected WebSocket inference endpoint) serve no
+   OpenAI-compatible REST API.
+3. **Reasoning models eat small `max_tokens` budgets.** A `max_tokens=8` completion against a
+   reasoning model (e.g. Inkling) returned `finish_reason: stop` with **empty content** — the whole
+   budget went to thinking. Use a realistic budget (64+) or read `reasoning_content`; empty content
+   with `stop` is not an upstream failure.
+
 ## Appendix A — key-check one-liner
 
 ```powershell
