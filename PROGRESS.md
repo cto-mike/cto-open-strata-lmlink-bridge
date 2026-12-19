@@ -61,8 +61,10 @@
   (2026-12-18 18:30 EST): filed upstream as lmstudio-bug-tracker #2785; local issue #1 on both
   trackers; TROUBLESHOOTING leads with #2785. The optional relay-hardening lever (repeat
   name/id/type in every tool-call delta) remains unimplemented.
-- **Pending live-load verification** of the restored 4-entry registry (restart LM Studio, load,
-  confirm the split-host fix session's changes).
+- ~~**Pending live-load verification** of the restored 4-entry registry~~ — **DONE 2026-12-18
+  evening (user-run):** multi-model live load against the remote Strata (Windows 11, RTX 3090 +
+  Ryzen 5900X) — Inkling + Qwen4 + Inkling-2-Mini loaded; LM Studio queried Inkling, switched to
+  Qwen4 and queried again; Bionic queried Inkling-2; both responded. TESTED.md row added.
 - **Inkling vision sync is user-decided-and-deferred:** a `config sync` dry-run found a real
   projector (`D:\AI\lmstudio\models\unsloth\Inkling-2-Mini-GGUF\mmproj-F32.gguf`); a real `sync`
   would flip Inkling to vision:true — nothing written yet.
@@ -627,3 +629,6 @@
 - User asked what Forgejo setting would allow anonymous downloads. Probed the instance: it is the global `[service] REQUIRE_SIGNIN_VIEW` - anonymous requests to every page serve the sign-in page ("Sign in - Typhoon Fleet Command", HTTP 200 + HTML), and the API answers 403 "Only signed in user is allowed to call APIs." The repo itself is already `private: false`, so nothing repo-level blocks it; there is no per-repo/per-release override for this flag.
 - **Decision (user): keep the gate.** Authenticated workflows are unaffected - today's v0.5.1 pushes, Forgejo release 7 + asset uploads, and mirror syncs all ran through it with stored tokens. Only logged-out visitors are blocked; collaborators have accounts.
 - README quick start gained a "Getting the release" note: anonymous downloaders use the public GitHub mirror's releases page (same tags/assets, anonymous downloads verified working); the gated Forgejo URL stays out of the README per its existing "private Forgejo" framing. No code changes; no TESTED.md row.
+### 2026-12-19 00:25 EST (GMT-5) - Live-load verification closed (user-run): multi-model split-host load + model switch + Bionic query all PASS
+- User ran the pending verification themselves (reported 2026-12-19 00:21 EST): loaded Inkling on the remote Strata server (Windows 11, RTX 3090 + Ryzen 5900X) alongside Qwen4 and Inkling-2-Mini; queried Inkling from LM Studio, then **switched to Qwen4 and queried again** (the model-switch path); queried Inkling-2 in Bionic - "both responded". First multi-model live load since the wizard-prune restore, exercising the restored registry's load path, the switch path, and Bionic in one session.
+- Records: TESTED.md row added (rule 6; model names as the user phrased them - "Inkling"/"Inkling-2" shorthand, canonical mapping per earlier rows); watch-list item struck through as DONE. No code changes; no further action needed from shrapnelrp on this one (his IQ3 issue #2 remains separate and open).
