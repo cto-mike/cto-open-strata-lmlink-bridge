@@ -52,9 +52,9 @@
 
 - ~~**v0.5.1 Windows zip lacks a psutil bootstrap (shrapnelrp, `FEEDBACK.md`, 2026-12-19 17:16
   GMT+8):** on stock Python 3.14 `python wizard.py` dies with `ModuleNotFoundError: psutil`~~ —
-  **FIXED on main 2026-12-19 (journal below):** all `.ps1` wrappers self-bootstrap `.venv` +
-  deps (`bootstrap.ps1` + shipped `requirements.txt`); dependency hygiene tests added. Remaining:
-  cut a release so users get it, and shrapnelrp offered to test on his split-host box.
+  **FIXED + SHIPPED in v0.5.2 (2026-12-19, journals below):** all `.ps1` wrappers
+  self-bootstrap `.venv` + deps (`bootstrap.ps1` + shipped `requirements.txt`); dependency
+  hygiene tests added. shrapnelrp offered to test on his split-host box — feedback welcome.
 - **mac IQ3_XXS load failure (shrapnelrp, reported 2026-12-18 ~20:35 EST):** engine mode, load
   stuck at 98% then 503 "upstream not reachable at http://127.0.0.1:8080". Code read: the 503 is
   our bridge's own /health (bridge -> Strata leg down; bridge itself alive), and 8080 is the
@@ -652,3 +652,8 @@
 - His CI idea, implemented: `tests/test_dependencies.py` AST-scans `bridge/` + the root entry scripts for third-party imports and fails on anything not declared in `pyproject.toml`, and enforces `requirements.txt` == pyproject deps. The v0.5.1 gap would have failed it.
 - Verified: 2 new tests pass; suite **149 -> 151 green** (3:35, repo venv Python 3.12.11). Functional cold-boot in a temp dir on this machine's stock Python 3.13.14 via Windows PowerShell (`powershell.exe -File`): `.venv` created, psutil 7.2.2 installed, probe ran; second run silent reuse. `wizard.ps1 --help`, `status.ps1`, `doctor.ps1` all exit 0 through the real wrappers (existing `.venv` path). README quick start gained the no-manual-pip note; CHANGELOG [Unreleased] Added + Fixed.
 - No engine/installer logic changes; no TESTED.md row (suite-only, no model/platform live run). **Open:** cut a release (v0.5.2?) so the fix reaches users - user's call; shrapnelrp offered to test on his split-host box (no local Strata).
+### 2026-12-19 08:35 EST (GMT-5) - v0.5.2 released on both forges: wrappers self-bootstrap the Python venv + deps
+- User approved cutting v0.5.2 for the bootstrap fix (previous entry). Bump 0.5.1 -> 0.5.2: pyproject + bridge/__init__ + `uv lock` (0.5.1 -> 0.5.2); README status line + quickstart select `strata-windows-x86_64@0.5.2`; CHANGELOG [Unreleased] cut as [0.5.2] - 2026-12-19. Suite: **151 passed** - first run had one flake (`test_install_then_nothing_to_change`, transient http.client error under full-suite load; passed alone; full suite green twice on re-run, exit 0). Release commit `c53bf4a`, annotated tag `v0.5.2`; pushed Forgejo (main + tag).
+- **Artifacts:** canonical zip **223,641 B** (bootstrap.ps1 + requirements.txt + wizard entries verified inside; 218 KB per make_release) -> **Forgejo release id 8** + `StrataBridge.dmg` (828,488 B, v0.4.0 build, unchanged). Redacted zip built inside a fresh clone of the GitHub mirror at tag v0.5.2: **221,031 B**, entries verified, private-token content sweep 0 hits -> **GitHub release 489109496** + same dmg. Mirror re-redacted clean and pushed (main ..`082f0d0` + redacted tag v0.5.2). Anonymous GitHub HEAD on both assets: 200, sizes exact. Forgejo release created + assets uploaded through the sign-in gate with stored Basic credentials (gate kept).
+- **New forge quirk:** api.github.com answered **403 "Forbidden" on release creation for .NET HttpClient calls lacking a User-Agent header** - the stored `gho_` token itself was valid (GET /user 200, rate 4999/5000); adding `User-Agent` fixed it. Asset uploads continue via the legacy `uploads.github.com` host as before.
+- No code changes since the fix commit; no TESTED.md row (no model/platform live run - suite + packaging only).
