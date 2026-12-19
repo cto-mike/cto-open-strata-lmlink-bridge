@@ -50,6 +50,12 @@
 
 ### Open items / watch list
 
+- **mac IQ3_XXS load failure (shrapnelrp, reported 2026-12-18 ~20:35 EST):** engine mode, load
+  stuck at 98% then 503 "upstream not reachable at http://127.0.0.1:8080". Code read: the 503 is
+  our bridge's own /health (bridge -> Strata leg down; bridge itself alive), and 8080 is the
+  fallback default for an entry with no `url`. Clue list delivered; tracked as **issue #2** on
+  both trackers (cross-referenced). Awaiting his `engine status`, `/health` curl, Strata headless
+  log tail, and IQ3_XXS shard listing — note the unfinished "IQ3_XXS shard 2 download" item below.
 - **Bionic "Engine protocol tool call 0 did not return a name"** — intermittent LM Studio
   streamed-tool-call bug, not the bridge (retry recovers). User chose wait/upstream only
   (2026-12-18 18:30 EST): filed upstream as lmstudio-bug-tracker #2785; local issue #1 on both
@@ -606,3 +612,8 @@
 - PROGRESS.md 197 KB -> 79 KB: the 80-entry Log moved verbatim into five era sets under `archive/journal/` (set1 foundation/v0.1.0 ... set3 v0.4.0->v0.5.0; subagent-copied, entry counts verified 25/2/14/19/20), "Resume here" condensed to a current-state snapshot (full history: `archive/resume-here-history-2026-12.md`), and rule 7 added: when the Log outgrows ~100 KB, move the oldest era to a new archive set and leave compact summaries.
 - TROUBLESHOOTING.md 40 KB -> 23 KB: all 24 section headings kept byte-identically; verbose evidence moved to `archive/TROUBLESHOOTING-evidence.md`. Completed-phase docs archived with pointer stubs: `PLAN.md`, `docs/PHASE5-BRIEF.md`, `mac-platform/strata-bridge/debugging-steps.md` (resolved incident). Working docs total 448 KB -> 268 KB.
 - Commits 477a509 + 89b6a83 pushed to Forgejo (canonical); `tools/make_public_mirror.ps1` re-run for the public GitHub mirror (redaction verify: clean - no [redacted]/[redacted]/[redacted-account]/[redacted-domain] in content, messages, or identities). Encoding caveat hit and fixed during the work: this shell's Get-Content decodes UTF-8 as ANSI, which double-encoded PROGRESS.md once; rebuilt via explicit UTF-8 .NET calls and verified zero mojibake. No code/test changes; no TESTED.md row (no model/platform run).
+### 2026-12-18 20:38 EST (GMT-5) - shrapnelrp's mac IQ3_XXS load failure: diagnosed from code, clue list delivered, issue #2 filed on both trackers
+- Report: mac engine mode, IQ3_XXS chosen on the Mac, Bionic stuck at 98% then `llama-server did not become healthy: Engine protocol healthCheck request returned 503: "Loading model (upstream not reachable at http://127.0.0.1:8080)"`. Q4_K_XL had loaded in ~2 min before the 12-17/18 engine-mode edits.
+- Code read: the 503 body is produced by our own bridge (`bridge/core.py` /health -> `engine.upstream_health()` connect failure) - the bridge is alive and answering LM Studio; the failing leg is bridge -> Strata server. `127.0.0.1:8080` is the fallback default for a registry entry with no `url` (`entry.get("url", "http://127.0.0.1:8080")`), so suspect (a) Strata headless down/crashed mid-load, (b) entry url missing/mismatched vs the run-config port, (c) incomplete IQ3_XXS shards (shard-2 download was unfinished next-work at v0.4.0), (d) 24 GB OOM if Q4_K_XL still resident, (e) stale bundled bridge snapshot (predates config sync).
+- Delivered shrapnelrp an ordered 7-item clue list (listening ports vs entry url + stale .headless.pid; run-config port vs `engine status` url; IQ3 shard completeness via Strata's own load; memory residency; app bundle diff vs repo core.py; wrong-model vs unreachable distinction; full LM Studio restart after fixes) + info requests (engine status, curl /health, Strata log tail, shard listing).
+- Tracked as **issue #2** on both trackers, cross-referenced: Forgejo [private-repo-url]/issues/2 and GitHub https://github.com/cto-mike/cto-open-strata-lmlink-bridge/issues/2; watch-list bullet added in "Resume here". No code/test changes; no TESTED.md row (no model/platform run on this machine).
