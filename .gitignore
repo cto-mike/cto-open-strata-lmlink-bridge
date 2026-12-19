@@ -18,3 +18,7 @@ __pycache__/
 
 # wizard stand-in artifact: may hold the server api key - never commit it
 client-model.json
+
+# local test evidence: screenshots may contain UI text/hosts and the redaction
+# pipeline sanitizes text, not pixels - reference them by timestamp in TESTED.md
+screenshots/
