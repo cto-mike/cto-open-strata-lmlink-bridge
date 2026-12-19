@@ -50,12 +50,11 @@
 
 ### Open items / watch list
 
-- **v0.5.1 Windows zip lacks a psutil bootstrap (shrapnelrp, `FEEDBACK.md`, 2026-12-19 17:16
-  GMT+8):** on stock Python 3.14 `python wizard.py` dies with `ModuleNotFoundError: psutil` —
-  the zip ships no venv, requirements.txt or uv.lock, and `install.ps1`/`wizard.ps1` detect a
-  `.venv` but never create one. His suggested fixes: self-bootstrap the venv in the scripts,
-  ship a dependency manifest, or vendor psutil; plus a CI smoke test on stock Python. He offered
-  to test a fix on his split-host box (no local Strata). Decide approach before next release.
+- ~~**v0.5.1 Windows zip lacks a psutil bootstrap (shrapnelrp, `FEEDBACK.md`, 2026-12-19 17:16
+  GMT+8):** on stock Python 3.14 `python wizard.py` dies with `ModuleNotFoundError: psutil`~~ —
+  **FIXED on main 2026-12-19 (journal below):** all `.ps1` wrappers self-bootstrap `.venv` +
+  deps (`bootstrap.ps1` + shipped `requirements.txt`); dependency hygiene tests added. Remaining:
+  cut a release so users get it, and shrapnelrp offered to test on his split-host box.
 - **mac IQ3_XXS load failure (shrapnelrp, reported 2026-12-18 ~20:35 EST):** engine mode, load
   stuck at 98% then 503 "upstream not reachable at http://127.0.0.1:8080". Code read: the 503 is
   our bridge's own /health (bridge -> Strata leg down; bridge itself alive), and 8080 is the
@@ -647,3 +646,9 @@
 - Cherry-picked his commit verbatim onto canonical `main` as `ddbdcbc` (author preserved: `cto-shrapnelrp <cto-shrapnelrp@users.noreply.github.com>` — the same identity his mac commit `c3298ff` already carries on Forgejo); pushed to Forgejo; re-ran `tools/make_public_mirror.ps1` so mirror `main` carries it too (the mirror push retires the delivery branch on GitHub; content lives on in main).
 - Substance of the feedback (watch-list item added): the v0.5.1 zip has no venv/requirements/uv.lock and the scripts never create the venv, so `wizard.py` dies on stock Python 3.14 with `ModuleNotFoundError: psutil` (psutil is the only runtime dep; `--help` runs clean after installing it). His offered fixes: self-bootstrap in `install.ps1`/`wizard.ps1`, ship a manifest, or vendor psutil — plus a CI smoke test on stock Python. He offered to test a fix on his box.
 - No code/test changes; no TESTED.md row (no model/platform run on this machine).
+### 2026-12-19 08:20 EST (GMT-5) - psutil bootstrap fix implemented on main (shrapnelrp's v0.5.1 install feedback)
+- Implemented his option 1 + the minor point from `FEEDBACK.md`: new `bootstrap.ps1`, dot-sourced by **all seven** `.ps1` wrappers (install/wizard/uninstall/status/doctor/config/clean). First run creates `.venv` next to the scripts and installs `requirements.txt` (new file; added to `tools/make_release.ps1`'s include list so it ships in the zip); an existing venv missing deps gets repaired; system python is a fallback **only** if it can already import the deps; otherwise the wrappers print actionable instructions (install Python / manual venv / offline prep) and exit 1 - the silent traceback fallback is gone.
+- `bridge/shim.py` re-raises a missing-psutil `ModuleNotFoundError` with fix guidance, so even a direct `python wizard.py` on stock Python shows an actionable message instead of a bare traceback. (mac-platform's bundled shim copy untouched - Windows-only import, shrapnelrp's side.)
+- His CI idea, implemented: `tests/test_dependencies.py` AST-scans `bridge/` + the root entry scripts for third-party imports and fails on anything not declared in `pyproject.toml`, and enforces `requirements.txt` == pyproject deps. The v0.5.1 gap would have failed it.
+- Verified: 2 new tests pass; suite **149 -> 151 green** (3:35, repo venv Python 3.12.11). Functional cold-boot in a temp dir on this machine's stock Python 3.13.14 via Windows PowerShell (`powershell.exe -File`): `.venv` created, psutil 7.2.2 installed, probe ran; second run silent reuse. `wizard.ps1 --help`, `status.ps1`, `doctor.ps1` all exit 0 through the real wrappers (existing `.venv` path). README quick start gained the no-manual-pip note; CHANGELOG [Unreleased] Added + Fixed.
+- No engine/installer logic changes; no TESTED.md row (suite-only, no model/platform live run). **Open:** cut a release (v0.5.2?) so the fix reaches users - user's call; shrapnelrp offered to test on his split-host box (no local Strata).
