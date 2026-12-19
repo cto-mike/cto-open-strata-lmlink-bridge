@@ -12,6 +12,18 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Stock-Python smoke test: the suite now runs `wizard.py` / `install.py --help` on a throwaway
+  venv built from the system Python with **only** the declared dependencies installed (skipped
+  on offline machines) — the v0.5.1 first-run failure mode now fails the suite instead of
+  reaching users.
+
+### Docs
+
+- README quick start: running the Python scripts directly (`python wizard.py`) needs
+  `pip install -r requirements.txt` once.
+
 ## [0.5.2] - 2026-12-19
 
 Patch release on top of v0.5.1: the `.ps1` wrappers now **self-bootstrap the Python
