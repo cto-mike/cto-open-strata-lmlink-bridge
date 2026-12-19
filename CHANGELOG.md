@@ -12,6 +12,19 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-18
+
+Packaging fix: the release zips were missing the interactive wizard the README's quick start
+tells users to run (`.\wizard.ps1`). `tools/make_release.ps1`'s include list never picked up
+`wizard.py` / `wizard.ps1` when the wizard shipped in v0.2.0 — the Windows zip lacked both, the
+GitHub-flavoured zip carried `wizard.py` but also lacked `wizard.ps1`. Both release zips now
+contain the full script set. No code, engine or installer changes.
+
+### Fixed
+
+- Release zips ship `wizard.py` + `wizard.ps1` (previously absent from the Windows zip;
+  `wizard.ps1` was also absent from the GitHub zip).
+
 ## [0.5.0] - 2026-12-18
 
 Minor release on top of v0.4.0: **HTTPS tunnels end-to-end** — split-host clients can point

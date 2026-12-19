@@ -37,7 +37,8 @@ verified live; record in [`docs/VALIDATION.md`](docs/VALIDATION.md)); released a
 v0.3.0 (2026-12-16: split-host wizard, model-facing naming, key self-healing, context + vision
 capture), then **v0.3.1** (2026-12-18: wizard auto-finds vision projectors, engine-selection
 guard after updates), then **v0.4.0** (2026-12-18: macOS engine mode), then **v0.5.0**
-(2026-12-18: HTTPS tunnels end-to-end, split-host registry carry-over — CHANGELOG.md for the
+(2026-12-18: HTTPS tunnels end-to-end, split-host registry carry-over), then **v0.5.1**
+(2026-12-18: release zips ship the wizard the quick start references — CHANGELOG.md for the
 full list).
 
 macOS path: **engine mode shipped (v0.4.0)** — [`mac-platform/`](mac-platform/README.md) ships
@@ -62,7 +63,7 @@ Requirements: Windows 10/11, LM Studio installed, Strata set up with at least on
 # 2. install the backend into LM Studio (reads your Strata run configs)
 .\install.ps1
 # 3. select the runtime and restart LM Studio (backends are scanned at startup)
-lms runtime select strata-windows-x86_64@0.5.0
+lms runtime select strata-windows-x86_64@0.5.1
 ```
 
 Prefer questions to commands? `.\wizard.ps1` — a guided flow that detects your setup, asks for

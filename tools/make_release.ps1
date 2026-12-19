@@ -10,8 +10,8 @@ if ($pyproject -match 'version\s*=\s*"([^"]+)"') { $version = $Matches[1] } else
 
 $include = @(
     "bridge", "engine", "config", "tests", "tools",
-    "install.py", "uninstall.py", "status.py", "doctor.py", "config.py", "clean.py",
-    "install.ps1", "uninstall.ps1", "status.ps1", "doctor.ps1", "config.ps1", "clean.ps1",
+    "install.py", "uninstall.py", "status.py", "doctor.py", "config.py", "clean.py", "wizard.py",
+    "install.ps1", "uninstall.ps1", "status.ps1", "doctor.ps1", "config.ps1", "clean.ps1", "wizard.ps1",
     "pyproject.toml", "README.md", "LICENSE", "SPEC.md", "PLAN.md", "PROGRESS.md",
     "CHANGELOG.md", "docs"
 )
