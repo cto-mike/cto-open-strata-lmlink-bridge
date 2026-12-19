@@ -58,6 +58,11 @@ the platform there (PROGRESS rule 6).
 Requirements: Windows 10/11, LM Studio installed, Strata set up with at least one run config
 (`%USERPROFILE%\.strata\data\native-instances\*.json`), Python 3.10+ **or** [uv](https://docs.astral.sh/uv/).
 
+Getting the release: release zips are attached to the tagged releases on both forges. The
+development Forgejo instance requires sign-in (browsing and downloads), so **anonymous
+downloaders should use the public mirror's releases page** —
+<https://github.com/cto-mike/cto-open-strata-lmlink-bridge/releases> — same tags, same assets.
+
 ```powershell
 # 1. unzip the release somewhere permanent, cd into it
 # 2. install the backend into LM Studio (reads your Strata run configs)
