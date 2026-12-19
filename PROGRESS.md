@@ -18,6 +18,12 @@
 
 ## Resume here
 
+- **v0.5.0 released on both forges (2026-12-18 19:08 EST):** https tunnels end-to-end +
+  split-host registry carry-over + the live-run fixes; suite 149 x2 green after fixing a
+  test-harness flake (a stray engine watch thread could os._exit the pytest process under load);
+  engine exe rebuilt (smoke drive green); tag v0.5.0 pushed to both forges; artifacts attached
+  (Forgejo release 6, GitHub release 488620724; mac side rides the v0.4.0 dmg, unchanged).
+  Journal entry below.
 - **Bionic "Engine protocol tool call 0 did not return a name" — diagnosed, not ours (2026-12-18
   18:25 EST):** user hit it once via the ambassador (tunnel) entry, retry recovered, and it hit
   Bionic's approval-reviewer companion a second time. Validated: (a) nothing this morning could
@@ -1110,6 +1116,41 @@ updated (above).
 **Next action:** OQ-5/7/8 follow-ups; Phase 4b when a second machine is available *for the
 bridge topology*; GitHub mirror (waiting on repo creation); optional: a short `docs/` page
 turning the perf observations above into model-choice guidance for small-RAM Macs.
+
+### 2026-12-18 19:08 EST (GMT-5) - v0.5.0 released on both forges (Windows carry; mac side rides the v0.4.0 dmg)
+
+- **User:** "Please update the Release for Windows." Minor bump (the https tunnel is a
+  user-facing feature; convention: feature -> minor).
+- **What it carries (everything since v0.4.0):** engine-selection v2 reader fix (e55e769);
+  https tunnels end-to-end (run-config `url`, wizard full-URL answer, normalize_url, engine
+  /v1 strip + rebuilt exe); split-host registry carry-over (prior_registry across backend
+  versions + `install --config` carry-over); the wizard's https-URL retention; projector
+  auto-lookup by served id; the live-run fixes + restored registry (earlier today); docs
+  (TROUBLESHOOTING tool-call section + issue cross-refs, TESTED row).
+- **Test-harness flake found + fixed at the gate:** the suite died twice mid-run with no summary
+  (variable dot counts, exit 1) — a test_core watch thread left polling a wrong/unready mock
+  upstream called give_up -> the real os._exit after the per-test monkeypatch unwound (narrow
+  race, wider under load). Fix: `Engine._watch_stop` checked in both watch loops + a give_up
+  guard; the env fixture stops every engine at teardown, before the patch unwinds (fixture
+  order guarantees it). Suite: **149 passed twice consecutively**.
+- **Engine exe rebuilt** (the /v1-strip change; csc, smoke drive green on both engines). The repo
+  copy was swapped without touching the live backend: the exe is hardlinked into the running
+  backend folder, so the compile went to a temp path and the repo name was replaced (unlink +
+  copy); the running inode survives via the backend copy — the next install picks up the new exe.
+- **Bump:** pyproject + bridge/__init__ + uv.lock 0.4.0 -> 0.5.0; README status line +
+  quickstart alias; CHANGELOG [Unreleased] cut as [0.5.0] - 2026-12-18 (Added: tunnel support,
+  carry-over). Commits: a33e4b9 (feat), 586d216 (docs), fbf6176 (release); annotated tag v0.5.0.
+  (First commit attempt carried a BOM in the messages — PS 5.1 `Set-Content -Encoding utf8`;
+  redone before pushing.)
+- **Pushed:** Forgejo main 323e33e..fbf6176 + tag; mirror re-redacted clean and pushed
+  (main ..06398a9 + tag).
+- **Artifacts:** canonical zip from the tagged tree (266,646 B) -> Forgejo release **id 6**;
+  redacted zip built inside a fresh clone of the GitHub mirror (263,913 B; the asset keeps the
+  -windows-x86_64 name) -> GitHub release **488620724**. `StrataBridge.dmg` (828,488 B — the
+  v0.4.0 mac build, unchanged in 0.5.0) attached to both; release bodies carry the Downloads
+  table + the upstream known-issue note (#2785 / issue #1). Anonymous downloads verified 200 on
+  both forges (Forgejo's anonymous API listing 403s — instance policy — direct asset URLs are
+  public).
 
 ### 2026-12-18 18:34 EST (GMT-5) - Upstream bug filed: lmstudio-bug-tracker #2785 (tool-call name dropped)
 
