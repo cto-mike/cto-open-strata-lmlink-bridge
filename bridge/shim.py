@@ -14,7 +14,14 @@ IS_WINDOWS = sys.platform == "win32"
 
 if IS_WINDOWS:
     import msvcrt
-    import psutil
+    try:
+        import psutil
+    except ModuleNotFoundError as exc:
+        raise ModuleNotFoundError(
+            "psutil is required on Windows but is not installed for this Python. "
+            "Easiest fix: run .\\wizard.ps1 or .\\install.ps1 - they create .venv and "
+            'install it automatically. Or: python -m pip install "psutil>=5.9"'
+        ) from exc
 else:
     import fcntl
 

@@ -12,6 +12,23 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `requirements.txt` (shipped in the release zips) — the dependency manifest the `.ps1` wrappers
+  install from when they bootstrap `.venv` on first run.
+- Dependency hygiene tests: an undeclared third-party import, or `requirements.txt` drifting from
+  `pyproject.toml`, now fails the suite.
+
+### Fixed
+
+- The `.ps1` wrappers self-bootstrap: on first run they create `.venv` next to the scripts and
+  install the runtime dependencies instead of silently falling back to a system Python that lacks
+  `psutil` (v0.5.1 install feedback — `ModuleNotFoundError: psutil` as a new user's first
+  experience on stock Python). When no usable Python can be found the wrappers print actionable
+  instructions and exit non-zero; `bridge/shim.py` re-raises a missing `psutil` with fix guidance
+  instead of a bare traceback. Running `python wizard.py` directly on a system Python still needs
+  `psutil` installed manually.
+
 ### Docs
 
 - TROUBLESHOOTING: new "Probing directly" section — the engine port 401s external probes by design

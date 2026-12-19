@@ -57,6 +57,9 @@ the platform there (PROGRESS rule 6).
 
 Requirements: Windows 10/11, LM Studio installed, Strata set up with at least one run config
 (`%USERPROFILE%\.strata\data\native-instances\*.json`), Python 3.10+ **or** [uv](https://docs.astral.sh/uv/).
+No manual `pip install` needed: the `.ps1` wrappers self-bootstrap — on first run they create a
+`.venv` next to the scripts and install the dependencies from `requirements.txt` (network needed
+once; offline/prepared-venv instructions print if that fails).
 
 Getting the release: release zips are attached to the tagged releases on both forges. The
 development Forgejo instance requires sign-in (browsing and downloads), so **anonymous

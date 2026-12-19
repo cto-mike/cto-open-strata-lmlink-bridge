@@ -12,6 +12,7 @@ $include = @(
     "bridge", "engine", "config", "tests", "tools",
     "install.py", "uninstall.py", "status.py", "doctor.py", "config.py", "clean.py", "wizard.py",
     "install.ps1", "uninstall.ps1", "status.ps1", "doctor.ps1", "config.ps1", "clean.ps1", "wizard.ps1",
+    "bootstrap.ps1", "requirements.txt",
     "pyproject.toml", "README.md", "LICENSE", "SPEC.md", "PLAN.md", "PROGRESS.md",
     "CHANGELOG.md", "docs"
 )

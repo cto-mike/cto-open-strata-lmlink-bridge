@@ -2,7 +2,6 @@
 # Usage: .\config.ps1 [subcommand] [options]     (see: python config.py --help)
 # Each JSON file is labelled [SERVER] (the Strata machine) or [CLIENT] (the LM Studio / Bionic machine).
 $ErrorActionPreference = "Stop"
-$py = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
-if (-not (Test-Path $py)) { $py = "python" }
-& $py (Join-Path $PSScriptRoot "config.py") @args
+. (Join-Path $PSScriptRoot "bootstrap.ps1")   # sets $StrataBridgePy; self-bootstraps .venv on first run
+& $StrataBridgePy (Join-Path $PSScriptRoot "config.py") @args
 exit $LASTEXITCODE

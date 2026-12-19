@@ -1,0 +1,4 @@
+# Runtime dependencies for the Strata bridge scripts (Windows needs psutil via bridge/shim.py).
+# The .ps1 wrappers bootstrap .venv and install from this file on first run.
+# Keep in sync with pyproject.toml [project].dependencies - tests/test_dependencies.py enforces it.
+psutil>=5.9
