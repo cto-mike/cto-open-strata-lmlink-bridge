@@ -12,6 +12,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-19
+
+Patch release on top of v0.5.1: the `.ps1` wrappers now **self-bootstrap the Python
+environment** — the v0.5.1 release zips shipped no venv or dependency manifest, so on a stock
+Python the first user action died with `ModuleNotFoundError: psutil` (reported via
+`FEEDBACK.md` by shrapnelrp on a clean split-host candidate machine).
+
 ### Added
 
 - `requirements.txt` (shipped in the release zips) — the dependency manifest the `.ps1` wrappers
