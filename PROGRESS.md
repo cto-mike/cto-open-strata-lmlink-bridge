@@ -18,6 +18,11 @@
 > 7. Keep this file small (context budget): append new entries to the Log below as usual; when
 >    the Log outgrows ~100 KB, move the oldest era verbatim into a new `archive/journal/set*.md`
 >    file and leave a compact 2-4 bullet summary entry here. Verbatim history: [`archive/journal/`](archive/journal/).
+> 8. **Side-topic docs are internal-only:** infra/ops notes that are not about the bridge itself
+>    (Forgejo host, LAN details, credential paths, ...) go in [`docs/side-topics/`](docs/side-topics/)
+>    and are excluded from the public mirror by `tools/make_public_mirror.ps1`. The journal here
+>    keeps only sanitized summaries (rule 5 redaction covers the rest); the side-topic doc is the
+>    durable ops record. Never put private hostnames/LAN addresses/credential paths in bridge docs.
 
 ## Resume here
 
@@ -670,3 +675,7 @@
 - The pending push (previous entry) hit `502 Bad Gateway` - Forgejo down. ssh typhoon: box rebooted 19:49 PST; `var-lib-forgejo.mount` (CIFS `//[private-nas-ip]/Forgejo`, automount, nofail) **failed** at boot and `forgejo.service` never started (`Dependency failed ... result 'dependency'`) - despite the `10-cifs-wait.conf` drop-in that was written precisely to survive this (clears `RequiresMountsFor=`, retries the mount in ExecStartPre for 5 min). The NAS was reachable the whole time (ping OK); the mount unit itself lost the boot-time race.
 - Recovery (22:14 PST / 22:14 EST): `systemctl start var-lib-forgejo.mount` -> active; `systemctl start forgejo.service` -> active, listening on :3000; public URL 200 through the proxy. Push then went through (`637785b..29fb524`) and the mirror tooling re-ran clean (redaction sweep 0 hits; GitHub `2f66805..2a0ebce`).
 - **Open:** the drop-in did not prevent the boot failure - root-causing needs the full system journal (my ssh user is not in `adm`/`systemd-journal`, so `journalctl -u` only showed the service, not the mount's failure reason) and why `systemctl list-dependencies` still lists `var-lib-forgejo.mount` under the cleared `RequiresMountsFor=`. Worth fixing before the next typhoon reboot; the manual `mount -a` recovery is the known workaround in the meantime. No code changes; no TESTED.md row (infra, no model/platform run).
+### 2026-12-20 09:20 EST (GMT-5) - CIFS/Forgejo incident moved to an internal-only side-topic doc (rule 8 added)
+- User: the Forgejo/CIFS issue is not bridge coding - keep it out of the public copy. New convention recorded as **rule 8**: side-topic docs (infra/ops, may carry private hostnames/LAN addresses/credential paths) live in `docs/side-topics/` and are excluded from the public mirror.
+- New `docs/side-topics/typhoon-forgejo-cifs.md`: full internal ops record of the 2026-12-20 outage (fstab CIFS line, the `10-cifs-wait.conf` drop-in verbatim, diagnosis, the mount-then-start recovery commands, and the two open root-cause questions). `tools/make_public_mirror.ps1` gained `--path-glob "docs/side-topics/*"` next to the existing mirror-tooling exclusions; header comment updated. The earlier journal entry stays as written (append-only rule 2; its details are redaction-covered anyway) and now cross-referenced from the side-topic doc.
+- Mirror re-run: redaction sweep clean; `docs/side-topics/` confirmed absent from the public history. No code/test changes; no TESTED.md row (docs/tooling only).
