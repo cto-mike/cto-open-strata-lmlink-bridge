@@ -8,7 +8,8 @@ Local-AI fleet tooling for the Strata ⇄ LM Studio ⇄ Bionic (LM Link) setup o
 |---|---|
 | `MAC-FINDINGS.md` | **Start here.** All Mac platform findings: hardware/OS facts, app versions, key paths, model-file classification, verified results, constraints |
 | `docs/strata-lmstudio-bridge-spec.md` | Original design spec & phased plan for the bridge |
-| `strata-bridge/` | The StrataBridge app: engine, UI, build script, user README, builder handoff, and prebuilt `dist/` (.app + .dmg) |
+| `strata-bridge/` | The StrataBridge app (v1): engine, UI, build script, user README, builder handoff, and prebuilt `dist/` (.app + .dmg) |
+| `strata-bridge-2.0/` | StrataBridge 2.0: rebuilt AppleScript menu controller + POSIX engine (dedicated `stratabridge2` symlink namespace), build script, handoff docs, and prebuilt `dist/` (StrataBridge2.0.app + .dmg) |
 
 ## What StrataBridge does
 
