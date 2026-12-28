@@ -66,6 +66,12 @@
   **FIXED + SHIPPED in v0.5.2 (2026-12-19, journals below):** all `.ps1` wrappers
   self-bootstrap `.venv` + deps (`bootstrap.ps1` + shipped `requirements.txt`); dependency
   hygiene tests added. shrapnelrp offered to test on his split-host box — feedback welcome.
+- **StrataBridge 3.0 proposal + prototype delivered (2026-12-28):** engine mode rebuilt on the
+  incident lessons — `mac-platform/strata-bridge-3.0/` (PROPOSAL.md, engine3.py/engine3.sh
+  prototype, 23-test headless suite green on Windows, VERIFICATION.md staged Mac plan). Awaits
+  shrapnelrp's review/run on his Mac; 2.0 stays the default. Related question pending: user
+  mentioned a "StrataLink" project on shrapnelrp's side - not found in repo/refs/trackers
+  (checked 2026-12-28); asked to be shared if it exists.
 - **mac IQ3_XXS load failure (shrapnelrp, reported 2026-12-18 ~20:35 EST):** engine mode, load
   stuck at 98% then 503 "upstream not reachable at http://127.0.0.1:8080". Code read: the 503 is
   our bridge's own /health (bridge -> Strata leg down; bridge itself alive), and 8080 is the
@@ -710,3 +716,42 @@
   auto-load reference, cosmetic). Issue #2 (IQ3_XXS 503) still open with no new comments; our
   `mac-engine-mode-plan` handoff prompt (refreshed 12-24) has no response from him yet.
 - No code/test changes; no TESTED.md row (docs/check only).
+
+### 2026-12-28 07:55 EST (GMT-5) - Forge agreement verified; StrataLink not found; StrataBridge 3.0 proposal + prototype landed
+- **Forge agreement check (user question):** shrapnelrp's updates agree across both forges -
+  branch `strata-bridge-2.0` = same commit `5b9f003` everywhere; tag `v2.0.0` = the *same*
+  annotated tag object `dd4b978` on both (tagger: his Mac identity `[redacted-mac-name]
+  <[redacted-mac-email]>`, 2026-12-22 21:02 GMT+8; not in the mailmap, so unrewritten);
+  releases exist on both with verbatim-identical bodies (Forgejo id 9 by `shrapnelrp` 21:02
+  GMT+8; GitHub 492891316 by `cto-shrapnelrp` 21:29 GMT+8); `StrataBridge2.0.dmg` SHA-256
+  `1A484C58...A3CE` matches across both release assets AND the repo copy. Cosmetic deltas only:
+  his Forgejo release title is empty; `bionic/install-feedback` lives on Forgejo only (mirror
+  retired it by design after the 12-19 cherry-pick).
+- **2.0 architecture clarification (user question):** StrataBridge 2.0 is neither proxy nor
+  engine mode - it is symlink-only with LM Studio's *native* llama.cpp serving (no custom
+  backend extension). Engine mode (Strata-as-engine, bridge forwards) was the v0.4.0 mac work
+  and still lives in the v1 app ("Version 2.0 - engine mode" README header - naming trap).
+  The 12-22 Bionic failure was a stale v1 engine-mode extension hijacking 2.0's loads; the
+  confirmed fix routes through `llama.cpp-mac-arm64-apple-metal-advsimd`.
+- **StrataLink search (user mention):** NOT found anywhere - both forges' refs + full history,
+  both issue trackers (incl. GitHub search, 0 hits), local Downloads/Documents. Issue #2 has
+  0 comments (its 12-22 21:49 GMT+8 update is a body edit, not a comment). If it exists on his
+  Mac it is unshared; watch-list bullet added asking for it.
+- **StrataBridge 3.0 proposal + prototype (user request):** new `mac-platform/strata-bridge-3.0/`
+  - `PROPOSAL.md`: engine mode rebuilt on design rules R1-R10, each mapped to a real incident
+    (probe-first/never-default-8080; named failure classes; strict `serves` identity - the
+    hijack regression; only-our-servers + stale-pid cleanup; derived timeouts; key self-heal;
+    verdict-driven status; shard annotation; symlink deletion safety; one-step idempotent
+    fallback). Builds on `mac-engine-mode-plan`'s ENGINE-MODE-PLAN.md (L1-L12/D1-D8) + handoff2 §6.
+  - `engine3.py` (stdlib-only proto: CLI + engine-protocol server mirroring bridge/core.py
+    contract) + `engine3.sh` (mac wrapper, python >= 3.10 gate, SCRIPT_DIR-relative).
+  - `test_engine3.py`: 23 headless tests vs a mock Strata upstream - **20 pass + 3 skipped on
+    Windows (symlink privileges); the 3 run natively on macOS.** Suite caught two real bugs
+    pre-handoff (http.client SSL-context misuse; health reported ok while upstream said
+    loaded:false) + one Windows hazard documented (os.kill(pid,0) terminates on Windows -
+    _pid_alive is now platform-safe).
+  - `VERIFICATION.md`: staged Mac plan (static -> mock -> real-Strata probe-only -> LM Studio
+    integration -> UI/Bionic) + 8 failure-injection drills replaying each historical incident;
+    exit criteria = ENGINE-MODE-PLAN B1-B9/C1-C4/D1-D3, then close issue #2.
+- Not deployed anywhere; 2.0 stays the default. No binaries relevant (source/docs only);
+  no TESTED.md row (no model/platform live run - suite only, on this machine).
