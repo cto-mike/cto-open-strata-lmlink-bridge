@@ -720,8 +720,8 @@
 ### 2026-12-28 07:55 EST (GMT-5) - Forge agreement verified; StrataLink not found; StrataBridge 3.0 proposal + prototype landed
 - **Forge agreement check (user question):** shrapnelrp's updates agree across both forges -
   branch `strata-bridge-2.0` = same commit `5b9f003` everywhere; tag `v2.0.0` = the *same*
-  annotated tag object `dd4b978` on both (tagger: his Mac identity `[redacted-mac-name]
-  <[redacted-mac-email]>`, 2026-12-22 21:02 GMT+8; not in the mailmap, so unrewritten);
+  annotated tag object `dd4b978` on both (tagged 2026-12-22 21:02 GMT+8 from his Mac-local git
+  identity, which the mailmap does not map - so the tag passed through the mirror unrewritten);
   releases exist on both with verbatim-identical bodies (Forgejo id 9 by `shrapnelrp` 21:02
   GMT+8; GitHub 492891316 by `cto-shrapnelrp` 21:29 GMT+8); `StrataBridge2.0.dmg` SHA-256
   `1A484C58...A3CE` matches across both release assets AND the repo copy. Cosmetic deltas only:
