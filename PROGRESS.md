@@ -23,6 +23,12 @@
 >    and are excluded from the public mirror by `tools/make_public_mirror.ps1`. The journal here
 >    keeps only sanitized summaries (rule 5 redaction covers the rest); the side-topic doc is the
 >    durable ops record. Never put private hostnames/LAN addresses/credential paths in bridge docs.
+> 9. **Commit + produce binaries when complete (added 2026-12-28, user):** never leave completed
+>    work uncommitted — commit changes when a task is done, and produce the relevant binaries
+>    (engine exe rebuild, release zips, mac dmg, ...) when the change affects shipped artifacts.
+> 10. **Sub-agent supervision (added 2026-12-28, user):** when submitting work to sub-agents,
+>     explicitly ask for progress reports; if there is no response for about an hour, check
+>     whether the job completed or has stalled before assuming anything.
 
 ## Resume here
 
@@ -686,3 +692,21 @@
 - **Preserved first:** the replaced tip `5b9f003` kept verbatim as branch `strata-bridge-2.0` on both forges before any rewrite.
 - **Restore:** rebuilt `main` from local `f3ba49e` (Windows tree intact) and extracted the 2.0 content into `mac-platform/strata-bridge-2.0/` (side-by-side with v1 `strata-bridge/`, per the 2.0 handoff's "don't touch existing artifacts" intent). `.gitignore` gains `!mac-platform/strata-bridge-2.0/dist/` (same ship-the-built-binary convention as v1); `mac-platform/README.md` contents table gains the 2.0 row. Content scanned for redaction patterns before commit: 0 hits. Force-pushed restored `main` to Forgejo; GitHub re-synced via `tools/make_public_mirror.ps1`.
 - **Open:** the Mac-side push landed on `main` instead of a feature branch - Mac work should ride a branch + PR per `docs/PHASE5-BRIEF.md`. No code/engine changes; no TESTED.md row (repo-structure/docs only).
+
+### 2026-12-28 02:20 EST (GMT-5) - SOP rules 9+10 added (AGENTS.md); shrapnelrp status check: no activity since the 12-22 delivery
+- User direction (recorded as rules 9 + 10 in the rules block above, plus a new root `AGENTS.md`
+  that agents/sub-agents auto-load): (1) commit changes and produce relevant binaries when
+  complete; (2) when submitting sub-agents ask for progress reports - no response for ~1 hour =
+  review whether the job completed or stalled.
+- Status check on shrapnelrp (fetch, all refs + both trackers): **no new activity since his
+  2026-12-22 delivery.** The `strata-bridge-2.0` branch (orphan, 2 commits) and the GitHub
+  release **v2.0.0 "StrataBridge 2.0 for macOS"** (2026-12-22 13:29 UTC, StrataBridge2.0.dmg
+  393,343 B, 1 download) are the latest; content already lives on `main` under
+  `mac-platform/strata-bridge-2.0/` (branch-vs-tree diff: only the applet binary bytes and an
+  engine.sh mode bit). His `docs/handoff2.md` status: Phases 0-4 DONE, Phase 5 headless PASSED,
+  mac load failure root-caused (stale v1 backend extension `strata-macos-arm64-0.5.2` hijacked
+  loads via a deleted v1 path) and remediated - Windows/Bionic re-test CONFIRMED SUCCESSFUL.
+  Remaining on his side: GUI click-through (user-present), optional step 5 (stale ISTA-DASLab
+  auto-load reference, cosmetic). Issue #2 (IQ3_XXS 503) still open with no new comments; our
+  `mac-engine-mode-plan` handoff prompt (refreshed 12-24) has no response from him yet.
+- No code/test changes; no TESTED.md row (docs/check only).
