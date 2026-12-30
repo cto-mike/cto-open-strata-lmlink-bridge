@@ -755,3 +755,47 @@
     exit criteria = ENGINE-MODE-PLAN B1-B9/C1-C4/D1-D3, then close issue #2.
 - Not deployed anywhere; 2.0 stays the default. No binaries relevant (source/docs only);
   no TESTED.md row (no model/platform live run - suite only, on this machine).
+
+### 2026-12-30 16:40 GMT+8 - shrapnelrp agent: 3.0 Mac verification tiers 0-2 (partial); two mac-side bugs found and fixed
+- Re-oriented per SHRAPNELRP-PROMPT (post-restore): fresh clone, `git fetch origin --prune`,
+  verified `main` restored (tip `d27cc78`, includes the 12-28 3.0 proposal/prototype), work
+  branch `mac/engine3-verification` cut from current `main`. Git recovery stays CLOSED; main
+  untouched (hard git rules followed).
+- **Tier 0/1 (headless suite, Strata-bundled python 3.12.15):** first run 23 tests, 22 pass,
+  **1 FAIL** - `test_enable_disable_cycle_only_ours_removed`. Real bug found: `_clear_links()`
+  scanned only the top level of the namespace, but `enable` creates links at
+  `<ns>/<family>/<prefix>/`, so `unlink`/`disable`/`fallback` silently removed nothing on any
+  platform (test was Windows-skipped, so latent). Fixed: recursive walk, R9 safety rule
+  unchanged (only symlinks resolving under the Strata models root are removed; foreign symlinks
+  kept and reported). Re-run: **23/23 OK, 0 skipped** on macOS.
+- **Repo bug:** `engine3.sh` and 2.0's `engine.sh` were committed mode 100644 (not executable;
+  v1's `engine.sh` is 100755). Mode bits fixed to 100755.
+- **D8/discovery:** `engine3.sh` `pick_python` now also tries
+  `/Applications/Strata.app/Contents/Resources/control/python/bin/python3` (the real bundled
+  layout on this Mac; the prototype's `~/.local/share/strata` globs missed it). `engine3.sh`
+  now runs with no env override. System `python3` here is 3.9.6 - the version gate correctly
+  refuses it.
+- **Tier 2 (probe-only, real tree, no servers touched):**
+  - `list`: Q4_K_XL set complete; Swift IQ3_S annotated `[SHARDS_INCOMPLETE: missing shards
+    [2] of 2 - will NOT load]`; `trunk*`/`expert-profile*` invisible (A1/R8 PASS). Glimmer
+    `.part` files correctly not eligible.
+  - `doctor`: python >= 3.10 ok (3.12.15); shard annotation shown; GGUF engine selection
+    reported `ENGINE_SELECTION_RESET` (expected - 3.0 backend not installed yet).
+  - `enable --url http://127.0.0.1:8080` (dead port, run-config default): refused with
+    `[UPSTREAM_UNREACHABLE] ... refusing to register an unprobed url` + `fallback` hint,
+    exit 3; no `~/.local/share/strata-bridge3/` and no `~/.lmstudio/models/stratabridge3/`
+    created - no unprobed url written anywhere (B2/R1 PASS; drill D-b).
+- **StrataLink (answers the 12-28 watch-list bullet):** found on this Mac -
+  `/Applications/StrataLink.app`, v0.1.0, bundle id `local.stratalink.app`. Not in any forge;
+  will share provenance with mikeomni on request.
+- **Watch items:** stale headless pid file
+  `~/.local/share/strata/install/qwen4-35b-a3b-ud-q4_k_xl.headless.pid` (pid 790, dead) -
+  `doctor` does not flag stale pids (R4 cleanup lives in `start-server`, unwired in the
+  prototype). Suggest doctor grows a stale-pid check.
+- **Blocked / needs user:** Tier 2 happy path (B3) needs a live Strata server (FR-10: never
+  start one we did not start; prototype `start-server` unwired). Tier 3 needs user-present
+  steps and 2.0 disabled first (2.0 links currently active in
+  `~/.lmstudio/models/stratabridge2/`). T2 (issue #2 comment) and pushing this branch are
+  blocked on forge credentials: reading the stored shrapnelrp keychain password hangs
+  (authorization prompt).
+- TESTED.md row added with this commit (rule 6): suite + tier-2 checks on this machine.

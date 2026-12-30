@@ -25,7 +25,8 @@ pick_python() {
   # Strata's bundled python (production default on the Mac; discovered from the run
   # config's start_command_macos in production - prototype tries the common layout).
   for c in "$HOME"/.local/share/strata/components/control/*/python/python3 \
-           "$HOME"/.local/share/strata/python/python3; do
+           "$HOME"/.local/share/strata/python/python3 \
+           /Applications/Strata.app/Contents/Resources/control/python/bin/python3; do
     [ -x "$c" ] && "$c" -c 'import sys; sys.exit(0 if sys.version_info>=(3,10) else 1)' 2>/dev/null && { echo "$c"; return 0; }
   done
   # PATH python3 with a version gate (D8: old macOS python3 is too old; fail loudly, not late)

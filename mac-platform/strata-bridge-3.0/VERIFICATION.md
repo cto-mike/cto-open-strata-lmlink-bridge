@@ -49,12 +49,16 @@ at the unit level (see PROPOSAL §5). Re-run after any code change.
 ```
 
 Checks:
-- [ ] `list` matches the real tree: only complete split sets eligible; the known
+- [x] `list` matches the real tree: only complete split sets eligible; the known
       drift (shard-1-only / shard-2-only sets) shows as `SHARDS_INCOMPLETE` with
       missing shard numbers (A1, R8). `trunk*`/`expert-profile*` invisible.
-- [ ] `enable` against a **dead** port refuses and writes nothing (B2, R1):
+      (2026-12-30 GMT+8: PASS - IQ3_S annotated `missing shards [2] of 2`; TESTED.md row.)
+- [x] `enable` against a **dead** port refuses and writes nothing (B2, R1):
       `bridge3.json` contains no url that was not probed; no 8080 anywhere.
+      (2026-12-30 GMT+8: PASS - `[UPSTREAM_UNREACHABLE]`, exit 3, no state dir or
+      namespace created; drill D-b.)
 - [ ] `enable` happy path registers the probed url + `serves` id (B3).
+      (Blocked: needs a live Strata server; FR-10 - never start one we did not start.)
 - [ ] `status` reports `DEGRADED:upstream` when the model isn't loaded yet, naming
       the leg (R2/R7).
 

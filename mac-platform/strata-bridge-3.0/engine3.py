@@ -621,19 +621,23 @@ def cmd_enable_symlink(args) -> int:
 
 
 def _clear_links(root: str) -> None:
-    """R9: remove ONLY symlinks whose target resolves under the Strata models root."""
+    """R9: remove ONLY symlinks whose target resolves under the Strata models root.
+
+    Recurses: enable creates links at <ns>/<family>/<prefix>/, so a top-level
+    scan alone would never see them (mac-caught bug, 2026-12-30)."""
     models_root = os.path.realpath(strata_models_dir())
     if not os.path.isdir(root):
         return
-    for fn in os.listdir(root):
-        p = os.path.join(root, fn)
-        if os.path.islink(p):
-            target = os.path.realpath(p)
-            if target.startswith(models_root + os.sep) or target.startswith(models_root + "/"):
-                os.remove(p)
-            # a symlink pointing elsewhere is left alone and reported
-            else:
-                print(f"  kept foreign symlink {p} -> {target}")
+    for dirpath, _dirnames, filenames in os.walk(root):
+        for fn in filenames:
+            p = os.path.join(dirpath, fn)
+            if os.path.islink(p):
+                target = os.path.realpath(p)
+                if target.startswith(models_root + os.sep) or target == models_root:
+                    os.remove(p)
+                # a symlink pointing elsewhere is left alone and reported
+                else:
+                    print(f"  kept foreign symlink {p} -> {target}")
 
 
 def cmd_disable_symlink(args) -> int:
