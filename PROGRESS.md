@@ -799,3 +799,19 @@
   blocked on forge credentials: reading the stored shrapnelrp keychain password hangs
   (authorization prompt).
 - TESTED.md row added with this commit (rule 6): suite + tier-2 checks on this machine.
+
+### 2026-12-30 07:56 EST (GMT-5) - shrapnelrp's mac/engine3-verification branch reviewed and merged (fast-forward)
+- Reviewed `6ec7bde` (author shrapnelrp, 2026-12-30 16:50 GMT+8) against main: the
+  `_clear_links()` recursive-walk fix is correct and keeps R9 (only symlinks resolving
+  under the Strata models root are removed; foreign links kept + reported); exec-bit and
+  `pick_python` Strata.app-bundle additions are safe; TESTED row + journal entry conform
+  to rules 5/6. Fast-forward merged to `main`; branch kept on Forgejo. GitHub mirror
+  re-synced via `tools/make_public_mirror.ps1`.
+- His report confirms: suite 23/23 on macOS after the fix; tier-2 probe-only PASS;
+  **StrataLink located** on his Mac (`/Applications/StrataLink.app` v0.1.0, not in any
+  forge) - 12-28 watch-list bullet closed.
+- Remaining blockers are user-side: a live Strata server for the B3 happy path (FR-10),
+  user-present tier 3 with 2.0 disabled, and his forge credentials for the issue #2
+  comment. Guidance sent: for a non-local model he can point at the **NJ-PC2 OpenAI
+  remote model (formerly Ambassador)** so the Mac can still test a local load in
+  parallel; stale-pid check in `doctor` accepted as a backlog item.
